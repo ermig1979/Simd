@@ -70,6 +70,32 @@ namespace Test
         return result;
     }
 
+    bool BayerToBgraBoundsAutoTest(int width, int height, View::Format format, const Func & f)
+    {
+        bool result = true;
+
+        TEST_LOG_SS(Info, "Test " << f.description << " for size [" << width << "," << height << "] of " << FormatDescription(format) << " in a region of a wider image.");
+
+        View s(width, height, format, NULL, TEST_ALIGN(width));
+        FillRandom(s);
+
+        View d1(width, height, View::Bgra32, NULL, TEST_ALIGN(width));
+        View d2(width, height, View::Bgra32, NULL, TEST_ALIGN(width));
+
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            View outer(width + 4, height + 4, format, NULL, TEST_ALIGN(width + 4));
+            Simd::Fill(outer, pass ? 0xFF : 0x00);
+            View region = outer.Region(2, 2, 2 + width, 2 + height);
+            Simd::Copy(s, region);
+            f.Call(region, pass ? d2 : d1, 0xFF);
+        }
+
+        result = result && Compare(d1, d2, 0, true, 32);
+
+        return result;
+    }
+
     bool BayerToBgraAutoTest(const Func & f1, const Func & f2)
     {
         bool result = true;
@@ -88,7 +114,11 @@ namespace Test
         bool result = true;
 
         if (TestBase(options))
+        {
             result = result && BayerToBgraAutoTest(FUNC(Simd::Base::BayerToBgra), FUNC(SimdBayerToBgra));
+            for (View::Format format = View::BayerGrbg; format <= View::BayerBggr; format = View::Format(format + 1))
+                result = result && BayerToBgraBoundsAutoTest(2, 6, format, FUNC(SimdBayerToBgra));
+        }
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options) && W >= Simd::Sse41::A + 2)

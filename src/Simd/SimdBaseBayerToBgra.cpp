@@ -40,6 +40,8 @@ namespace Simd
 
         template <SimdPixelFormatType bayerFormat> void BayerToBgra(const uint8_t * bayer, size_t width, size_t height, size_t bayerStride, uint8_t * bgra, size_t bgraStride, uint8_t alpha)
         {
+            if (width < 2)
+                return;
             const uint8_t * src[6];
             for (size_t row = 0; row < height; row += 2)
             {
@@ -50,12 +52,12 @@ namespace Simd
                 src[4] = (row == height - 2 ? bayer : bayer + 2 * bayerStride);
                 src[5] = src[4] + bayerStride;
 
-                BayerToBgra<bayerFormat>(src, 0, 0, 2, bgra, bgraStride, alpha);
+                BayerToBgra<bayerFormat>(src, 0, 0, width > 2 ? 2 : 0, bgra, bgraStride, alpha);
 
                 for (size_t col = 2; col < width - 2; col += 2)
                     BayerToBgra<bayerFormat>(src, col - 2, col, col + 2, bgra + 4 * col, bgraStride, alpha);
 
-                BayerToBgra<bayerFormat>(src, width - 4, width - 2, width - 2, bgra + 4 * (width - 2), bgraStride, alpha);
+                BayerToBgra<bayerFormat>(src, width > 4 ? width - 4 : 0, width - 2, width - 2, bgra + 4 * (width - 2), bgraStride, alpha);
 
                 bayer += 2 * bayerStride;
                 bgra += 2 * bgraStride;
