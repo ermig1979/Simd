@@ -1,7 +1,7 @@
 /*
 * Simd Library (http://ermig1979.github.io/Simd).
 *
-* Copyright (c) 2011-2022 Yermalayeu Ihar.
+* Copyright (c) 2011-2026 Yermalayeu Ihar.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -25,6 +25,7 @@
 #include "Simd/SimdExtract.h"
 #include "Simd/SimdArray.h"
 #include "Simd/SimdCpu.h"
+#include "Simd/SimdBFloat16.h"
 
 namespace Simd
 {
@@ -65,6 +66,78 @@ namespace Simd
             if (i < size)
                 Float32ToFloat16<true>(src + i, dst + i, srcTailMasks, dstTailMask);
         }
+
+        //------------------------------------------------------------------------------------------------
+
+        template<bool mask> SIMD_INLINE void BFloat16ToFloat16(const uint16_t * src, uint16_t * dst, __mmask32 tail)
+        {
+            __m512i _src = mask ? _mm512_maskz_loadu_epi16(tail, src) : _mm512_loadu_si512(src);
+            __m256i lo = _mm512_cvtps_ph(BFloat16ToFloat32(_mm512_cvtepu16_epi32(_mm512_extracti64x4_epi64(_src, 0))), 0);
+            __m256i hi = _mm512_cvtps_ph(BFloat16ToFloat32(_mm512_cvtepu16_epi32(_mm512_extracti64x4_epi64(_src, 1))), 0);
+            __m512i dstValue = _mm512_inserti64x4(_mm512_castsi256_si512(lo), hi, 1);
+            if (mask)
+                _mm512_mask_storeu_epi16(dst, tail, dstValue);
+            else
+                _mm512_storeu_si512(dst, dstValue);
+        }
+
+        SIMD_INLINE void BFloat16ToFloat16x2(const uint16_t * src, uint16_t * dst)
+        {
+            BFloat16ToFloat16<false>(src + 0 * HA, dst + 0 * HA, __mmask32(-1));
+            BFloat16ToFloat16<false>(src + 1 * HA, dst + 1 * HA, __mmask32(-1));
+        }
+
+        void BFloat16ToFloat16(const uint16_t * src, size_t size, uint16_t * dst)
+        {
+            size_t fullAlignedSize = Simd::AlignLo(size, QF);
+            size_t alignedSize = Simd::AlignLo(size, DF);
+            __mmask32 tailMask = TailMask32(size - alignedSize);
+
+            size_t i = 0;
+            for (; i < fullAlignedSize; i += QF)
+                BFloat16ToFloat16x2(src + i, dst + i);
+            for (; i < alignedSize; i += DF)
+                BFloat16ToFloat16<false>(src + i, dst + i, tailMask);
+            if (i < size)
+                BFloat16ToFloat16<true>(src + i, dst + i, tailMask);
+        }
+
+        //------------------------------------------------------------------------------------------------
+
+        template<bool mask> SIMD_INLINE void Float16ToBFloat16(const uint16_t * src, uint16_t * dst, __mmask32 tail)
+        {
+            __m512i _src = mask ? _mm512_maskz_loadu_epi16(tail, src) : _mm512_loadu_si512(src);
+            __m256i lo = PackFloat32ToBFloat16(_mm512_cvtph_ps(_mm512_extracti64x4_epi64(_src, 0)));
+            __m256i hi = PackFloat32ToBFloat16(_mm512_cvtph_ps(_mm512_extracti64x4_epi64(_src, 1)));
+            __m512i dstValue = _mm512_inserti64x4(_mm512_castsi256_si512(lo), hi, 1);
+            if (mask)
+                _mm512_mask_storeu_epi16(dst, tail, dstValue);
+            else
+                _mm512_storeu_si512(dst, dstValue);
+        }
+
+        SIMD_INLINE void Float16ToBFloat16x2(const uint16_t * src, uint16_t * dst)
+        {
+            Float16ToBFloat16<false>(src + 0 * HA, dst + 0 * HA, __mmask32(-1));
+            Float16ToBFloat16<false>(src + 1 * HA, dst + 1 * HA, __mmask32(-1));
+        }
+
+        void Float16ToBFloat16(const uint16_t * src, size_t size, uint16_t * dst)
+        {
+            size_t fullAlignedSize = Simd::AlignLo(size, QF);
+            size_t alignedSize = Simd::AlignLo(size, DF);
+            __mmask32 tailMask = TailMask32(size - alignedSize);
+
+            size_t i = 0;
+            for (; i < fullAlignedSize; i += QF)
+                Float16ToBFloat16x2(src + i, dst + i);
+            for (; i < alignedSize; i += DF)
+                Float16ToBFloat16<false>(src + i, dst + i, tailMask);
+            if (i < size)
+                Float16ToBFloat16<true>(src + i, dst + i, tailMask);
+        }
+
+        //------------------------------------------------------------------------------------------------
 
         template<bool mask> SIMD_INLINE void Float16ToFloat32(const uint16_t * src, float * dst, __mmask32 srcTail, const __mmask16 * dstTails)
         {
@@ -117,6 +190,8 @@ namespace Simd
             if (i < size)
                 Float16ToFloat32<true>(src + i, dst + i, srcTailMask, dstTailMasks);
         }
+
+        //------------------------------------------------------------------------------------------------
 
         template <int part> SIMD_INLINE void SquaredDifferenceSum16f(const __m512i & a, const __m512i & b, __m512 * sums)
         {
@@ -185,6 +260,8 @@ namespace Simd
             *sum = ExtractSum(sums[0]);
         }
 
+        //------------------------------------------------------------------------------------------------
+
         template <int part> SIMD_INLINE void CosineDistance16f(const __m512i & a, const __m512i & b, __m512 * aa, __m512 * ab, __m512 * bb)
         {
             __m512 a0 = _mm512_cvtph_ps(_mm512_extracti64x4_epi64(a, part));
@@ -234,6 +311,8 @@ namespace Simd
             float bb = ExtractSum(_mm512_add_ps(_bb[0], _bb[1]));
             *distance = 1.0f - ab / ::sqrt(aa*bb);
         }
+
+        //------------------------------------------------------------------------------------------------
 
         SIMD_INLINE __m512 Tail(size_t tail)
         {
@@ -656,6 +735,8 @@ namespace Simd
             }
         }
 
+        //------------------------------------------------------------------------------------------------
+
         void CosineDistancesMxNp16f(size_t M, size_t N, size_t K, const uint16_t* A, const uint16_t* B, float* distances)
         {
             const size_t L2 = Base::AlgCacheL2();
@@ -701,6 +782,8 @@ namespace Simd
             }
         }
 
+        //------------------------------------------------------------------------------------------------
+
         void VectorNormNp16f(size_t N, size_t K, const uint16_t* A, float* norms)
         {
             Array16ucp a(N);
@@ -709,5 +792,5 @@ namespace Simd
             VectorNormNa16f(N, K, a.data, norms);
         }
     }
-#endif// SIMD_AVX512BW_ENABLE
+#endif
 }

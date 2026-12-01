@@ -103,22 +103,40 @@ namespace Simd
 
         //-----------------------------------------------------------------------------------------
 
-        static SIMD_INLINE void QuantizeLinear16(const uint16_t* src, __m512 norm, __m512i zero, uint8_t* dst, __mmask16 tail = -1)
+        template<bool fp16> static SIMD_INLINE __m512 Cvt16ToF32(const uint16_t* src)
         {
-            __m512i i0 = QuantizeLinear(BFloat16ToFloat32(_mm256_maskz_loadu_epi16(tail, src)), norm, zero);
+            __m256i h = _mm256_loadu_si256((__m256i*)src);
+            if (fp16)
+                return _mm512_cvtph_ps(h);
+            else
+                return BFloat16ToFloat32(h);
+        }
+
+        template<bool fp16> static SIMD_INLINE __m512 Cvt16ToF32(const uint16_t* src, __mmask16 mask)
+        {
+            __m256i h = _mm256_maskz_loadu_epi16(mask, src);
+            if (fp16)
+                return _mm512_cvtph_ps(h);
+            else
+                return BFloat16ToFloat32(h);
+        }
+
+        template<bool fp16> static SIMD_INLINE void QuantizeLinear16(const uint16_t* src, __m512 norm, __m512i zero, uint8_t* dst, __mmask16 tail = -1)
+        {
+            __m512i i0 = QuantizeLinear(Cvt16ToF32<fp16>(src, tail), norm, zero);
             _mm_mask_storeu_epi8(dst, tail, _mm512_castsi512_si128(PackI16ToU8(PackI32ToI16(i0, K_ZERO), K_ZERO)));
         }
 
-        static SIMD_INLINE void QuantizeLinear64(const uint16_t* src, __m512 norm, __m512i zero, uint8_t* dst)
+        template<bool fp16> static SIMD_INLINE void QuantizeLinear64(const uint16_t* src, __m512 norm, __m512i zero, uint8_t* dst)
         {
-            __m512i i0 = QuantizeLinear(BFloat16ToFloat32(_mm256_loadu_si256((__m256i*)src + 0)), norm, zero);
-            __m512i i1 = QuantizeLinear(BFloat16ToFloat32(_mm256_loadu_si256((__m256i*)src + 1)), norm, zero);
-            __m512i i2 = QuantizeLinear(BFloat16ToFloat32(_mm256_loadu_si256((__m256i*)src + 2)), norm, zero);
-            __m512i i3 = QuantizeLinear(BFloat16ToFloat32(_mm256_loadu_si256((__m256i*)src + 3)), norm, zero);
+            __m512i i0 = QuantizeLinear(Cvt16ToF32<fp16>(src + 0), norm, zero);
+            __m512i i1 = QuantizeLinear(Cvt16ToF32<fp16>(src + 16), norm, zero);
+            __m512i i2 = QuantizeLinear(Cvt16ToF32<fp16>(src + 32), norm, zero);
+            __m512i i3 = QuantizeLinear(Cvt16ToF32<fp16>(src + 48), norm, zero);
             _mm512_storeu_si512((__m512i*)dst, PackI16ToU8(PackI32ToI16(i0, i1), PackI32ToI16(i2, i3)));
         }
 
-        void Dqip16bGemmV0_ConvertAb(const uint8_t* src8, const DynamicQuantizedInnerProduct16bParam& p,
+        template<bool fp16> void Dqip16bGemmV0_ConvertA16(const uint8_t* src8, const DynamicQuantizedInnerProduct16bParam& p,
             const AlgParam& a, size_t M, uint8_t* dst, float* scale, int32_t* zero)
         {
             const uint16_t* src = (uint16_t*)src8;
@@ -132,13 +150,13 @@ namespace Simd
                 __m512 _max = _mm512_setzero_ps();
                 for (k = 0; k < K16; k += 16)
                 {
-                    __m512 _src = BFloat16ToFloat32(_mm256_loadu_si256((__m256i*)(src + k)));
+                    __m512 _src = Cvt16ToF32<fp16>(src + k);
                     _min = _mm512_min_ps(_src, _min);
                     _max = _mm512_max_ps(_src, _max);
                 }
                 if (k < K)
                 {
-                    __m512 _src = BFloat16ToFloat32(_mm256_maskz_loadu_epi16(tailK, src + k));
+                    __m512 _src = Cvt16ToF32<fp16>(src + k, tailK);
                     _min = _mm512_min_ps(_src, _min);
                     _max = _mm512_max_ps(_src, _max);
                 }
@@ -152,16 +170,28 @@ namespace Simd
                 __m512 _norm = _mm512_broadcastss_ps(_mm_div_ss(_1, _scale));
 
                 for (k = 0; k < K64; k += 64)
-                    QuantizeLinear64(src + k, _norm, _zero, dst + k);
+                    QuantizeLinear64<fp16>(src + k, _norm, _zero, dst + k);
                 for (; k < K16; k += 16)
-                    QuantizeLinear16(src + k, _norm, _zero, dst + k);
+                    QuantizeLinear16<fp16>(src + k, _norm, _zero, dst + k);
                 if (k < K)
-                    QuantizeLinear16(src + k, _norm, _zero, dst + k, tailK);
+                    QuantizeLinear16<fp16>(src + k, _norm, _zero, dst + k, tailK);
                 if (K < KA)
                     SetZero(dst + K, _mm512_setzero_si512(), tailZ);
                 src += K;
                 dst += KA;
             }
+        }
+
+        void Dqip16bGemmV0_ConvertAb(const uint8_t* src, const DynamicQuantizedInnerProduct16bParam& p,
+            const AlgParam& a, size_t M, uint8_t* dst, float* scale, int32_t* zero)
+        {
+            Dqip16bGemmV0_ConvertA16<false>(src, p, a, M, dst, scale, zero);
+        }
+
+        void Dqip16bGemmV0_ConvertAh(const uint8_t* src, const DynamicQuantizedInnerProduct16bParam& p,
+            const AlgParam& a, size_t M, uint8_t* dst, float* scale, int32_t* zero)
+        {
+            Dqip16bGemmV0_ConvertA16<true>(src, p, a, M, dst, scale, zero);
         }
 
         //-----------------------------------------------------------------------------------------
@@ -346,17 +376,25 @@ namespace Simd
 
         //-----------------------------------------------------------------------------------------
 
-        static SIMD_INLINE __m512 LoadBf16ToFp32(const uint16_t* ptr)
+        template<bool fp16> static SIMD_INLINE __m512 Load16ToFp32(const uint16_t* ptr)
         {
-            return BFloat16ToFloat32(_mm256_loadu_si256((__m256i*)ptr));
+            __m256i h = _mm256_loadu_si256((__m256i*)ptr);
+            if (fp16)
+                return _mm512_cvtph_ps(h);
+            else
+                return BFloat16ToFloat32(h);
         }
 
-        static SIMD_INLINE __m512 LoadBf16ToFp32(const uint16_t* ptr, __mmask16 mask)
+        template<bool fp16> static SIMD_INLINE __m512 Load16ToFp32(const uint16_t* ptr, __mmask16 mask)
         {
-            return BFloat16ToFloat32(_mm256_maskz_loadu_epi16(mask, ptr));
+            __m256i h = _mm256_maskz_loadu_epi16(mask, ptr);
+            if (fp16)
+                return _mm512_cvtph_ps(h);
+            else
+                return BFloat16ToFloat32(h);
         }
 
-        void Dqip16bGemmV0_ConvertBb(const uint8_t* src8, const DynamicQuantizedInnerProduct16bParam& p,
+        template<bool fp16> void Dqip16bGemmV0_ConvertB16(const uint8_t* src8, const DynamicQuantizedInnerProduct16bParam& p,
             const AlgParam& a, size_t N, int8_t* dst, float* scale, int32_t* sums)
         {
             const uint16_t* src = (uint16_t*)src8;
@@ -373,8 +411,8 @@ namespace Simd
                 __m512 max0 = _eps, max1 = _eps;
                 for (k = 0; k < K; ++k, ps += pN)
                 {
-                    max0 = _mm512_max_ps(max0, Abs(LoadBf16ToFp32(ps + 0 * F)));
-                    max1 = _mm512_max_ps(max1, Abs(LoadBf16ToFp32(ps + 1 * F)));
+                    max0 = _mm512_max_ps(max0, Abs(Load16ToFp32<fp16>(ps + 0 * F)));
+                    max1 = _mm512_max_ps(max1, Abs(Load16ToFp32<fp16>(ps + 1 * F)));
                 }
                 __m512 norm0 = _mm512_div_ps(_q, max0), norm1 = _mm512_div_ps(_q, max1);
                 _mm512_storeu_ps(scale + j + 0 * F, _mm512_div_ps(max0, _q));
@@ -384,18 +422,18 @@ namespace Simd
                 int8_t* dst0 = dst, * dst1 = dst0 + KA * F;
                 for (k = 0; k < K4; k += 4, ps0 += pN * 4, ps1 += pN * 4)
                 {
-                    QuantizeB4(LoadBf16ToFp32(ps0 + 0 * pN), LoadBf16ToFp32(ps0 + 1 * pN),
-                        LoadBf16ToFp32(ps0 + 2 * pN), LoadBf16ToFp32(ps0 + 3 * pN), norm0, _lo, _hi, sums0, dst0);
-                    QuantizeB4(LoadBf16ToFp32(ps1 + 0 * pN), LoadBf16ToFp32(ps1 + 1 * pN),
-                        LoadBf16ToFp32(ps1 + 2 * pN), LoadBf16ToFp32(ps1 + 3 * pN), norm1, _lo, _hi, sums1, dst1);
+                    QuantizeB4(Load16ToFp32<fp16>(ps0 + 0 * pN), Load16ToFp32<fp16>(ps0 + 1 * pN),
+                        Load16ToFp32<fp16>(ps0 + 2 * pN), Load16ToFp32<fp16>(ps0 + 3 * pN), norm0, _lo, _hi, sums0, dst0);
+                    QuantizeB4(Load16ToFp32<fp16>(ps1 + 0 * pN), Load16ToFp32<fp16>(ps1 + 1 * pN),
+                        Load16ToFp32<fp16>(ps1 + 2 * pN), Load16ToFp32<fp16>(ps1 + 3 * pN), norm1, _lo, _hi, sums1, dst1);
                     dst0 += F * 4, dst1 += F * 4;
                 }
                 for (; k < K; k += 4, ps0 += pN * 4, ps1 += pN * 4)
                 {
-                    QuantizeB4(LoadBf16ToFp32(ps0 + 0 * pN), LoadBf16ToFp32(ps0 + 1 * pN, tailK1),
-                        LoadBf16ToFp32(ps0 + 2 * pN, tailK2), LoadBf16ToFp32(ps0 + 3 * pN, tailK3), norm0, _lo, _hi, sums0, dst0);
-                    QuantizeB4(LoadBf16ToFp32(ps1 + 0 * pN), LoadBf16ToFp32(ps1 + 1 * pN, tailK1),
-                        LoadBf16ToFp32(ps1 + 2 * pN, tailK2), LoadBf16ToFp32(ps1 + 3 * pN, tailK3), norm1, _lo, _hi, sums1, dst1);
+                    QuantizeB4(Load16ToFp32<fp16>(ps0 + 0 * pN), Load16ToFp32<fp16>(ps0 + 1 * pN, tailK1),
+                        Load16ToFp32<fp16>(ps0 + 2 * pN, tailK2), Load16ToFp32<fp16>(ps0 + 3 * pN, tailK3), norm0, _lo, _hi, sums0, dst0);
+                    QuantizeB4(Load16ToFp32<fp16>(ps1 + 0 * pN), Load16ToFp32<fp16>(ps1 + 1 * pN, tailK1),
+                        Load16ToFp32<fp16>(ps1 + 2 * pN, tailK2), Load16ToFp32<fp16>(ps1 + 3 * pN, tailK3), norm1, _lo, _hi, sums1, dst1);
                     dst0 += F * 4, dst1 += F * 4;
                 }
                 for (; k < KA; k += 4, dst0 += F * 4, dst1 += F * 4)
@@ -409,21 +447,21 @@ namespace Simd
                 const uint16_t* ps = src + j;
                 __m512 _max = _eps;
                 for (k = 0; k < K; ++k, ps += pN)
-                    _max = _mm512_max_ps(_max, Abs(LoadBf16ToFp32(ps)));
+                    _max = _mm512_max_ps(_max, Abs(Load16ToFp32<fp16>(ps)));
                 __m512 _norm = _mm512_div_ps(_q, _max);
                 _mm512_storeu_ps(scale + j, _mm512_div_ps(_max, _q));
                 __m512i _sums = _mm512_setzero_si512();
                 ps = src + j;
                 for (k = 0; k < K4; k += 4, ps += pN * 4)
                 {
-                    QuantizeB4(LoadBf16ToFp32(ps + 0 * pN), LoadBf16ToFp32(ps + 1 * pN), 
-                        LoadBf16ToFp32(ps + 2 * pN), LoadBf16ToFp32(ps + 3 * pN), _norm, _lo, _hi, _sums, dst);
+                    QuantizeB4(Load16ToFp32<fp16>(ps + 0 * pN), Load16ToFp32<fp16>(ps + 1 * pN), 
+                        Load16ToFp32<fp16>(ps + 2 * pN), Load16ToFp32<fp16>(ps + 3 * pN), _norm, _lo, _hi, _sums, dst);
                     dst += F * 4;
                 }
                 for (; k < K; k += 4, ps += pN * 4)
                 {
-                    QuantizeB4(LoadBf16ToFp32(ps + 0 * pN), LoadBf16ToFp32(ps + 1 * pN, tailK1), 
-                        LoadBf16ToFp32(ps + 2 * pN, tailK2), LoadBf16ToFp32(ps + 3 * pN, tailK3), _norm, _lo, _hi, _sums, dst);
+                    QuantizeB4(Load16ToFp32<fp16>(ps + 0 * pN), Load16ToFp32<fp16>(ps + 1 * pN, tailK1), 
+                        Load16ToFp32<fp16>(ps + 2 * pN, tailK2), Load16ToFp32<fp16>(ps + 3 * pN, tailK3), _norm, _lo, _hi, _sums, dst);
                     dst += F * 4;
                 }
                 for (; k < KA; k += 4, dst += F * 4)
@@ -436,27 +474,39 @@ namespace Simd
                 const uint16_t* ps = src + j;
                 __m512 _max = _eps;
                 for (k = 0; k < K; ++k, ps += pN)
-                    _max = _mm512_max_ps(_max, Abs(LoadBf16ToFp32(ps, tailN)));
+                    _max = _mm512_max_ps(_max, Abs(Load16ToFp32<fp16>(ps, tailN)));
                 __m512 _norm = _mm512_div_ps(_q, _max);
                 _mm512_mask_storeu_ps(scale + j, tailN, _mm512_div_ps(_max, _q));
                 __m512i _sums = _mm512_setzero_si512();
                 ps = src + j;
                 for (k = 0; k < K4; k += 4, ps += pN * 4)
                 {
-                    QuantizeB4(LoadBf16ToFp32(ps + 0 * pN, tailN), LoadBf16ToFp32(ps + 1 * pN, tailN),
-                        LoadBf16ToFp32(ps + 2 * pN, tailN), LoadBf16ToFp32(ps + 3 * pN, tailN), _norm, _lo, _hi, _sums, dst);
+                    QuantizeB4(Load16ToFp32<fp16>(ps + 0 * pN, tailN), Load16ToFp32<fp16>(ps + 1 * pN, tailN),
+                        Load16ToFp32<fp16>(ps + 2 * pN, tailN), Load16ToFp32<fp16>(ps + 3 * pN, tailN), _norm, _lo, _hi, _sums, dst);
                     dst += F * 4;
                 }
                 for (; k < K; k += 4, ps += pN * 4)
                 {
-                    QuantizeB4(LoadBf16ToFp32(ps + 0 * pN, tailN), LoadBf16ToFp32(ps + 1 * pN, tailN & tailK1),
-                        LoadBf16ToFp32(ps + 2 * pN, tailN & tailK2), LoadBf16ToFp32(ps + 3 * pN, tailN & tailK3), _norm, _lo, _hi, _sums, dst);
+                    QuantizeB4(Load16ToFp32<fp16>(ps + 0 * pN, tailN), Load16ToFp32<fp16>(ps + 1 * pN, tailN & tailK1),
+                        Load16ToFp32<fp16>(ps + 2 * pN, tailN & tailK2), Load16ToFp32<fp16>(ps + 3 * pN, tailN & tailK3), _norm, _lo, _hi, _sums, dst);
                     dst += F * 4;
                 }
                 for (; k < KA; k += 4, dst += F * 4)
                     SetZero((uint8_t*)dst);
                 _mm512_mask_storeu_epi32(sums + j, tailN, _sums);
             }
+        }
+
+        void Dqip16bGemmV0_ConvertBb(const uint8_t* src, const DynamicQuantizedInnerProduct16bParam& p,
+            const AlgParam& a, size_t N, int8_t* dst, float* scale, int32_t* sums)
+        {
+            Dqip16bGemmV0_ConvertB16<false>(src, p, a, N, dst, scale, sums);
+        }
+
+        void Dqip16bGemmV0_ConvertBh(const uint8_t* src, const DynamicQuantizedInnerProduct16bParam& p,
+            const AlgParam& a, size_t N, int8_t* dst, float* scale, int32_t* sums)
+        {
+            Dqip16bGemmV0_ConvertB16<true>(src, p, a, N, dst, scale, sums);
         }
 
         //-----------------------------------------------------------------------------------------
@@ -659,7 +709,7 @@ namespace Simd
 
         //-----------------------------------------------------------------------------------------
 
-        template<Term16bType term, SimdConvolutionActivationType type, int M> void Dqip16bGemmV0_GemmLast_2xM(const uint8_t* A0,
+        template<SaveType save, SimdConvolutionActivationType type, int M> void Dqip16bGemmV0_GemmLast_2xM(const uint8_t* A0,
             const DqipParam& p, const AlgParam& a, size_t K, size_t N, int update, const int8_t* B0, int32_t* sum, int32_t* buf,
             const int32_t* aZero, const __m512i* bSums, const float* aScale, const __m512* bScale, const __m512* bias, const __m512* params, uint8_t* C)
         {
@@ -722,18 +772,18 @@ namespace Simd
                     B0 += A, B1 += A;
                 }
                 __mmask16 tail = TailMask16(N - F);
-                if (M > 0x0) Save2<term, type>(C + 0x0 * dC, c00, c01, aZero[0x0], bSums, aScale[0x0], bScale, bias, params, tail);
-                if (M > 0x1) Save2<term, type>(C + 0x1 * dC, c10, c11, aZero[0x1], bSums, aScale[0x1], bScale, bias, params, tail);
-                if (M > 0x2) Save2<term, type>(C + 0x2 * dC, c20, c21, aZero[0x2], bSums, aScale[0x2], bScale, bias, params, tail);
-                if (M > 0x3) Save2<term, type>(C + 0x3 * dC, c30, c31, aZero[0x3], bSums, aScale[0x3], bScale, bias, params, tail);
-                if (M > 0x4) Save2<term, type>(C + 0x4 * dC, c40, c41, aZero[0x4], bSums, aScale[0x4], bScale, bias, params, tail);
-                if (M > 0x5) Save2<term, type>(C + 0x5 * dC, c50, c51, aZero[0x5], bSums, aScale[0x5], bScale, bias, params, tail);
-                if (M > 0x6) Save2<term, type>(C + 0x6 * dC, c60, c61, aZero[0x6], bSums, aScale[0x6], bScale, bias, params, tail);
-                if (M > 0x7) Save2<term, type>(C + 0x7 * dC, c70, c71, aZero[0x7], bSums, aScale[0x7], bScale, bias, params, tail);
-                if (M > 0x8) Save2<term, type>(C + 0x8 * dC, c80, c81, aZero[0x8], bSums, aScale[0x8], bScale, bias, params, tail);
-                if (M > 0x9) Save2<term, type>(C + 0x9 * dC, c90, c91, aZero[0x9], bSums, aScale[0x9], bScale, bias, params, tail);
-                if (M > 0xA) Save2<term, type>(C + 0xA * dC, ca0, ca1, aZero[0xA], bSums, aScale[0xA], bScale, bias, params, tail);
-                if (M > 0xB) Save2<term, type>(C + 0xB * dC, cb0, cb1, aZero[0xB], bSums, aScale[0xB], bScale, bias, params, tail);
+                if (M > 0x0) Save2<save, type>(C + 0x0 * dC, c00, c01, aZero[0x0], bSums, aScale[0x0], bScale, bias, params, tail);
+                if (M > 0x1) Save2<save, type>(C + 0x1 * dC, c10, c11, aZero[0x1], bSums, aScale[0x1], bScale, bias, params, tail);
+                if (M > 0x2) Save2<save, type>(C + 0x2 * dC, c20, c21, aZero[0x2], bSums, aScale[0x2], bScale, bias, params, tail);
+                if (M > 0x3) Save2<save, type>(C + 0x3 * dC, c30, c31, aZero[0x3], bSums, aScale[0x3], bScale, bias, params, tail);
+                if (M > 0x4) Save2<save, type>(C + 0x4 * dC, c40, c41, aZero[0x4], bSums, aScale[0x4], bScale, bias, params, tail);
+                if (M > 0x5) Save2<save, type>(C + 0x5 * dC, c50, c51, aZero[0x5], bSums, aScale[0x5], bScale, bias, params, tail);
+                if (M > 0x6) Save2<save, type>(C + 0x6 * dC, c60, c61, aZero[0x6], bSums, aScale[0x6], bScale, bias, params, tail);
+                if (M > 0x7) Save2<save, type>(C + 0x7 * dC, c70, c71, aZero[0x7], bSums, aScale[0x7], bScale, bias, params, tail);
+                if (M > 0x8) Save2<save, type>(C + 0x8 * dC, c80, c81, aZero[0x8], bSums, aScale[0x8], bScale, bias, params, tail);
+                if (M > 0x9) Save2<save, type>(C + 0x9 * dC, c90, c91, aZero[0x9], bSums, aScale[0x9], bScale, bias, params, tail);
+                if (M > 0xA) Save2<save, type>(C + 0xA * dC, ca0, ca1, aZero[0xA], bSums, aScale[0xA], bScale, bias, params, tail);
+                if (M > 0xB) Save2<save, type>(C + 0xB * dC, cb0, cb1, aZero[0xB], bSums, aScale[0xB], bScale, bias, params, tail);
             }
             else
             {
@@ -785,55 +835,55 @@ namespace Simd
                     B0 += A;
                 }
                 __mmask16 tail = TailMask16(N);
-                if (M > 0x0) Save1<term, type>(C + 0x0 * dC, c00, aZero[0x0], bSums, aScale[0x0], bScale, bias, params, tail);
-                if (M > 0x1) Save1<term, type>(C + 0x1 * dC, c10, aZero[0x1], bSums, aScale[0x1], bScale, bias, params, tail);
-                if (M > 0x2) Save1<term, type>(C + 0x2 * dC, c20, aZero[0x2], bSums, aScale[0x2], bScale, bias, params, tail);
-                if (M > 0x3) Save1<term, type>(C + 0x3 * dC, c30, aZero[0x3], bSums, aScale[0x3], bScale, bias, params, tail);
-                if (M > 0x4) Save1<term, type>(C + 0x4 * dC, c40, aZero[0x4], bSums, aScale[0x4], bScale, bias, params, tail);
-                if (M > 0x5) Save1<term, type>(C + 0x5 * dC, c50, aZero[0x5], bSums, aScale[0x5], bScale, bias, params, tail);
-                if (M > 0x6) Save1<term, type>(C + 0x6 * dC, c60, aZero[0x6], bSums, aScale[0x6], bScale, bias, params, tail);
-                if (M > 0x7) Save1<term, type>(C + 0x7 * dC, c70, aZero[0x7], bSums, aScale[0x7], bScale, bias, params, tail);
-                if (M > 0x8) Save1<term, type>(C + 0x8 * dC, c80, aZero[0x8], bSums, aScale[0x8], bScale, bias, params, tail);
-                if (M > 0x9) Save1<term, type>(C + 0x9 * dC, c90, aZero[0x9], bSums, aScale[0x9], bScale, bias, params, tail);
-                if (M > 0xA) Save1<term, type>(C + 0xA * dC, ca0, aZero[0xA], bSums, aScale[0xA], bScale, bias, params, tail);
-                if (M > 0xB) Save1<term, type>(C + 0xB * dC, cb0, aZero[0xB], bSums, aScale[0xB], bScale, bias, params, tail);
+                if (M > 0x0) Save1<save, type>(C + 0x0 * dC, c00, aZero[0x0], bSums, aScale[0x0], bScale, bias, params, tail);
+                if (M > 0x1) Save1<save, type>(C + 0x1 * dC, c10, aZero[0x1], bSums, aScale[0x1], bScale, bias, params, tail);
+                if (M > 0x2) Save1<save, type>(C + 0x2 * dC, c20, aZero[0x2], bSums, aScale[0x2], bScale, bias, params, tail);
+                if (M > 0x3) Save1<save, type>(C + 0x3 * dC, c30, aZero[0x3], bSums, aScale[0x3], bScale, bias, params, tail);
+                if (M > 0x4) Save1<save, type>(C + 0x4 * dC, c40, aZero[0x4], bSums, aScale[0x4], bScale, bias, params, tail);
+                if (M > 0x5) Save1<save, type>(C + 0x5 * dC, c50, aZero[0x5], bSums, aScale[0x5], bScale, bias, params, tail);
+                if (M > 0x6) Save1<save, type>(C + 0x6 * dC, c60, aZero[0x6], bSums, aScale[0x6], bScale, bias, params, tail);
+                if (M > 0x7) Save1<save, type>(C + 0x7 * dC, c70, aZero[0x7], bSums, aScale[0x7], bScale, bias, params, tail);
+                if (M > 0x8) Save1<save, type>(C + 0x8 * dC, c80, aZero[0x8], bSums, aScale[0x8], bScale, bias, params, tail);
+                if (M > 0x9) Save1<save, type>(C + 0x9 * dC, c90, aZero[0x9], bSums, aScale[0x9], bScale, bias, params, tail);
+                if (M > 0xA) Save1<save, type>(C + 0xA * dC, ca0, aZero[0xA], bSums, aScale[0xA], bScale, bias, params, tail);
+                if (M > 0xB) Save1<save, type>(C + 0xB * dC, cb0, aZero[0xB], bSums, aScale[0xB], bScale, bias, params, tail);
             }
         }
 
         typedef void(*Dqip16bGemmV0_GemmLast_2xM_Ptr)(const uint8_t* A0, const DqipParam& p, const AlgParam& a, size_t K, size_t N, int update, const int8_t* B0, int32_t* sum,
             int32_t* buf, const int32_t* aZero, const __m512i* bSums, const float* aScale, const __m512* bScale, const __m512* bias, const __m512* params, uint8_t* C);
 
-        template<Term16bType term, SimdConvolutionActivationType type> static SIMD_INLINE Dqip16bGemmV0_GemmLast_2xM_Ptr GetDqip16bGemmV0_GemmLast_2xM(size_t M)
+        template<SaveType save, SimdConvolutionActivationType type> static SIMD_INLINE Dqip16bGemmV0_GemmLast_2xM_Ptr GetDqip16bGemmV0_GemmLast_2xM(size_t M)
         {
             switch (M)
             {
             case 0x0: return NULL;
-            case 0x1: return Dqip16bGemmV0_GemmLast_2xM<term, type, 1>;
-            case 0x2: return Dqip16bGemmV0_GemmLast_2xM<term, type, 2>;
-            case 0x3: return Dqip16bGemmV0_GemmLast_2xM<term, type, 3>;
-            case 0x4: return Dqip16bGemmV0_GemmLast_2xM<term, type, 4>;
-            case 0x5: return Dqip16bGemmV0_GemmLast_2xM<term, type, 5>;
-            case 0x6: return Dqip16bGemmV0_GemmLast_2xM<term, type, 6>;
-            case 0x7: return Dqip16bGemmV0_GemmLast_2xM<term, type, 7>;
-            case 0x8: return Dqip16bGemmV0_GemmLast_2xM<term, type, 8>;
-            case 0x9: return Dqip16bGemmV0_GemmLast_2xM<term, type, 9>;
-            case 0xA: return Dqip16bGemmV0_GemmLast_2xM<term, type, 10>;
-            case 0xB: return Dqip16bGemmV0_GemmLast_2xM<term, type, 11>;
-            case 0xC: return Dqip16bGemmV0_GemmLast_2xM<term, type, 12>;
+            case 0x1: return Dqip16bGemmV0_GemmLast_2xM<save, type, 1>;
+            case 0x2: return Dqip16bGemmV0_GemmLast_2xM<save, type, 2>;
+            case 0x3: return Dqip16bGemmV0_GemmLast_2xM<save, type, 3>;
+            case 0x4: return Dqip16bGemmV0_GemmLast_2xM<save, type, 4>;
+            case 0x5: return Dqip16bGemmV0_GemmLast_2xM<save, type, 5>;
+            case 0x6: return Dqip16bGemmV0_GemmLast_2xM<save, type, 6>;
+            case 0x7: return Dqip16bGemmV0_GemmLast_2xM<save, type, 7>;
+            case 0x8: return Dqip16bGemmV0_GemmLast_2xM<save, type, 8>;
+            case 0x9: return Dqip16bGemmV0_GemmLast_2xM<save, type, 9>;
+            case 0xA: return Dqip16bGemmV0_GemmLast_2xM<save, type, 10>;
+            case 0xB: return Dqip16bGemmV0_GemmLast_2xM<save, type, 11>;
+            case 0xC: return Dqip16bGemmV0_GemmLast_2xM<save, type, 12>;
             }
             assert(0);
             return NULL;
         }
 
-        template<Term16bType term, SimdConvolutionActivationType type> void Dqip16bGemmV0_GemmLast(const uint8_t* A, const DqipParam& p,
+        template<SaveType save, SimdConvolutionActivationType type> void Dqip16bGemmV0_GemmLast(const uint8_t* A, const DqipParam& p,
             const AlgParam& a, size_t M, size_t N, size_t K, int update, const int8_t* B, int32_t* sum, int32_t* buf,
             const int32_t* aZero, const int32_t* bSums, const float* aScale, const float* bScale, const float* bias, const float* params, uint8_t* C)
         {
             size_t n = 12;
             size_t Mn = AlignLoAny(M, n), m = M - Mn;
             size_t dS = a.cN, dA = a.aK, dC = p.N * a.eC;
-            Dqip16bGemmV0_GemmLast_2xM_Ptr gemm_2xN = GetDqip16bGemmV0_GemmLast_2xM<term, type>(n);
-            Dqip16bGemmV0_GemmLast_2xM_Ptr gemm_2xM = GetDqip16bGemmV0_GemmLast_2xM<term, type>(m);
+            Dqip16bGemmV0_GemmLast_2xM_Ptr gemm_2xN = GetDqip16bGemmV0_GemmLast_2xM<save, type>(n);
+            Dqip16bGemmV0_GemmLast_2xM_Ptr gemm_2xM = GetDqip16bGemmV0_GemmLast_2xM<save, type>(m);
 
             __m512i _bSums[2];
             __m512 _bScale[2], _bias[2], _params[2];
@@ -871,21 +921,21 @@ namespace Simd
             }
         }
 
-        template<Term16bType term> void SetGemmLast(const DqipParam& p, GemmLastPtr& gemmLast)
+        template<SaveType save> void SetGemmLast(const DqipParam& p, GemmLastPtr& gemmLast)
         {
             switch (p.activation)
             {
-            case SimdConvolutionActivationIdentity: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationIdentity>; break;
-            case SimdConvolutionActivationRelu: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationRelu>; break;
-            case SimdConvolutionActivationLeakyRelu: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationLeakyRelu>; break;
-            case SimdConvolutionActivationRestrictRange: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationRestrictRange>; break;
-            case SimdConvolutionActivationPrelu: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationPrelu>; break;
-            case SimdConvolutionActivationElu: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationElu>; break;
-            case SimdConvolutionActivationHswish: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationHswish>; break;
-            case SimdConvolutionActivationMish: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationMish>; break;
-            case SimdConvolutionActivationHardSigmoid: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationHardSigmoid>; break;
-            case SimdConvolutionActivationSwish: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationSwish>; break;
-            case SimdConvolutionActivationGelu: gemmLast = Dqip16bGemmV0_GemmLast<term, SimdConvolutionActivationGelu>; break;
+            case SimdConvolutionActivationIdentity: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationIdentity>; break;
+            case SimdConvolutionActivationRelu: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationRelu>; break;
+            case SimdConvolutionActivationLeakyRelu: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationLeakyRelu>; break;
+            case SimdConvolutionActivationRestrictRange: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationRestrictRange>; break;
+            case SimdConvolutionActivationPrelu: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationPrelu>; break;
+            case SimdConvolutionActivationElu: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationElu>; break;
+            case SimdConvolutionActivationHswish: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationHswish>; break;
+            case SimdConvolutionActivationMish: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationMish>; break;
+            case SimdConvolutionActivationHardSigmoid: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationHardSigmoid>; break;
+            case SimdConvolutionActivationSwish: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationSwish>; break;
+            case SimdConvolutionActivationGelu: gemmLast = Dqip16bGemmV0_GemmLast<save, SimdConvolutionActivationGelu>; break;
             default:
                 assert(0);
             }
@@ -894,9 +944,11 @@ namespace Simd
         void SetGemmLast(const DqipParam& p, GemmLastPtr& gemmLast)
         {
             if (p.typeC == SimdTensorData16b)
-                SetGemmLast<Term16bLast16b>(p, gemmLast);
+                SetGemmLast<SaveLast16b>(p, gemmLast);
+            else if (p.typeC == SimdTensorData16f)
+                SetGemmLast<SaveLast16f>(p, gemmLast);
             else if (p.typeC == SimdTensorData32f)
-                SetGemmLast<Term16bLast32f>(p, gemmLast);
+                SetGemmLast<SaveLast32f>(p, gemmLast);
         }
 
         //-----------------------------------------------------------------------------------------
@@ -915,10 +967,14 @@ namespace Simd
             else if (p.typeA == SimdTensorData16b)
                 _convertA = Dqip16bGemmV0_ConvertAb;
 #endif
+            else if (p.typeA == SimdTensorData16f)
+                _convertA = Dqip16bGemmV0_ConvertAh;
             if (p.typeB == SimdTensorData32f)
                 _convertB = Dqip16bGemmV0_ConvertBf;
             else if (p.typeB == SimdTensorData16b)
                 _convertB = Dqip16bGemmV0_ConvertBb;
+            else if (p.typeB == SimdTensorData16f)
+                _convertB = Dqip16bGemmV0_ConvertBh;
             _gemmBody = Dqip16bGemmV0_GemmBody;
             SetGemmLast(p, _gemmLast);
         }

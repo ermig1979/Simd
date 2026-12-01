@@ -53,6 +53,63 @@ namespace Simd
             }
         }
 
+        //------------------------------------------------------------------------------------------------
+
+        SIMD_INLINE void BFloat16ToFloat16(const uint16_t* src, const svbool_t& lo, const svbool_t& hi, const svbool_t& store, uint16_t* dst)
+        {
+            svuint16_t zero = svdup_n_u16(0);
+            svuint16_t bf = svld1_u16(store, src);
+            svfloat32_t flo = svreinterpret_f32_u16(svzip1_u16(zero, bf));
+            svfloat32_t fhi = svreinterpret_f32_u16(svzip2_u16(zero, bf));
+            svuint16_t _lo = svreinterpret_u16_f16(svcvt_f16_f32_x(lo, flo));
+            svuint16_t _hi = svreinterpret_u16_f16(svcvt_f16_f32_x(hi, fhi));
+            svst1_u16(store, dst, svuzp1_u16(_lo, _hi));
+        }
+
+        void BFloat16ToFloat16(const uint16_t* src, size_t size, uint16_t* dst)
+        {
+            size_t A = svlen(svuint16_t()), F = svlen(svfloat32_t()), sizeA = AlignLo(size, A), i = 0;
+            const svbool_t body16 = svptrue_b16();
+            const svbool_t body32 = svptrue_b32();
+            for (; i < sizeA; i += A)
+                BFloat16ToFloat16(src + i, body32, body32, body16, dst + i);
+            if (i < size)
+            {
+                size_t tail = size - i;
+                BFloat16ToFloat16(src + i, svwhilelt_b32(size_t(0), Simd::Min(tail, F)),
+                    svwhilelt_b32(F, tail), svwhilelt_b16(size_t(0), tail), dst + i);
+            }
+        }
+
+        //------------------------------------------------------------------------------------------------
+
+        SIMD_INLINE void Float16ToBFloat16(const uint16_t* src, const svbool_t& load, const svbool_t& even, const svbool_t& odd, const svbool_t& store, uint16_t* dst)
+        {
+            svfloat16_t _src = svreinterpret_f16_u16(svld1_u16(load, src));
+            svfloat32_t _even = svcvt_f32_f16_x(even, _src);
+            svfloat32_t _odd = svcvtlt_f32_f16_x(odd, _src);
+            svbfloat16_t bf = svcvtnt_bf16_f32_x(svcvt_bf16_f32_x(even, _even), odd, _odd);
+            svst1_u16(store, dst, svreinterpret_u16_bf16(bf));
+        }
+
+        void Float16ToBFloat16(const uint16_t* src, size_t size, uint16_t* dst)
+        {
+            size_t A = svlen(svuint16_t()), sizeA = AlignLo(size, A), i = 0;
+            const svbool_t body16 = svptrue_b16();
+            const svbool_t body32 = svptrue_b32();
+            for (; i < sizeA; i += A)
+                Float16ToBFloat16(src + i, body16, body32, body32, body16, dst + i);
+            if (i < size)
+            {
+                size_t tail = size - i;
+                Float16ToBFloat16(src + i, svwhilelt_b16(size_t(0), tail),
+                    svwhilelt_b32(size_t(0), (tail + 1) / 2), svwhilelt_b32(size_t(0), tail / 2),
+                    svwhilelt_b16(size_t(0), tail), dst + i);
+            }
+        }
+
+        //------------------------------------------------------------------------------------------------
+
         SIMD_INLINE void Float16ToFloat32(const uint16_t* src, const svbool_t& load, const svbool_t& even, const svbool_t& odd,
             const svbool_t& lo, const svbool_t& hi, float* dst)
         {
@@ -80,6 +137,8 @@ namespace Simd
             }
         }
 
+        //------------------------------------------------------------------------------------------------
+
         SIMD_INLINE void SquaredDifferenceSum16f(const uint16_t* a, const uint16_t* b, const svbool_t& load, const svbool_t& lo,
             const svbool_t& hi, svfloat32_t& sum0, svfloat32_t& sum1)
         {
@@ -106,6 +165,8 @@ namespace Simd
             }
             *sum = svaddv_f32(body32, svadd_f32_x(body32, sum0, sum1));
         }
+
+        //------------------------------------------------------------------------------------------------
 
         SIMD_INLINE void CosineDistance16f(const uint16_t* a, const uint16_t* b, const svbool_t& load, const svbool_t& lo, const svbool_t& hi,
             svfloat32_t& aa0, svfloat32_t& aa1, svfloat32_t& ab0, svfloat32_t& ab1, svfloat32_t& bb0, svfloat32_t& bb1)
@@ -144,6 +205,8 @@ namespace Simd
             float _bb = svaddv_f32(body32, svadd_f32_x(body32, bb0, bb1));
             *distance = 1.0f - _ab / ::sqrt(_aa * _bb);
         }
+
+        //------------------------------------------------------------------------------------------------
 
         SIMD_INLINE void Load16f(const uint16_t* src, const svbool_t& load, const svbool_t& lo, const svbool_t& hi, svfloat32_t& dst0, svfloat32_t& dst1)
         {
@@ -398,6 +461,8 @@ namespace Simd
             }
         }
 
+        //------------------------------------------------------------------------------------------------
+
         void CosineDistancesMxNp16f(size_t M, size_t N, size_t K, const uint16_t* A, const uint16_t* B, float* distances)
         {
             const size_t L2 = Base::AlgCacheL2();
@@ -426,6 +491,8 @@ namespace Simd
             }
         }
 
+        //------------------------------------------------------------------------------------------------
+
         void VectorNormNa16f(size_t N, size_t K, const uint16_t* const* A, float* norms)
         {
             Squares(N, K, A, norms);
@@ -439,6 +506,8 @@ namespace Simd
                 svst1_f32(tail, norms + j, svsqrt_f32_x(tail, svld1_f32(tail, norms + j)));
             }
         }
+
+        //------------------------------------------------------------------------------------------------
 
         void VectorNormNp16f(size_t N, size_t K, const uint16_t* A, float* norms)
         {

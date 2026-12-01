@@ -3316,6 +3316,38 @@ extern "C"
 
     /*! @ingroup float16
 
+        \fn void SimdBFloat16ToFloat16(const uint16_t * src, size_t size, uint16_t * dst);
+
+        \short Converts an array of 16-bit bfloat16 values to 16-bit float values.
+
+        For each element the function converts src[i] from bfloat16 to IEEE 754 binary16 and stores
+        the result to dst[i]. The conversion expands the bfloat16 value to binary32 and then uses the
+        same binary16 rounding as ::SimdFloat32ToFloat16.
+
+        \param [in] src - a pointer to the input array with 16-bit bfloat16 values.
+        \param [in] size - a number of elements in input and output arrays.
+        \param [out] dst - a pointer to the output array with 16-bit float point numbers.
+    */
+    SIMD_API void SimdBFloat16ToFloat16(const uint16_t * src, size_t size, uint16_t * dst);
+
+    /*! @ingroup float16
+
+        \fn void SimdFloat16ToBFloat16(const uint16_t * src, size_t size, uint16_t * dst);
+
+        \short Converts an array of 16-bit float values to 16-bit bfloat16 values.
+
+        For each element the function converts src[i] from IEEE 754 binary16 to bfloat16 and stores
+        the result to dst[i]. The conversion expands the binary16 value to binary32 and then uses the
+        same bfloat16 rounding as ::SimdFloat32ToBFloat16.
+
+        \param [in] src - a pointer to the input array with 16-bit float point numbers.
+        \param [in] size - a number of elements in input and output arrays.
+        \param [out] dst - a pointer to the output array with 16-bit bfloat16 values.
+    */
+    SIMD_API void SimdFloat16ToBFloat16(const uint16_t * src, size_t size, uint16_t * dst);
+
+    /*! @ingroup float16
+
         \fn void SimdFloat16ToFloat32(const uint16_t* src, size_t size, float  * dst);
 
         \short Converts an array of 16-bit float values to 32-bit floats.
@@ -6268,31 +6300,31 @@ extern "C"
 
         \fn void* SimdSynetAdd16bInit(const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
 
-        \short Initializes element-wise addition of two tensors in FP32 or BF16 format.
+        \short Initializes element-wise addition of two tensors in FP32, BF16 or FP16 format.
 
         The created context adds two tensors with equal shapes:
         \verbatim
         for(i = 0; i < shapeSize; ++i)
         {
-            A = aType == SimdTensorData16b ? BFloat16ToFloat32(a[i]) : a[i];
-            B = bType == SimdTensorData16b ? BFloat16ToFloat32(b[i]) : b[i];
+            A = aType == SimdTensorData16b ? BFloat16ToFloat32(a[i]) : aType == SimdTensorData16f ? Float16ToFloat32(a[i]) : a[i];
+            B = bType == SimdTensorData16b ? BFloat16ToFloat32(b[i]) : bType == SimdTensorData16f ? Float16ToFloat32(b[i]) : b[i];
             D = A + B;
-            dst[i] = dstType == SimdTensorData16b ? Float32ToBFloat16(D) : D;
+            dst[i] = dstType == SimdTensorData16b ? Float32ToBFloat16(D) : dstType == SimdTensorData16f ? Float32ToFloat16(D) : D;
         }
         \endverbatim
 
-        The current implementation creates a context only for equal input shapes, FP32/BF16 input and output tensor types,
+        The current implementation creates a context only for equal input shapes, FP32/BF16/FP16 input and output tensor types,
         and SimdTensorFormatUnknown, SimdTensorFormatNchw or SimdTensorFormatNhwc tensor format.
 
         \note This function has a C++ wrapper: Simd::SynetAdd16b.
 
         \param [in] aShape - a pointer to shape of input A tensor.
         \param [in] aCount - a count of dimensions of input A tensor.
-        \param [in] aType - a type of input A tensor. Can be FP32 or BF16.
+        \param [in] aType - a type of input A tensor. Can be FP32, BF16 or FP16.
         \param [in] bShape - a pointer to shape of input B tensor.
         \param [in] bCount - a count of dimensions of input B tensor.
-        \param [in] bType - a type of input B tensor. Can be FP32 or BF16.
-        \param [in] dstType - a type of output tensor. Can be FP32 or BF16.
+        \param [in] bType - a type of input B tensor. Can be FP32, BF16 or FP16.
+        \param [in] dstType - a type of output tensor. Can be FP32, BF16 or FP16.
         \param [in] format - a format of input / output tensors.
         \return a pointer to add context. On error it returns NULL. It must be released with using of function ::SimdRelease.
             This pointer is used in function ::SimdSynetAdd16bForward.
@@ -6303,11 +6335,11 @@ extern "C"
 
         \fn void SimdSynetAdd16bForward(void* context, const uint8_t* a, const uint8_t* b, uint8_t* dst);
 
-        \short Performs element-wise addition of two FP32/BF16 tensors.
+        \short Performs element-wise addition of two FP32, BF16 or FP16 tensors.
 
         The function adds corresponding elements of input tensors A and B using a context created by ::SimdSynetAdd16bInit.
-        The actual data types, tensor shape and output type are stored in the context. BF16 input values are converted to
-        FP32 before addition, and BF16 output values are converted from FP32 after addition.
+        The actual data types, tensor shape and output type are stored in the context. BF16 and FP16 input values are converted to
+        FP32 before addition, and BF16 or FP16 output values are converted from FP32 after addition.
 
         \note This function has a C++ wrapper: Simd::SynetAdd16b.
 
@@ -7099,7 +7131,7 @@ extern "C"
 
         \fn void* SimdSynetDynamicQuantizedInnerProduct16bInit(size_t M, size_t N, size_t K, SimdTensorDataType typeA, SimdTensorDataType typeB, SimdTensorDataType typeC, SimdBool constB, SimdBool bias, SimdConvolutionActivationType activation, SimdBool avoidOverflow);
 
-        \short Initializes dynamic quantized inner product (matrix multiplication) algorithm for FP32/BF16 input, FP32/BF16/INT8 weight and FP32/BF16 output.
+        \short Initializes dynamic quantized inner product (matrix multiplication) algorithm for FP32/BF16/FP16 input, FP32/BF16/FP16/INT8 weight and FP32/BF16/FP16 output.
 
         \note This function has a C++ wrapper: Simd::SynetDynamicQuantizedInnerProduct16b.
 
@@ -7121,9 +7153,9 @@ extern "C"
         \param [in] M - a height of A and C matrices.
         \param [in] N - a width of B and C matrices.
         \param [in] K - a width of A and height of B matrices.
-        \param [in] typeA - a type of A matrix. It can be FP32 or BF16.
-        \param [in] typeB - a type of B matrix. It can be FP32, BF16 or INT8. The last indicates that B is already quantized (works only for constant B).
-        \param [in] typeC - a type of C matrix. It can be FP32 or BF16.
+        \param [in] typeA - a type of A matrix. It can be FP32, BF16 or FP16.
+        \param [in] typeB - a type of B matrix. It can be FP32, BF16, FP16 or INT8. INT8 indicates that B is already quantized (works only for constant B). BF16 and FP16 are valid only when B is not constant.
+        \param [in] typeC - a type of C matrix. It can be FP32, BF16 or FP16.
         \param [in] constB - a flag indicating that matrix B is constant and can be set once.
         \param [in] bias - a flag to add bias to output matrix C.
         \param [in] activation - an activation function type used after inner product.
@@ -7200,10 +7232,10 @@ extern "C"
         \note This function has a C++ wrapper: Simd::SynetDynamicQuantizedInnerProduct16b.
 
         \param [in] context - a pointer to dynamic quantized inner product context. It must be created by function ::SimdSynetDynamicQuantizedInnerProduct16bInit and released by function ::SimdRelease.
-        \param [in] A - a pointer to A matrix of FP32 or BF16 type with size M * K.
-        \param [in] B - a pointer to B matrix of FP32 or BF16 type with size K * N. Can be NULL if B is constant. In that case B must be set by function ::SimdSynetDynamicQuantizedInnerProduct16bSetParams.
+        \param [in] A - a pointer to A matrix of FP32, BF16 or FP16 type with size M * K.
+        \param [in] B - a pointer to B matrix of FP32, BF16 or FP16 type with size K * N. Can be NULL if B is constant. In that case B must be set by function ::SimdSynetDynamicQuantizedInnerProduct16bSetParams.
         \param [out] buf - a pointer to external temporary buffer. The required size is determined by function ::SimdSynetDynamicQuantizedInnerProduct16bExternalBufferSize. Can be NULL (it causes usage of internal buffer).
-        \param [out] C - a pointer to output C matrix of FP32 or BF16 type with size M * N.
+        \param [out] C - a pointer to output C matrix of FP32, BF16 or FP16 type with size M * N.
     */
     SIMD_API void SimdSynetDynamicQuantizedInnerProduct16bForward(void* context, const uint8_t* A, const uint8_t* B, uint8_t* buf, uint8_t* C);
 

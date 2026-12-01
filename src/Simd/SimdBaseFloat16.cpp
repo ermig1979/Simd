@@ -1,7 +1,7 @@
 /*
 * Simd Library (http://ermig1979.github.io/Simd).
 *
-* Copyright (c) 2011-2021 Yermalayeu Ihar.
+* Copyright (c) 2011-2026 Yermalayeu Ihar.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -24,6 +24,7 @@
 #include "Simd/SimdMath.h"
 #include "Simd/SimdMemory.h"
 #include "Simd/SimdFloat16.h"
+#include "Simd/SimdBFloat16.h"
 
 namespace Simd
 {
@@ -44,6 +45,42 @@ namespace Simd
                 dst[i] = Float32ToFloat16(src[i]);
         }
 
+        //------------------------------------------------------------------------------------------------
+
+        void BFloat16ToFloat16(const uint16_t * src, size_t size, uint16_t * dst)
+        {
+            size_t alignedSize = Simd::AlignLo(size, 4);
+            size_t i = 0;
+            for (; i < alignedSize; i += 4)
+            {
+                dst[i + 0] = Float32ToFloat16(BFloat16ToFloat32(src[i + 0]));
+                dst[i + 1] = Float32ToFloat16(BFloat16ToFloat32(src[i + 1]));
+                dst[i + 2] = Float32ToFloat16(BFloat16ToFloat32(src[i + 2]));
+                dst[i + 3] = Float32ToFloat16(BFloat16ToFloat32(src[i + 3]));
+            }
+            for (; i < size; ++i)
+                dst[i] = Float32ToFloat16(BFloat16ToFloat32(src[i]));
+        }
+
+        //------------------------------------------------------------------------------------------------
+
+        void Float16ToBFloat16(const uint16_t * src, size_t size, uint16_t * dst)
+        {
+            size_t alignedSize = Simd::AlignLo(size, 4);
+            size_t i = 0;
+            for (; i < alignedSize; i += 4)
+            {
+                dst[i + 0] = Float32ToBFloat16(Float16ToFloat32(src[i + 0]));
+                dst[i + 1] = Float32ToBFloat16(Float16ToFloat32(src[i + 1]));
+                dst[i + 2] = Float32ToBFloat16(Float16ToFloat32(src[i + 2]));
+                dst[i + 3] = Float32ToBFloat16(Float16ToFloat32(src[i + 3]));
+            }
+            for (; i < size; ++i)
+                dst[i] = Float32ToBFloat16(Float16ToFloat32(src[i]));
+        }
+
+        //------------------------------------------------------------------------------------------------
+
         void Float16ToFloat32(const uint16_t * src, size_t size, float * dst)
         {
             size_t alignedSize = Simd::AlignLo(size, 4);
@@ -58,6 +95,8 @@ namespace Simd
             for (; i < size; ++i)
                 dst[i] = Float16ToFloat32(src[i]);
         }
+
+        //------------------------------------------------------------------------------------------------
 
         SIMD_INLINE float SquaredDifference16f(uint16_t a, uint16_t b)
         {
@@ -81,6 +120,8 @@ namespace Simd
             *sum = sums[0] + sums[1] + sums[2] + sums[3];
         }
 
+        //------------------------------------------------------------------------------------------------
+
         void CosineDistance16f(const uint16_t * a, const uint16_t * b, size_t size, float * distance)
         {
             float aa = 0, ab = 0, bb = 0;
@@ -102,12 +143,16 @@ namespace Simd
                     CosineDistance16f(A[i], B[j], K, distances + i * N + j);
         }
 
+        //------------------------------------------------------------------------------------------------
+
         void CosineDistancesMxNp16f(size_t M, size_t N, size_t K, const uint16_t* A, const uint16_t* B, float* distances)
         {
             for (size_t i = 0; i < M; ++i)
                 for (size_t j = 0; j < N; ++j)
                     CosineDistance16f(A + i * K, B + j * K, K, distances + i * N + j);
         }
+
+        //------------------------------------------------------------------------------------------------
 
         void VectorNorm16f(const uint16_t* data, size_t size, float* norm)
         {
@@ -125,6 +170,8 @@ namespace Simd
             for (size_t j = 0; j < N; ++j)
                 VectorNorm16f(A[j], K, norms + j);
         }
+
+        //------------------------------------------------------------------------------------------------
 
         void VectorNormNp16f(size_t N, size_t K, const uint16_t* A, float* norms)
         {

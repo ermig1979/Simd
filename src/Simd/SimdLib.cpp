@@ -2320,6 +2320,73 @@ SIMD_API void SimdFloat32ToFloat16(const float * src, size_t size, uint16_t * ds
         Base::Float32ToFloat16(src, size, dst);
 }
 
+SIMD_API void SimdBFloat16ToFloat16(const uint16_t * src, size_t size, uint16_t * dst)
+{
+    SIMD_EMPTY();
+#ifdef SIMD_AVX512BW_ENABLE
+    if (Avx512bw::Enable)
+        Avx512bw::BFloat16ToFloat16(src, size, dst);
+    else
+#endif
+#ifdef SIMD_AVX2_ENABLE
+    if (Avx2::Enable && size >= Avx2::F)
+        Avx2::BFloat16ToFloat16(src, size, dst);
+    else
+#endif
+#ifdef SIMD_SSE41_ENABLE
+    if (Sse41::Enable)
+        Sse41::BFloat16ToFloat16(src, size, dst);
+    else
+#endif
+#if defined(SIMD_SVE2_ENABLE) && defined(SIMD_NEON_FP16_ENABLE)
+    if (Sve2::Enable)
+        Sve2::BFloat16ToFloat16(src, size, dst);
+    else
+#endif
+#if defined(SIMD_NEON_ENABLE) && defined(SIMD_NEON_FP16_ENABLE)
+    if (Neon::Enable && size >= Neon::F)
+        Neon::BFloat16ToFloat16(src, size, dst);
+    else
+#endif
+        Base::BFloat16ToFloat16(src, size, dst);
+}
+
+SIMD_API void SimdFloat16ToBFloat16(const uint16_t * src, size_t size, uint16_t * dst)
+{
+    SIMD_EMPTY();
+#if defined(SIMD_AVX512BF16_ENABLE) && !defined(SIMD_AMX_EMULATE)
+    if (Avx512bf16::Enable)
+        Avx512bf16::Float16ToBFloat16(src, size, dst);
+    else
+#endif
+#ifdef SIMD_AVX512BW_ENABLE
+    if (Avx512bw::Enable)
+        Avx512bw::Float16ToBFloat16(src, size, dst);
+    else
+#endif
+#ifdef SIMD_AVX2_ENABLE
+    if (Avx2::Enable && size >= Avx2::F)
+        Avx2::Float16ToBFloat16(src, size, dst);
+    else
+#endif
+#ifdef SIMD_SSE41_ENABLE
+    if (Sse41::Enable)
+        Sse41::Float16ToBFloat16(src, size, dst);
+    else
+#endif
+#if defined(SIMD_SVE2_ENABLE) && defined(SIMD_NEON_FP16_ENABLE)
+    if (Sve2::Enable)
+        Sve2::Float16ToBFloat16(src, size, dst);
+    else
+#endif
+#if defined(SIMD_NEON_ENABLE) && defined(SIMD_NEON_FP16_ENABLE)
+    if (Neon::Enable && size >= Neon::F)
+        Neon::Float16ToBFloat16(src, size, dst);
+    else
+#endif
+        Base::Float16ToBFloat16(src, size, dst);
+}
+
 SIMD_API void SimdFloat16ToFloat32(const uint16_t * src, size_t size, float * dst)
 {
     SIMD_EMPTY();
@@ -5009,7 +5076,7 @@ SIMD_API void* SimdSynetAdd16bInit(const size_t* aShape, size_t aCount, SimdTens
     SIMD_EMPTY();
 #if defined(SIMD_SYNET_ENABLE)
     typedef void* (*SimdSynetAdd16bInitPtr) (const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
-    const static SimdSynetAdd16bInitPtr simdSynetAdd16bInit = SIMD_FUNC5(SynetAdd16bInit, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
+    const static SimdSynetAdd16bInitPtr simdSynetAdd16bInit = SIMD_FUNC6(SynetAdd16bInit, SIMD_AMXBF16_FUNC, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
 
     return simdSynetAdd16bInit(aShape, aCount, aType, bShape, bCount, bType, dstType, format);
 #else

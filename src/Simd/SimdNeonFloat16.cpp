@@ -25,6 +25,7 @@
 #include "Simd/SimdMemory.h"
 #include "Simd/SimdExtract.h"
 #include "Simd/SimdCpu.h"
+#include "Simd/SimdBFloat16.h"
 
 namespace Simd
 {
@@ -67,6 +68,86 @@ namespace Simd
                 Float32ToFloat16<false>(src, size, dst);
         }
 
+        //------------------------------------------------------------------------------------------------
+
+        template<bool align> SIMD_INLINE void BFloat16ToFloat16(const uint16_t * src, uint16_t * dst)
+        {
+            float32x4_t f32 = BFloat16ToFloat32(vmovl_u16(LoadHalf<align>(src)));
+            Store<align>(dst, (uint16x4_t)vcvt_f16_f32(f32));
+        }
+
+        template <bool align> void BFloat16ToFloat16(const uint16_t * src, size_t size, uint16_t * dst)
+        {
+            assert(size >= F);
+            if (align)
+                assert(Aligned(src) && Aligned(dst));
+
+            size_t fullAlignedSize = Simd::AlignLo(size, QF);
+            size_t partialAlignedSize = Simd::AlignLo(size, F);
+
+            size_t i = 0;
+            for (; i < fullAlignedSize; i += QF)
+            {
+                BFloat16ToFloat16<align>(src + i + F * 0, dst + i + F * 0);
+                BFloat16ToFloat16<align>(src + i + F * 1, dst + i + F * 1);
+                BFloat16ToFloat16<align>(src + i + F * 2, dst + i + F * 2);
+                BFloat16ToFloat16<align>(src + i + F * 3, dst + i + F * 3);
+            }
+            for (; i < partialAlignedSize; i += F)
+                BFloat16ToFloat16<align>(src + i, dst + i);
+            if (partialAlignedSize != size)
+                BFloat16ToFloat16<false>(src + size - F, dst + size - F);
+        }
+
+        void BFloat16ToFloat16(const uint16_t * src, size_t size, uint16_t * dst)
+        {
+            if (Aligned(src) && Aligned(dst))
+                BFloat16ToFloat16<true>(src, size, dst);
+            else
+                BFloat16ToFloat16<false>(src, size, dst);
+        }
+
+        //------------------------------------------------------------------------------------------------
+
+        template<bool align> SIMD_INLINE void Float16ToBFloat16(const uint16_t * src, uint16_t * dst)
+        {
+            float32x4_t f32 = vcvt_f32_f16((float16x4_t)LoadHalf<align>(src));
+            Store<align>(dst, vmovn_u32(Float32ToBFloat16(f32)));
+        }
+
+        template <bool align> void Float16ToBFloat16(const uint16_t * src, size_t size, uint16_t * dst)
+        {
+            assert(size >= F);
+            if (align)
+                assert(Aligned(src) && Aligned(dst));
+
+            size_t fullAlignedSize = Simd::AlignLo(size, QF);
+            size_t partialAlignedSize = Simd::AlignLo(size, F);
+
+            size_t i = 0;
+            for (; i < fullAlignedSize; i += QF)
+            {
+                Float16ToBFloat16<align>(src + i + F * 0, dst + i + F * 0);
+                Float16ToBFloat16<align>(src + i + F * 1, dst + i + F * 1);
+                Float16ToBFloat16<align>(src + i + F * 2, dst + i + F * 2);
+                Float16ToBFloat16<align>(src + i + F * 3, dst + i + F * 3);
+            }
+            for (; i < partialAlignedSize; i += F)
+                Float16ToBFloat16<align>(src + i, dst + i);
+            if (partialAlignedSize != size)
+                Float16ToBFloat16<false>(src + size - F, dst + size - F);
+        }
+
+        void Float16ToBFloat16(const uint16_t * src, size_t size, uint16_t * dst)
+        {
+            if (Aligned(src) && Aligned(dst))
+                Float16ToBFloat16<true>(src, size, dst);
+            else
+                Float16ToBFloat16<false>(src, size, dst);
+        }
+
+        //------------------------------------------------------------------------------------------------
+
         template<bool align> SIMD_INLINE void Float16ToFloat32(const uint16_t * src, float * dst)
         {
             Store<align>(dst, vcvt_f32_f16((float16x4_t)LoadHalf<align>(src)));
@@ -102,6 +183,8 @@ namespace Simd
             else
                 Float16ToFloat32<false>(src, size, dst);
         }
+
+        //------------------------------------------------------------------------------------------------
 
         template <bool align> SIMD_INLINE void SquaredDifferenceSum16f(const uint16_t * a, const uint16_t * b, size_t offset, float32x4_t & sum)
         {
@@ -150,6 +233,8 @@ namespace Simd
             else
                 SquaredDifferenceSum16f<false>(a, b, size, sum);
         }
+
+        //------------------------------------------------------------------------------------------------
 
         template<bool align> void CosineDistance16f(const uint16_t * a, const uint16_t * b, size_t size, float * distance)
         {
@@ -209,6 +294,8 @@ namespace Simd
             else
                 CosineDistance16f<false>(a, b, size, distance);
         }
+
+        //------------------------------------------------------------------------------------------------
 
         SIMD_INLINE float32x4_t Tail(size_t tail)
         {
@@ -674,6 +761,8 @@ namespace Simd
             }
         }
 
+        //------------------------------------------------------------------------------------------------
+
         void CosineDistancesMxNp16f(size_t M, size_t N, size_t K, const uint16_t* A, const uint16_t* B, float* distances)
         {
             const size_t L2 = Base::AlgCacheL2();
@@ -702,12 +791,16 @@ namespace Simd
             }
         }
 
+        //------------------------------------------------------------------------------------------------
+
         void VectorNormNa16f(size_t N, size_t K, const uint16_t* const* A, float* norms)
         {
             Squares(N, K, A, norms);
             for (size_t j = 0; j < N; ++j)
                 norms[j] = sqrt(norms[j]);
         }
+
+        //------------------------------------------------------------------------------------------------
 
         void VectorNormNp16f(size_t N, size_t K, const uint16_t* A, float* norms)
         {
@@ -717,5 +810,5 @@ namespace Simd
             VectorNormNa16f(N, K, a.data, norms);
         }
     }
-#endif // defined(SIMD_NEON_ENABLE) && defined(SIMD_NEON_FP16_ENABLE)
+#endif
 }

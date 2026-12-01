@@ -52,9 +52,9 @@ namespace Simd
         {
             return
                 (format == SimdTensorFormatUnknown || format == SimdTensorFormatNhwc || format == SimdTensorFormatNchw) &&
-                (aType == SimdTensorData32f || aType == SimdTensorData16b) &&
-                (bType == SimdTensorData32f || bType == SimdTensorData16b) &&
-                (dType == SimdTensorData32f || dType == SimdTensorData16b);
+                (aType == SimdTensorData32f || aType == SimdTensorData16b || aType == SimdTensorData16f) &&
+                (bType == SimdTensorData32f || bType == SimdTensorData16b || bType == SimdTensorData16f) &&
+                (dType == SimdTensorData32f || dType == SimdTensorData16b || dType == SimdTensorData16f);
         }
     };
 
@@ -160,6 +160,21 @@ namespace Simd
     namespace Avx512bw
     {
         class SynetAdd16bUniform : public Avx2::SynetAdd16bUniform
+        {
+        public:
+            SynetAdd16bUniform(const Add16bParam& p);
+        };
+
+        //-------------------------------------------------------------------------------------------------
+
+        void* SynetAdd16bInit(const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
+    }
+#endif
+
+#if defined(SIMD_AMXBF16_ENABLE) || (defined(SIMD_AVX512BW_ENABLE) && defined(SIMD_AMX_EMULATE))
+    namespace AmxBf16
+    {
+        class SynetAdd16bUniform : public Avx512bw::SynetAdd16bUniform
         {
         public:
             SynetAdd16bUniform(const Add16bParam& p);
