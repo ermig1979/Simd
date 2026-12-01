@@ -59,7 +59,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReasonForCall, LPVOID lpReserved)
 #include "Simd/SimdMemory.h"
 #include "Simd/SimdCpu.h"
 #include "Simd/SimdEnable.h"
-#include "Simd/SimdAlignment.h"
 #include "Simd/SimdConst.h"
 #include "Simd/SimdLog.h"
 #include "Simd/SimdPerformance.h"
@@ -109,11 +108,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReasonForCall, LPVOID lpReserved)
 #if !defined(SIMD_VERSION)
 #include "Simd/SimdVersion.h"
 #endif
-
-namespace Simd
-{
-    const size_t ALIGNMENT = GetAlignment();
-}
 
 SIMD_API const char * SimdVersion()
 {
@@ -200,7 +194,7 @@ SIMD_API size_t SimdAlign(size_t size, size_t align)
 
 SIMD_API size_t SimdAlignment()
 {
-    return Simd::ALIGNMENT;
+    return SIMD_ALIGN;
 }
 
 SIMD_API void SimdRelease(void * context)
