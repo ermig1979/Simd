@@ -49,7 +49,7 @@ $(function() {
 </div><!--header-->
 <div class="contents">
 
-<p>The <a class="el" href="class_simd_1_1_synet_add16b.html" title="The SynetAdd16b class is a C++ wrapper of 16-bit (BF16/FP32) element-wise addition.">SynetAdd16b</a> class is a C++ wrapper of 16-bit (BF16/FP32) element-wise addition.  
+<p>The <a class="el" href="class_simd_1_1_synet_add16b.html" title="The SynetAdd16b class is a C++ wrapper of FP32/BF16/FP16 element-wise addition.">SynetAdd16b</a> class is a C++ wrapper of FP32/BF16/FP16 element-wise addition.  
  <a href="class_simd_1_1_synet_add16b.html#details">More...</a></p>
 
 <p><code>#include &lt;SimdSynet.hpp&gt;</code></p>
@@ -70,15 +70,15 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a8e8f47f981b25b53a8911e43ea2a9156"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
-<div class="textblock"><p >The <a class="el" href="class_simd_1_1_synet_add16b.html" title="The SynetAdd16b class is a C++ wrapper of 16-bit (BF16/FP32) element-wise addition.">SynetAdd16b</a> class is a C++ wrapper of 16-bit (BF16/FP32) element-wise addition. </p>
-<p >The class wraps C API functions <a class="el" href="group__synet__add.html#ga3ffb605bc0d9a4b3f986ecbf1539fb8b" title="Initializes element-wise addition of two tensors in FP32 or BF16 format.">SimdSynetAdd16bInit</a> and <a class="el" href="group__synet__add.html#ga0258902b9df03b5c47063f78fe2bef79" title="Performs element-wise addition of two FP32/BF16 tensors.">SimdSynetAdd16bForward</a>. It adds two tensors with equal shapes. BF16 values are converted to FP32 before addition and converted back after addition when the corresponding tensor type is <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea59c0ae109ba0afa11718804953607ba3">SimdTensorData16b</a>: </p><pre class="fragment">for(i = 0; i &lt; shapeSize; ++i)
+<div class="textblock"><p >The <a class="el" href="class_simd_1_1_synet_add16b.html" title="The SynetAdd16b class is a C++ wrapper of FP32/BF16/FP16 element-wise addition.">SynetAdd16b</a> class is a C++ wrapper of FP32/BF16/FP16 element-wise addition. </p>
+<p >The class wraps C API functions <a class="el" href="group__synet__add.html#ga3ffb605bc0d9a4b3f986ecbf1539fb8b" title="Initializes element-wise addition of two tensors in FP32, BF16 or FP16 format.">SimdSynetAdd16bInit</a> and <a class="el" href="group__synet__add.html#ga0258902b9df03b5c47063f78fe2bef79" title="Performs element-wise addition of two FP32, BF16 or FP16 tensors.">SimdSynetAdd16bForward</a>. It adds two tensors with equal shapes. BF16 and FP16 values are converted to FP32 before addition and converted back after addition when the corresponding tensor type is <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea59c0ae109ba0afa11718804953607ba3">SimdTensorData16b</a> or <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea7ed67a7c00a27ef9587f707bb00bbe51">SimdTensorData16f</a>: </p><pre class="fragment">for(i = 0; i &lt; shapeSize; ++i)
 {
-    A = aType == SimdTensorData16b ? BFloat16ToFloat32(a[i]) : a[i];
-    B = bType == SimdTensorData16b ? BFloat16ToFloat32(b[i]) : b[i];
+    A = aType == SimdTensorData16b ? BFloat16ToFloat32(a[i]) : aType == SimdTensorData16f ? Float16ToFloat32(a[i]) : a[i];
+    B = bType == SimdTensorData16b ? BFloat16ToFloat32(b[i]) : bType == SimdTensorData16f ? Float16ToFloat32(b[i]) : b[i];
     D = A + B;
-    dst[i] = dstType == SimdTensorData16b ? Float32ToBFloat16(D) : D;
+    dst[i] = dstType == SimdTensorData16b ? Float32ToBFloat16(D) : dstType == SimdTensorData16f ? Float32ToFloat16(D) : D;
 }
-</pre><p >The current implementation creates a context only for equal input shapes, FP32/BF16 input and output tensor types, and <a class="el" href="group__synet__types.html#gga9d571aa9489cf536d4df8eef93aebc6fa5d9e615dcba79b138f48aa087d3cd544">SimdTensorFormatUnknown</a>, <a class="el" href="group__synet__types.html#gga9d571aa9489cf536d4df8eef93aebc6faaeeae755f5e809ea4fd78ef46b40a59c">SimdTensorFormatNchw</a> or <a class="el" href="group__synet__types.html#gga9d571aa9489cf536d4df8eef93aebc6fafe947d77906acfc903ad6a513d6055fd">SimdTensorFormatNhwc</a> tensor format. Call <a class="el" href="class_simd_1_1_synet_add16b.html#a75ac2b4fd6efae75cf4f0d6c07a4acca">Init()</a> before <a class="el" href="class_simd_1_1_synet_add16b.html#a4640107825bba49aaebba98de7c1371a">Forward()</a>. Use <a class="el" href="class_simd_1_1_synet_add16b.html#a9b0354df650b12f5eb5d5112903c2ce4">Enable()</a> to check that a context was created. The context is released by <a class="el" href="class_simd_1_1_synet_add16b.html#a8e8f47f981b25b53a8911e43ea2a9156">Clear()</a> or by the destructor.</p>
+</pre><p >The current implementation creates a context only for equal input shapes, FP32/BF16/FP16 input and output tensor types, and <a class="el" href="group__synet__types.html#gga9d571aa9489cf536d4df8eef93aebc6fa5d9e615dcba79b138f48aa087d3cd544">SimdTensorFormatUnknown</a>, <a class="el" href="group__synet__types.html#gga9d571aa9489cf536d4df8eef93aebc6faaeeae755f5e809ea4fd78ef46b40a59c">SimdTensorFormatNchw</a> or <a class="el" href="group__synet__types.html#gga9d571aa9489cf536d4df8eef93aebc6fafe947d77906acfc903ad6a513d6055fd">SimdTensorFormatNhwc</a> tensor format. Call <a class="el" href="class_simd_1_1_synet_add16b.html#a75ac2b4fd6efae75cf4f0d6c07a4acca">Init()</a> before <a class="el" href="class_simd_1_1_synet_add16b.html#a4640107825bba49aaebba98de7c1371a">Forward()</a>. Use <a class="el" href="class_simd_1_1_synet_add16b.html#a9b0354df650b12f5eb5d5112903c2ce4">Enable()</a> to check that a context was created. The context is released by <a class="el" href="class_simd_1_1_synet_add16b.html#a8e8f47f981b25b53a8911e43ea2a9156">Clear()</a> or by the destructor.</p>
 <p >Using example: </p><pre class="fragment">#include "Simd/SimdSynet.hpp"
 
 int main()
@@ -109,7 +109,7 @@ int main()
         </tr>
       </table>
 </div><div class="memdoc">
-<p >Creates a new empty <a class="el" href="class_simd_1_1_synet_add16b.html" title="The SynetAdd16b class is a C++ wrapper of 16-bit (BF16/FP32) element-wise addition.">SynetAdd16b</a> class. </p>
+<p >Creates a new empty <a class="el" href="class_simd_1_1_synet_add16b.html" title="The SynetAdd16b class is a C++ wrapper of FP32/BF16/FP16 element-wise addition.">SynetAdd16b</a> class. </p>
 
 </div>
 </div>
@@ -135,7 +135,7 @@ int main()
   </tr>
 </table>
 </div><div class="memdoc">
-<p ><a class="el" href="class_simd_1_1_synet_add16b.html" title="The SynetAdd16b class is a C++ wrapper of 16-bit (BF16/FP32) element-wise addition.">SynetAdd16b</a> class destructor. Releases internal context. </p>
+<p ><a class="el" href="class_simd_1_1_synet_add16b.html" title="The SynetAdd16b class is a C++ wrapper of FP32/BF16/FP16 element-wise addition.">SynetAdd16b</a> class destructor. Releases internal context. </p>
 
 </div>
 </div>
@@ -189,16 +189,16 @@ int main()
         </tr>
       </table>
 </div><div class="memdoc">
-<p >Initializes (or re-initializes) element-wise addition of two FP32/BF16 tensors.</p>
-<p >Creates an internal context with using of function <a class="el" href="group__synet__add.html#ga3ffb605bc0d9a4b3f986ecbf1539fb8b" title="Initializes element-wise addition of two tensors in FP32 or BF16 format.">SimdSynetAdd16bInit</a>. The context is recreated only if input tensor shapes were changed.</p>
-<dl class="section note"><dt>Note</dt><dd>This function is a C++ wrapper for function <a class="el" href="group__synet__add.html#ga3ffb605bc0d9a4b3f986ecbf1539fb8b" title="Initializes element-wise addition of two tensors in FP32 or BF16 format.">SimdSynetAdd16bInit</a>.</dd></dl>
+<p >Initializes (or re-initializes) element-wise addition of two FP32, BF16 or FP16 tensors.</p>
+<p >Creates an internal context with using of function <a class="el" href="group__synet__add.html#ga3ffb605bc0d9a4b3f986ecbf1539fb8b" title="Initializes element-wise addition of two tensors in FP32, BF16 or FP16 format.">SimdSynetAdd16bInit</a>. The context is recreated only if input tensor shapes were changed.</p>
+<dl class="section note"><dt>Note</dt><dd>This function is a C++ wrapper for function <a class="el" href="group__synet__add.html#ga3ffb605bc0d9a4b3f986ecbf1539fb8b" title="Initializes element-wise addition of two tensors in FP32, BF16 or FP16 format.">SimdSynetAdd16bInit</a>.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">aShape</td><td>- a shape of input A tensor. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">aType</td><td>- a type of input A tensor. Can be <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea536b33f38daf24d4f381e8241cecd1be">SimdTensorData32f</a> or <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea59c0ae109ba0afa11718804953607ba3">SimdTensorData16b</a>. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">aType</td><td>- a type of input A tensor. Can be <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea536b33f38daf24d4f381e8241cecd1be">SimdTensorData32f</a>, <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea59c0ae109ba0afa11718804953607ba3">SimdTensorData16b</a> or <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea7ed67a7c00a27ef9587f707bb00bbe51">SimdTensorData16f</a>. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">bShape</td><td>- a shape of input B tensor. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">bType</td><td>- a type of input B tensor. Can be <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea536b33f38daf24d4f381e8241cecd1be">SimdTensorData32f</a> or <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea59c0ae109ba0afa11718804953607ba3">SimdTensorData16b</a>. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">dstType</td><td>- a type of output tensor. Can be <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea536b33f38daf24d4f381e8241cecd1be">SimdTensorData32f</a> or <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea59c0ae109ba0afa11718804953607ba3">SimdTensorData16b</a>. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">bType</td><td>- a type of input B tensor. Can be <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea536b33f38daf24d4f381e8241cecd1be">SimdTensorData32f</a>, <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea59c0ae109ba0afa11718804953607ba3">SimdTensorData16b</a> or <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea7ed67a7c00a27ef9587f707bb00bbe51">SimdTensorData16f</a>. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">dstType</td><td>- a type of output tensor. Can be <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea536b33f38daf24d4f381e8241cecd1be">SimdTensorData32f</a>, <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea59c0ae109ba0afa11718804953607ba3">SimdTensorData16b</a> or <a class="el" href="group__synet__types.html#gga8dda9c4fd0e5293434c8fcb91e9cd71ea7ed67a7c00a27ef9587f707bb00bbe51">SimdTensorData16f</a>. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">format</td><td>- a format of input / output tensors. </td></tr>
   </table>
   </dd>
@@ -256,9 +256,9 @@ int main()
         </tr>
       </table>
 </div><div class="memdoc">
-<p >Performs element-wise addition of two FP32/BF16 tensors.</p>
+<p >Performs element-wise addition of two FP32, BF16 or FP16 tensors.</p>
 <p >The function adds corresponding elements of input tensors A and B. The actual data types, tensor shape and output type are stored in the context created by <a class="el" href="class_simd_1_1_synet_add16b.html#a75ac2b4fd6efae75cf4f0d6c07a4acca">Init()</a>.</p>
-<dl class="section note"><dt>Note</dt><dd>This function is a C++ wrapper for function <a class="el" href="group__synet__add.html#ga0258902b9df03b5c47063f78fe2bef79" title="Performs element-wise addition of two FP32/BF16 tensors.">SimdSynetAdd16bForward</a>.</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>This function is a C++ wrapper for function <a class="el" href="group__synet__add.html#ga0258902b9df03b5c47063f78fe2bef79" title="Performs element-wise addition of two FP32, BF16 or FP16 tensors.">SimdSynetAdd16bForward</a>.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">a</td><td>- a pointer to input A tensor. </td></tr>
