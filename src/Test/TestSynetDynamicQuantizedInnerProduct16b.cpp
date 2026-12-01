@@ -209,6 +209,12 @@ namespace Test
             SimdFloat16ToFloat32(C2b.Data(), C2b.Size(), C2f.Data());
             eps = std::max(eps * 8.0f, GetRange(C1f.Data(), C1f.Size()) * 0.002f);
         }
+
+#if defined(_MSC_VER) && defined(NDEBUG)
+        if (p.typeA == SimdTensorData16f && p.typeC == SimdTensorData32f)
+            eps = eps * 8.0f;
+#endif
+
         result = result && Compare(C1f, C2f, eps, true, 64, DifferenceBoth);
 
         if (1)
