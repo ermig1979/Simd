@@ -492,9 +492,6 @@
     <ClInclude Include="..\..\src\Simd\SimdAvx2.h">
       <Filter>Avx2</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdAlignment.h">
-      <Filter>Inc</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdAllocator.hpp">
       <Filter>Inc</Filter>
     </ClInclude>

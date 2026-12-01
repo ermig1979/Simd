@@ -24,7 +24,6 @@
 #include "Simd/SimdArray.h"
 #include "Simd/SimdPow.h"
 #include "Simd/SimdSynet.h"
-#include "Simd/SimdAlignment.h"
 #include "Simd/SimdExp.h"
 #include "Simd/SimdBFloat16.h"
 

@@ -27,7 +27,6 @@
 #include "Simd/SimdSynet.h"
 #include "Simd/SimdBase.h"
 #include "Simd/SimdBFloat16.h"
-#include "Simd/SimdAlignment.h"
 #include "Simd/SimdMemory.h"
 #include "Simd/SimdCpu.h"
 

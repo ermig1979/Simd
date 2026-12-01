@@ -148,16 +148,17 @@ namespace Simd
 
             \short Returns the preferred memory alignment for optimized Simd code.
 
-            The value reflects the active SIMD implementation on the current platform and is
-            used as the default alignment for Simd C++ owned buffers and STL container
-            allocations made through this allocator.
+            The value equals ::SimdAlignment(), the compile-time \c SIMD_ALIGN constant:
+            \c SIMD_SVE2_VECTOR_SIZE_MAX when the library is built with SVE2, and 64 bytes
+            otherwise. It is used as the default alignment for Simd C++ owned buffers and
+            STL container allocations made through this allocator.
 
             \return the preferred memory alignment in bytes.
         */
         static SIMD_INLINE size_t Alignment()
         {
-#if defined(__SimdAlignment_h__) && defined(_WIN32)
-            return Simd::Alignment();
+#ifdef SIMD_ALIGN
+            return SIMD_ALIGN;
 #else
             return SimdAlignment();
 #endif
