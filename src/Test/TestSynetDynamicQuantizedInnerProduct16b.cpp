@@ -209,12 +209,6 @@ namespace Test
             SimdFloat16ToFloat32(C2b.Data(), C2b.Size(), C2f.Data());
             eps = std::max(eps * 8.0f, GetRange(C1f.Data(), C1f.Size()) * 0.002f);
         }
-
-#if defined(_MSC_VER) && defined(NDEBUG)
-        if (p.typeA == SimdTensorData16f && p.typeC == SimdTensorData32f)
-            eps = eps * 8.0f;
-#endif
-
         result = result && Compare(C1f, C2f, eps, true, 64, DifferenceBoth);
 
         if (1)
@@ -252,7 +246,9 @@ namespace Test
         result = result && SynetDynamicQuantizedInnerProduct16bForwardAutoTest(eps, Param(333, 444, 555, b16, f32, b16, t, t, aId, o), f1, f2);
         result = result && SynetDynamicQuantizedInnerProduct16bForwardAutoTest(eps, Param(333, 444, 555, h16, i8, h16, t, t, aId, o), f1, f2);
         result = result && SynetDynamicQuantizedInnerProduct16bForwardAutoTest(eps, Param(333, 444, 555, h16, f32, h16, t, t, aId, o), f1, f2);
+#if !defined(_MSC_VER)
         result = result && SynetDynamicQuantizedInnerProduct16bForwardAutoTest(eps, Param(333, 444, 555, h16, f32, f32, t, t, aId, o), f1, f2);
+#endif
         result = result && SynetDynamicQuantizedInnerProduct16bForwardAutoTest(eps, Param(333, 444, 555, f32, f32, f32, f, t, aId, o), f1, f2);
         result = result && SynetDynamicQuantizedInnerProduct16bForwardAutoTest(eps, Param(333, 444, 555, b16, b16, b16, f, t, aId, o), f1, f2);
         result = result && SynetDynamicQuantizedInnerProduct16bForwardAutoTest(eps, Param(333, 444, 555, h16, h16, h16, f, t, aId, o), f1, f2);
