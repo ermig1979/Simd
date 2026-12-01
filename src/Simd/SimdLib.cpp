@@ -1471,6 +1471,29 @@ SIMD_API void SimdBgrToBayer(const uint8_t * bgr, size_t width, size_t height, s
         Base::BgrToBayer(bgr, width, height, bgrStride, bayer, bayerStride, bayerFormat);
 }
 
+SIMD_API void SimdBgrToMipiBayer(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bayer, SimdPixelFormatType bayerFormat, SimdMipiRawDepth depth, SimdRgbOrderType rgbOrder)
+{
+    SIMD_EMPTY();
+    assert(rgbOrder == SimdBgr || rgbOrder == SimdRgb);
+    if (rgbOrder == SimdRgb)
+    {
+        switch (bayerFormat)
+        {
+        case SimdPixelFormatBayerGrbg: bayerFormat = SimdPixelFormatBayerGbrg; break;
+        case SimdPixelFormatBayerGbrg: bayerFormat = SimdPixelFormatBayerGrbg; break;
+        case SimdPixelFormatBayerRggb: bayerFormat = SimdPixelFormatBayerBggr; break;
+        case SimdPixelFormatBayerBggr: bayerFormat = SimdPixelFormatBayerRggb; break;
+        default: assert(0); return;
+        }
+    }
+#ifdef SIMD_AVX2_ENABLE
+    if (Avx2::Enable && width >= Avx2::A)
+        Avx2::BgrToMipiBayer(bgr, width, height, bgrStride, bayer, bayerFormat, depth);
+    else
+#endif
+        Base::BgrToMipiBayer(bgr, width, height, bgrStride, bayer, bayerFormat, depth);
+}
+
 SIMD_API void SimdBgrToBgra(const uint8_t *bgr, size_t width, size_t height, size_t bgrStride, uint8_t *bgra, size_t bgraStride, uint8_t alpha)
 {
     SIMD_EMPTY();

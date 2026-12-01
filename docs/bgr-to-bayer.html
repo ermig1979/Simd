@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVX2 byte atlas | BGR to Bayer</title>
+<style>
+    :root { color-scheme:light; --ink:#14272c; --muted:#41575f; --paper:#f8faf8; --line:#b8c8c8; --accent:#005f53; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--paper); font:1rem/1.55 Georgia, serif; }
+    main { max-width:76rem; margin:auto; padding:2rem clamp(1rem, 4vw, 3rem); }
+    header { border-top:4px solid var(--accent); padding-top:1rem; }
+    h1 { font-size:2.1rem; margin:.1rem 0 .45rem; line-height:1.16; }
+    h2 { font-size:1.35rem; margin:0 0 .6rem; }
+    h3 { font-size:1rem; margin:0; overflow-wrap:anywhere; }
+    p { margin:.35rem 0 .85rem; }
+    a { color:var(--accent); }
+    code, select, .eyebrow, .cell, .row-label { font-family:Consolas, 'Courier New', monospace; }
+    .eyebrow, .row-label { color:var(--muted); font-size:.8rem; }
+    section { margin-top:1.65rem; padding-top:1rem; border-top:1px solid var(--line); }
+    nav ol { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap:.35rem 2rem; padding-left:1.6rem; }
+    nav code { overflow-wrap:anywhere; }
+    .diagram { margin:0; padding:.7rem 0 1.15rem; }
+    .diagram + .diagram { border-top:1px solid var(--line); }
+    .source { margin:.6rem 0; border-left:3px solid var(--accent); background:#edf2f2; }
+    .source a { display:inline-block; padding:.35rem .7rem 0; font-size:.8rem; }
+    .source pre { margin:0; padding:.45rem .7rem .65rem; overflow-x:auto; font-size:.8rem; }
+    .registers { overflow-x:auto; padding:.1rem 0 .3rem; }
+    .row { display:grid; grid-template-columns:8rem max-content; gap:.5rem; align-items:center; width:max-content; margin:.32rem 0; }
+    .cells { display:flex; gap:2px; padding:2px; }
+    .cell { display:grid; place-items:center; width:2.45rem; min-height:2rem; padding:0 .2rem; border-radius:3px; background:var(--fill,#e5eaec); color:#102125; font-size:.73rem; white-space:nowrap; }
+    .lane-start { margin-left:.45rem; box-shadow:-4px 0 0 -2px #4f656b; }
+    .tiles, .controls { display:flex; flex-wrap:wrap; gap:.75rem 1.5rem; margin-bottom:.8rem; }
+    .tiles figure { margin:0; }
+    .tiles .cells { padding-bottom:0; }
+    .blue { --fill:#b9ceff; }
+    .green { --fill:#a8e7dd; }
+    .red { --fill:#ffc2d2; }
+    select { color:inherit; background:#fff; border:1px solid var(--line); border-radius:3px; padding:.25rem; }
+    @media (max-width:38rem) { h1 { font-size:1.65rem; } .row { grid-template-columns:max-content; gap:.1rem; margin-bottom:.6rem; } }
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <div class="eyebrow">SIMD / AVX2 / BYTE ATLAS</div>
+        <h1>BGR to Bayer</h1>
+        <p><a href="../src/Simd/SimdLib.h#L2390"><code>SimdBgrToBayer</code></a> converts interleaved 24-bit BGR to an 8-bit Bayer mosaic of the same dimensions. Width and height must be even. Each output byte copies one channel from the pixel at the same coordinates.</p>
+        <p>This trace covers a 32-pixel row block in the <a href="../src/Simd/SimdAvx2BgrToBayer.cpp">AVX2 implementation</a>. Byte 0 is on the left. A divider marks each 128-bit lane boundary. A pixel keeps its color across all three input bytes and its selected output byte; gray marks shuffle controls and zeroed slots.</p>
+    </header>
+    <section>
+        <h2>Bayer patterns</h2>
+        <p>Each tile shows the even row on top and the odd row below. Within each row, the first column is even and the second is odd, starting at image coordinate (0, 0).</p>
+        <div class="tiles" id="tiles"></div>
+        <div class="controls">
+            <label>Trace format <select id="format"></select></label>
+            <label>Trace row <select id="parity"><option value="0">Even</option><option value="1">Odd</option></select></label>
+        </div>
+        <p id="pattern" role="status"></p>
+    </section>
+    <section>
+        <h2>Intrinsic index</h2>
+        <nav aria-label="Intrinsic index"><ol id="index"></ol></nav>
+    </section>
+    <div id="atlas"></div>
+    <section>
+        <h2>Packed MIPI RAW output</h2>
+        <p><a href="../src/Simd/SimdLib.h#L2434"><code>SimdBgrToMipiBayer</code></a> uses the same Bayer channel selection. When AVX2 is enabled and the width is at least 32 pixels, it gathers the selected bytes across the whole register into the packed layout (<code>_mm256_permutevar8x32_epi32</code> + <code>_mm256_shuffle_epi8</code>) and writes each 32-byte chunk with one store; otherwise it uses the scalar backend. The AVX2 packing masks are computed at compile time for each RAW depth and output chunk. Pass <code>SimdBgr</code> for BGR input or <code>SimdRgb</code> for RGB input; the requested output tile stays the same. The <code>SimdMipiRawDepth</code> enum selects the layout. Each selected byte <code>P</code> becomes the top eight bits of a RAW sample; the extra low bits are zero. The diagrams show one group in memory order.</p>
+        <p>The AVX2 kernel loads the compile-time packing masks before processing the rows.</p>
+        <div id="packed"></div>
+        <p>RAW10 and RAW14 require a width divisible by four; RAW12 and RAW20 require an even width. Height must be even. Output rows are contiguous, with <code>width * depth / 8</code> bytes per row and no padding.</p>
+    </section>
+    <noscript>JavaScript is required to draw the byte diagrams.</noscript>
+</main>
+<script>
+    const formats = { GRBG: ['GR', 'BG'], GBRG: ['GB', 'RG'], RGGB: ['RG', 'GB'], BGGR: ['BG', 'GR'] };
+    const channels = 'BGR';
+    const channelClasses = { B: 'blue', G: 'green', R: 'red' };
+    const palette = ['#ffc9a9','#a8e7dd','#ffd977','#b9ceff','#f1bdec','#cce89e','#ffc2d2','#9edaee'];
+    const series = (length, make) => Array.from({length}, (_, index) => make(index));
+    const color = pixel => palette[pixel] || `hsl(${Math.round(pixel * 137.508) % 360} ${49 + pixel % 5 * 8}% ${75 + pixel % 7 * 3}%)`;
+    const cell = (text, pixel) => ({text, pixel});
+    const zero = cell('0');
+    const bgr = series(32, pixel => [...channels].map(channel => cell(channel + pixel, pixel))).flat();
+    const loads = series(3, index => bgr.slice(index * 32, (index + 1) * 32));
+    const lanes = series(6, index => bgr.slice(index * 16, (index + 1) * 16));
+    const vectors = series(3, index => [...lanes[index], ...lanes[index + 3]]);
+
+    function trace(pattern) {
+        const masks = series(3, chunk => series(16, pixel => {
+            const offset = pixel * 3 + channels.indexOf(pattern[pixel % 2]) - chunk * 16;
+            return offset >= 0 && offset < 16 ? offset : -1;
+        }));
+        const shuffled = vectors.map((vector, chunk) => series(32, index => {
+            const control = masks[chunk][index % 16];
+            return control < 0 ? zero : vector[(index & 16) + control];
+        }));
+        const combine = operands => operands[0].map((_, index) => operands.map(operand => operand[index]).find(value => value !== zero) || zero);
+        return { masks, shuffled, partial: combine(shuffled.slice(0, 2)), output: combine(shuffled) };
+    }
+
+    const kernel = 'SimdAvx2BgrToBayer.cpp';
+    const loadCode = [0, 1, 2].map(index => `const __m256i bgr${index} = Load<align>((__m256i*)bgr + ${index});`).join('\n');
+    const storeCode = 'Store<align>((__m256i*)bayer, _mm256_or_si256(_mm256_or_si256(bayer0, bayer1), bayer2));';
+    const escapeCode = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    function diagramRows(label, rows) {
+        return `<div class="registers" role="region" aria-label="${label} byte diagrams" tabindex="0">${rows.map(([name, entries]) =>
+            `<div class="row"><span class="row-label">${name}</span><div class="cells">${entries.map((entry, index) =>
+                `<span class="cell${index === 16 ? ' lane-start' : ''}"${entry.pixel === undefined ? '' : ` style="--fill:${color(entry.pixel)}"`}>${entry.text}</span>`
+            ).join('')}</div></div>`
+        ).join('')}</div>`;
+    }
+    const intrinsicId = name => name.replace(/^_+/, '');
+    function operation(name, description, excerpts, rows) {
+        const source = excerpts.map(([file, code]) => `<div class="source"><a href="../src/Simd/${file}">${file}</a><pre tabindex="0"><code>${escapeCode(code)}</code></pre></div>`).join('');
+        return `<figure class="diagram" id="${intrinsicId(name)}"><figcaption><h3><code>${name}</code></h3><p>${description}</p></figcaption>${source}${diagramRows(name, rows)}</figure>`;
+    }
+    const stage = (title, content) => `<section><h2>${title}</h2>${content}</section>`;
+    const intrinsics = ['_mm256_load_si256', '_mm256_loadu_si256', '_mm256_permute2x128_si256', '_mm256_shuffle_epi8', '_mm256_or_si256', '_mm256_store_si256', '_mm256_storeu_si256'];
+    document.getElementById('index').innerHTML = intrinsics.map(name => `<li><a href="#${intrinsicId(name)}"><code>${name}</code></a></li>`).join('');
+    document.getElementById('tiles').innerHTML = Object.entries(formats).map(([name, rows]) =>
+        `<figure><figcaption><code>${name}</code></figcaption>${rows.map(row => `<div class="cells">${[...row].map(channel =>
+            `<span class="cell ${channelClasses[channel]}">${channel}</span>`).join('')}</div>`).join('')}</figure>`
+    ).join('');
+    const format = document.getElementById('format');
+    const parity = document.getElementById('parity');
+    format.innerHTML = Object.keys(formats).map(name => `<option>${name}</option>`).join('');
+
+    function render() {
+        const pattern = formats[format.value][parity.value];
+        const { masks, shuffled, partial, output } = trace(pattern);
+        document.getElementById('pattern').textContent = `Row selects ${pattern[0]} at even columns and ${pattern[1]} at odd columns.`;
+        const loadRows = loads.flatMap((bytes, index) => [[`Memory ${32 * index}-${32 * index + 31}`, bytes], [`After: bgr${index}`, bytes]]);
+        const vectorRows = loads.map((bytes, index) => [`Before: bgr${index}`, bytes]).concat(vectors.map((bytes, index) => [`After: vec${index}`, bytes]));
+        const shuffleRows = shuffled.flatMap((bytes, index) => {
+            const controls = masks[index].map(value => cell(value < 0 ? '80h' : value.toString(16).toUpperCase().padStart(2, '0') + 'h'));
+            return [[`Before: vec${index}`, vectors[index]], [`Mask ${index}`, [...controls, ...controls]], [`After: bayer${index}`, bytes]];
+        });
+        const maskSource = masks.map((mask, index) => `K8_SHUFFLE_${pattern}_${index}: ${mask.map(value => value < 0 ? '-1' : '0x' + value.toString(16).toUpperCase()).join(', ')}`).join('\n');
+        document.getElementById('atlas').innerHTML = [
+            stage('1. Load 96 BGR bytes',
+                operation(intrinsics[0], 'Three aligned loads read 32 bytes each. A load or lane boundary can split a BGR pixel.', [[kernel, loadCode], ['SimdLoad.h', 'return _mm256_load_si256(p);']], loadRows) +
+                operation(intrinsics[1], 'The unaligned path reads the same bytes in the same order without the 32-byte alignment requirement.', [['SimdLoad.h', 'return _mm256_loadu_si256(p);']], loadRows.slice(2, 4))),
+            stage('2. Group lanes by BGR phase',
+                operation(intrinsics[2], 'Regroup the six 16-byte chunks by their first channel: B/B, G/G, and R/R. The upper lane in each result is 48 bytes (16 pixels) after its lower lane, so both lanes use the same Bayer column parity. vec0 and vec2 keep both lanes in place, so the kernel builds them with the cheaper <code>_mm256_blend_epi32(a, b, 0xF0)</code>, which equals <code>_mm256_permute2x128_si256(a, b, 0x30)</code>; only vec1 needs the cross-lane permute.', [[kernel,
+                    'const __m256i vec0 = _mm256_blend_epi32(bgr0, bgr1, 0xF0);\nconst __m256i vec1 = _mm256_permute2x128_si256(bgr0, bgr2, 0x21);\nconst __m256i vec2 = _mm256_blend_epi32(bgr1, bgr2, 0xF0);']], vectorRows)),
+            stage('3. Select and merge Bayer bytes',
+                operation(intrinsics[3], 'Each mask is repeated in both lanes. Controls 00h through 0Fh select a byte within the same lane. 80h denotes a zeroing control; the source uses -1 (FFh), which has the same high bit set. Each shuffle fills only the output slots it owns.', [[kernel, maskSource + '\n\n' +
+                    series(3, index => `const __m256i bayer${index} = _mm256_shuffle_epi8(vec${index}, shuffle[format][row][${index}]);`).join('\n')]], shuffleRows) +
+                operation(intrinsics[4], 'Exactly one shuffle contributes a source byte to each output position. Two bitwise ORs merge the three registers into 32 Bayer bytes in pixel order.', [[kernel, storeCode]], [
+                    ...shuffled.map((bytes, index) => [`Before: bayer${index}`, bytes]), ['After: first OR', partial], ['After: final OR', output]])),
+            stage('4. Store the mosaic row',
+                operation(intrinsics[5], 'Write 32 bytes to a 32-byte-aligned destination. The lane divider is only a diagram marker; memory is contiguous.', [[kernel, storeCode], ['SimdStore.h', '_mm256_store_si256(p, a);']], [['Before: register', output], ['After: memory', output]]) +
+                operation(intrinsics[6], 'Write the same byte sequence without requiring alignment. For a width that is not a multiple of 32, the kernel reprocesses the last 32 pixels with unaligned loads and a store. The overlap starts on an even column because width is even, preserving the Bayer pattern.', [['SimdStore.h', '_mm256_storeu_si256(p, a);']], [['Before: register', output], ['After: memory', output]]))
+        ].join('');
+    }
+    format.addEventListener('change', render);
+    parity.addEventListener('change', render);
+    render();
+    const upper = series(4, pixel => cell('P' + pixel, pixel));
+    document.getElementById('packed').innerHTML = diagramRows('Packed MIPI RAW', [
+        ['RAW10: 4 pixels', [...upper, zero]],
+        ['RAW12: 2 pixels', [upper[0], upper[1], zero]],
+        ['RAW14: 4 pixels', [...upper, zero, zero, zero]],
+        ['RAW20: 2 pixels', [upper[0], zero, upper[1], zero, zero]]
+    ]);
+</script>
+</body>
+</html>

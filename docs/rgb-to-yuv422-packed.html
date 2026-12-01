@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVX2 byte atlas | RGBA to packed YUV422</title>
+<style>
+    :root { color-scheme:light; --ink:#14272c; --muted:#41575f; --paper:#f8faf8; --line:#b8c8c8; --accent:#005f53; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--paper); font:1rem/1.55 Georgia, serif; }
+    main { max-width:76rem; margin:auto; padding:2rem clamp(1rem, 4vw, 3rem); }
+    header { border-top:4px solid var(--accent); padding-top:1rem; }
+    h1 { font-size:2.1rem; margin:.1rem 0 .45rem; line-height:1.16; }
+    h2 { font-size:1.35rem; margin:0 0 .6rem; }
+    h3 { font-size:1rem; margin:0; overflow-wrap:anywhere; }
+    p { margin:.35rem 0 .85rem; }
+    a { color:var(--accent); }
+    code, .eyebrow, .cell, .row-label { font-family:Consolas, 'Courier New', monospace; }
+    .eyebrow, .row-label { color:var(--muted); font-size:.8rem; }
+    section { margin-top:1.65rem; padding-top:1rem; border-top:1px solid var(--line); }
+    nav ol { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap:.35rem 2rem; padding-left:1.6rem; }
+    nav code { overflow-wrap:anywhere; }
+    .diagram { margin:0; padding:.7rem 0 1.15rem; }
+    .diagram + .diagram { border-top:1px solid var(--line); }
+    .source { margin:.6rem 0; border-left:3px solid var(--accent); background:#edf2f2; }
+    .source a { display:inline-block; padding:.35rem .7rem 0; font-size:.8rem; }
+    .source pre { margin:0; padding:.45rem .7rem .65rem; overflow-x:auto; font-size:.8rem; }
+    .registers { overflow-x:auto; padding:.1rem 0 .3rem; }
+    .row { display:grid; grid-template-columns:7rem max-content; gap:.5rem; align-items:center; width:max-content; margin:.32rem 0; }
+    .cells { display:flex; gap:2px; padding:2px; }
+    .cell { display:grid; place-items:center; width:var(--width, 2.45rem); min-height:2rem; padding:0 .2rem; border-radius:3px; background:var(--fill,#e5eaec); color:#102125; font-size:.73rem; white-space:nowrap; }
+    .lane-start { margin-left:.45rem; box-shadow:-4px 0 0 -2px #4f656b; }
+    .legend { display:flex; gap:2px; flex-wrap:wrap; margin-bottom:.45rem; }
+    .legend .cell { width:auto; padding:0 .55rem; }
+    @media (max-width:38rem) { h1 { font-size:1.65rem; } .row { grid-template-columns:max-content; gap:.1rem; margin-bottom:.6rem; } }
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <div class="eyebrow">SIMD / AVX2 / BYTE ATLAS</div>
+        <h1>RGBA to packed YUV422</h1>
+        <p>A static, symbolic trace of <a href="../src/Simd/SimdAvx2BgraToYuvV2.cpp"><code>BgraToYuv422Packed</code></a>, including intrinsics called through its helpers.</p>
+        <div class="legend" id="legend"></div>
+        <p>Every pixel keeps one color across all four input bytes. Stripes identify a value derived from two pixels. Gray marks constants or padding. Byte 0 is on the left; a divider marks the 128-bit lane boundary. Wider blocks represent 16- or 32-bit elements, not single bytes.</p>
+    </header>
+    <section>
+        <h2>Intrinsic index</h2>
+        <nav aria-label="Intrinsic index"><ol id="index"></ol></nav>
+        <p>Scope: the AVX2 RGBA path, from load to store. The BGRA path skips the R/B shuffle. Simd's <code>SIMD_MM256_*</code> initializer macros supply constants and masks; they are not byte transformations in the kernel.</p>
+    </section>
+    <div id="atlas"></div>
+    <noscript>JavaScript is required to draw the static diagrams.</noscript>
+</main>
+<script>
+    const palette = ['#ffc9a9','#a8e7dd','#ffd977','#b9ceff','#f1bdec','#cce89e','#ffc2d2','#9edaee'];
+    const series = (length, make) => Array.from({length}, (_, index) => make(index));
+    const color = pixel => palette[pixel - 1] || `hsl(${Math.round(pixel * 137.508) % 360} ${49 + pixel % 5 * 8}% ${75 + pixel % 7 * 3}%)`;
+    const cell = (text, pixels = [], size = 1) => ({text, pixels, size});
+    const pixelByte = (channel, pixel) => cell(channel + pixel, [pixel]);
+    const pair = index => [2 * index - 1, 2 * index];
+    const pix = (name, first, count, size) => series(count, index => cell(name + (first + index), [first + index], size));
+    const pairs = (name, first, count, size) => series(count, index => cell(name + (first + index), pair(first + index), size));
+    const rgba = series(8, i => ['R','G','B','A'].map(channel => pixelByte(channel, i + 1))).flat();
+    const shift = rgba.map((_, i) => i % 16 === 15 ? cell('0') : rgba[i + 1]);
+    const masked = rgba.map((byte, i) => i % 2 ? cell('0') : byte);
+    const green = shift.map((byte, i) => i % 4 ? cell('0') : byte);
+    const greenOne = green.map((byte, i) => i % 4 === 2 ? cell('1') : byte);
+    const blueRed = masked.map((_, i) => masked[i ^ 2]);
+    const permute = (values, size, order) => order.flatMap(index => values.slice(index * size, (index + 1) * size));
+    const qperm = (values, elementsPerGroup) => permute(values, elementsPerGroup, [0,2,1,3]);
+    const laneInterleave = (first, second, high) => [high * 8, 16 + high * 8].flatMap(start =>
+        first.slice(start, start + 8).flatMap((byte, i) => [byte, second[start + i]]));
+    const span = (entry, width) => {
+        const colors = entry.pixels.map(color);
+        const fill = colors.length === 2 ? `repeating-linear-gradient(135deg, ${colors[0]} 0 5px, ${colors[1]} 5px 10px)` : colors[0] || '#e5eaec';
+        return `--fill:${fill};--width:${width * entry.size}rem`;
+    };
+    function diagramRows(rows) {
+        return `<div class="registers" role="region" aria-label="Register byte diagrams" tabindex="0">${rows.map(([label, entries]) => {
+            let offset = 0;
+            return `<div class="row"><span class="row-label">${label}</span><div class="cells">${entries.map(entry => {
+                const divider = offset > 0 && offset % 16 === 0 ? ' lane-start' : '';
+                offset += entry.size;
+                return `<span class="cell${divider}" style="${span(entry, 2.45)}">${entry.text}</span>`;
+            }).join('')}</div></div>`;
+        }).join('')}</div>`;
+    }
+    const index = [];
+    const kernel = 'SimdAvx2BgraToYuvV2.cpp', matrix = 'SimdYuvToBgr.h', store = 'SimdStore.h';
+    const prepareGreen = 'g16_1 = _mm256_or_si256(_mm256_and_si256(_mm256_srli_si256(_bgra, 1), K32_000000FF), K32_00010000);';
+    const matrixY = 'return _mm256_srai_epi32(_mm256_add_epi32(_mm256_madd_epi16(b16_r16, BY_RY), _mm256_madd_epi16(g16_1, GY_RT)), T::B_SHIFT);';
+    const clamp = 'return _mm256_min_epi16(K16_00FF, _mm256_max_epi16(value, K_ZERO));';
+    const roundAverage = 'a[0][0] = _mm256_srli_epi16(_mm256_add_epi16(a[0][0], K16_0001), 1);';
+    const packWords = 'return _mm256_permute4x64_epi64(_mm256_packs_epi32(lo, hi), 0xD8);';
+    const packBytes = 'return _mm256_permute4x64_epi64(_mm256_packus_epi16(lo, hi), 0xD8);';
+    const yuyvLow = `__m256i uv0 = UnpackU8<0>(u, v);
+Store<align>((__m256i*)yuv + 0, UnpackU8<0>(y0, uv0));`;
+    const yuyvHigh = `__m256i uv1 = UnpackU8<1>(u, v);
+Store<align>((__m256i*)yuv + 1, UnpackU8<1>(y0, uv0));`;
+    const source = {
+        _mm256_loadu_si256: [[matrix, '__m256i _bgra = Load<align>(bgra);'], ['SimdLoad.h', 'return _mm256_loadu_si256(p);']],
+        _mm256_and_si256: [[matrix, 'b16_r16 = _mm256_and_si256(_bgra, K16_00FF);\n' + prepareGreen]],
+        _mm256_srli_si256: [[matrix, prepareGreen]],
+        _mm256_or_si256: [[matrix, prepareGreen]],
+        _mm256_shuffle_epi8: [[kernel, `static const __m256i K8_SWAP_BR = SIMD_MM256_SETR_EPI8(
+    0x2, 0x3, 0x0, 0x1, 0x6, 0x7, 0x4, 0x5, 0xA, 0xB, 0x8, 0x9, 0xE, 0xF, 0xC, 0xD,
+    0x2, 0x3, 0x0, 0x1, 0x6, 0x7, 0x4, 0x5, 0xA, 0xB, 0x8, 0x9, 0xE, 0xF, 0xC, 0xD);
+_b16_r16[0] = _mm256_shuffle_epi8(_b16_r16[0], K8_SWAP_BR);
+_b16_r16[1] = _mm256_shuffle_epi8(_b16_r16[1], K8_SWAP_BR);`]],
+        _mm256_hadd_epi32: [[kernel, 'b16_r16 = _mm256_permute4x64_epi64(_mm256_hadd_epi32(_b16_r16[0], _b16_r16[1]), 0xD8);']],
+        _mm256_add_epi16: [[kernel, `${roundAverage}
+return SaturateI16ToU8(_mm256_add_epi16(Y_LO, PackI32ToI16(BgrToY32<T>(b16_r16[0], g16_1[0]), BgrToY32<T>(b16_r16[1], g16_1[1]))));`]],
+        _mm256_srli_epi16: [[kernel, roundAverage]],
+        _mm256_madd_epi16: [[matrix, `static const __m256i BY_RY = SIMD_MM256_SET2_EPI16(T::B_2_Y, T::R_2_Y);
+static const __m256i GY_RT = SIMD_MM256_SET2_EPI16(T::G_2_Y, T::B_ROUND);
+${matrixY}`]],
+        _mm256_add_epi32: [[matrix, matrixY]],
+        _mm256_srai_epi32: [[matrix, matrixY]],
+        _mm256_packs_epi32: [[store, packWords]],
+        _mm256_max_epi16: [['SimdMath.h', clamp]],
+        _mm256_min_epi16: [['SimdMath.h', clamp]],
+        _mm256_packus_epi16: [[store, packBytes]],
+        _mm256_permute4x64_epi64: [[kernel, '__m256i y0 = _mm256_permute4x64_epi64(LoadAndRgbaToY8<rgba, T>((__m256i*)bgra + 0, _b16_r16[0], _g16_1[0]), 0xD8);']],
+        _mm256_permutevar8x32_epi32: [[kernel, `static const __m256i K32_PERMUTE_UV = SIMD_MM256_SETR_EPI32(0x0, 0x2, 0x4, 0x6, 0x1, 0x3, 0x5, 0x7);
+__m256i u = _mm256_permutevar8x32_epi32(PackI16ToU8(BgrToU16<T>(_b16_r16[0], _g16_1[0]), BgrToU16<T>(_b16_r16[1], _g16_1[1])), K32_PERMUTE_UV);
+__m256i v = _mm256_permutevar8x32_epi32(PackI16ToU8(BgrToV16<T>(_b16_r16[0], _g16_1[0]), BgrToV16<T>(_b16_r16[1], _g16_1[1])), K32_PERMUTE_UV);`]],
+        _mm256_unpacklo_epi8: [[kernel, yuyvLow], ['SimdUnpack.h', 'return _mm256_unpacklo_epi8(a, b);']],
+        _mm256_unpackhi_epi8: [[kernel, yuyvHigh], ['SimdUnpack.h', 'return _mm256_unpackhi_epi8(a, b);']],
+        _mm256_store_si256: [[kernel, yuyvLow.split('\n')[1]], [store, '_mm256_store_si256(p, a);']],
+        _mm256_storeu_si256: [[kernel, yuyvHigh.split('\n')[1]], [store, '_mm256_storeu_si256(p, a);']]
+    };
+    const escapeCode = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    function operation(name, description, rows) {
+        const id = name.replace(/^_+/, '');
+        index.push(`<li><a href="#${id}"><code>${name}</code></a></li>`);
+        const excerpts = source[name].map(([file, code]) => `<div class="source"><a href="../src/Simd/${file}">${file}</a><pre tabindex="0"><code>${escapeCode(code)}</code></pre></div>`).join('');
+        return `<figure class="diagram" id="${id}"><figcaption><h3><code>${name}</code></h3><p>${description}</p></figcaption>${excerpts}${diagramRows(rows)}</figure>`;
+    }
+    const stage = (title, content) => `<section><h2>${title}</h2>${content}</section>`;
+    const wide = name => pix(name, 1, 8, 4);
+    const yFirst = wide('Y'), ySecond = pix('Y', 9, 8, 4);
+    const packedWords = pix('Y', 1, 16, 2);
+    const packedBytes = pix('Y', 1, 32, 1);
+    const addRound = pairs('Bsum+1 p', 1, 8, 4);
+    const y = [pix('Y', 1, 32, 1), pix('Y', 33, 32, 1)];
+    const u = pairs('U', 1, 32, 1), v = pairs('V', 1, 32, 1);
+    const permY = y.map(bytes => qperm(bytes, 8));
+    const permUV = [u,v].map(bytes => permute(bytes, 4, [0,2,4,6,1,3,5,7]));
+    const uv = [0,1].map(high => laneInterleave(...permUV, high));
+    const stores = permY.flatMap((bytes, i) => [0,1].map(high => laneInterleave(bytes, uv[i], high)));
+    const parts = [];
+    parts.push(stage('1. Load and prepare channels',
+        operation('_mm256_loadu_si256', 'Read 32 consecutive bytes (eight RGBA pixels). The kernel uses unaligned input loads.', [['Before: memory', rgba], ['After: register', rgba]]) +
+        operation('_mm256_and_si256', 'Keep only the low byte of each 16-bit word for R/B. The same intrinsic with a different mask isolates G after the lane shift.', [['Before: RGBA', rgba], ['After: R/B words', masked], ['Before: shifted', shift], ['After: G words', green]]) +
+        operation('_mm256_srli_si256', 'Shift right by one byte within each lane. G moves to the start of each original four-byte group. The vacated byte in each lane becomes zero.', [['Before', rgba], ['After', shift]]) +
+        operation('_mm256_or_si256', 'Set bit 16 of each 32-bit group, producing the 16-bit pair (G, 1). The constant 1 supplies the rounding term in the dot product.', [['Before', green], ['After', greenOne]]) +
+        operation('_mm256_shuffle_epi8', 'On RGBA input, a repeated [2, 3, 0, 1] pattern swaps the prepared R and B words within each four-byte group. Alpha is already gone.', [['Before: R/B', masked], ['After: B/R', blueRed]])));
+    parts.push(stage('2. Sum neighboring pixels for chroma',
+        operation('_mm256_hadd_epi32', 'Add adjacent 32-bit elements in each lane. Each element contains two 16-bit channel slots: their sums fit without carrying between slots. With inputs covering pixels 1–8 and 9–16, the pair sums come out in lane order and need the 0xD8 permutation shown below.',
+            [['Before: lower', pix('BR', 1, 8, 4)], ['Before: upper', pix('BR', 9, 8, 4)], ['After: pair sums', [1,2,5,6,3,4,7,8].map(i => cell('BRsum p' + i, pair(i), 4))]]) +
+        operation('_mm256_add_epi16', 'Add 1 to each 16-bit channel sum before averaging. The color matrix also uses this intrinsic to add the Y or UV offset after narrowing.', [['Before: sums', pairs('Bsum p', 1, 8, 4)], ['After: add 1', addRound], ['Before: Y words', packedWords], ['After: Y offset', pix('Yoff', 1, 16, 2)]]) +
+        operation('_mm256_srli_epi16', 'Shift right by one bit in each 16-bit slot: (channel 1 + channel 2 + 1) / 2 rounded up on a tie. Shown as one representative channel slot per 32-bit pair group.', [['Before: +1', addRound], ['After: average', pairs('Bavg p', 1, 8, 4)]])));
+    parts.push(stage('3. Apply the color matrix and narrow the results',
+        operation('_mm256_madd_epi16', 'Multiply pairs of signed 16-bit words by their coefficients and sum to one 32-bit result. The two calls compute the B/R term and the G/rounding term. Y uses individual pixels; U and V use pair averages.', [['Before: B/R', blueRed], ['After: BR term', wide('BRterm')], ['Before: G/1', greenOne], ['After: G term', wide('Gterm')]]) +
+        operation('_mm256_add_epi32', 'Add the two 32-bit dot-product terms. This changes their values, not their positions.', [['Before: BR term', wide('BRterm')], ['Before: G term', wide('Gterm')], ['After: sum', wide('Ysum')]]) +
+        operation('_mm256_srai_epi32', 'Arithmetic right shift by 14, preserving the sign. This removes the fixed-point fractional bits.', [['Before: sum', wide('Ysum')], ['After: shifted', yFirst]]) +
+        operation('_mm256_packs_epi32', 'Narrow signed 32-bit elements to signed 16-bit elements, with saturation. Within each lane, the first operand goes before the second. Simd then applies 0xD8 to restore pixel order.', [['Before: lower', yFirst], ['Before: upper', ySecond], ['After: words', qperm(packedWords, 4)]]) +
+        operation('_mm256_max_epi16', 'Clamp signed 16-bit values below zero. This starts the unsigned-byte saturation step.', [['Before: offset', pix('Yoff', 1, 16, 2)], ['After: ≥ 0', pix('Ymin', 1, 16, 2)]]) +
+        operation('_mm256_min_epi16', 'Clamp signed 16-bit values above 255. Values keep the same slots.', [['Before: ≥ 0', pix('Ymin', 1, 16, 2)], ['After: ≤ 255', packedWords]]) +
+        operation('_mm256_packus_epi16', 'Narrow 16-bit words to unsigned bytes. Lower input and upper input are combined within each lane. Simd again applies 0xD8 to recover consecutive pixel order.', [['Before: lower', packedWords], ['Before: upper', pix('Y', 17, 16, 2)], ['After: bytes', qperm(packedBytes, 8)]])));
+    parts.push(stage('4. Arrange the AVX2 lanes for packing',
+        operation('_mm256_permute4x64_epi64', 'Select 64-bit groups in the order [0, 2, 1, 3] with immediate 0xD8. The same operation restores order after horizontal add and after narrowing, then deliberately rearranges Y here to match the chroma lane layout.', [['Before: Y', y[0]], ['After: Y', permY[0]]]) +
+        operation('_mm256_permutevar8x32_epi32', 'Select 32-bit groups in the order [0, 2, 4, 6, 1, 3, 5, 7]. Each group contains four consecutive chroma samples. Groups can cross lanes. The same permutation applies to U and V.', [['Before: U', u], ['After: U', permUV[0]], ['Before: V', v], ['After: V', permUV[1]]]) +
+        operation('_mm256_unpacklo_epi8', 'Zip the first eight bytes of each 128-bit lane, first operand then second. The first pass zips U with V; the second pass zips Y with the resulting chroma stream. Shown here for YUYV.', [['Before: U', permUV[0]], ['Before: V', permUV[1]], ['After: UV 0', uv[0]], ['Before: Y', permY[0]], ['Before: UV 0', uv[0]], ['After: store 0', stores[0]]]) +
+        operation('_mm256_unpackhi_epi8', 'Zip the last eight bytes of each lane. The first pass produces UV 1 for the second half of the 64-pixel block. In the second pass, unpack-high also produces the second 32-byte store for each half.', [['Before: U', permUV[0]], ['Before: V', permUV[1]], ['After: UV 1', uv[1]], ['Before: Y', permY[0]], ['Before: UV 0', uv[0]], ['After: store 1', stores[1]]])));
+    parts.push(stage('5. Store packed bytes',
+        operation('_mm256_store_si256', 'Write all 32 bytes as shown, in order, to a 32-byte-aligned destination. Four stores cover the 64-pixel kernel block.', [['Before: store 0', stores[0]], ['After: bytes 0–31', stores[0]]]) +
+        operation('_mm256_storeu_si256', 'Same byte order as the aligned store, without the 32-byte alignment requirement. The kernel uses this for unaligned destinations and overlapping tail blocks.', [['Before: store 1', stores[1]], ['After: bytes 32–63', stores[1]]]) +
+        '<p>The four formats differ only in which chroma operand goes first and which operand goes first in the final unpack. Here is the first pixel pair in each format.</p>' +
+        diagramRows(Object.entries({YUYV:[0,2,1,3], YVYU:[0,3,1,2], UYVY:[2,0,3,1], VYUY:[3,0,2,1]}).map(([name, order]) =>
+            [name, order.map(i => [y[0][0], y[0][1], u[0], v[0]][i])]))));
+    document.getElementById('legend').innerHTML = [cell('Pixel 1', [1]), cell('Pixel 2', [2]), cell('Pair 1', [1,2]), cell('Constant')]
+        .map(entry => `<span class="cell" style="${span(entry, 2.45)}">${entry.text}</span>`).join('');
+    document.getElementById('index').innerHTML = index.join('');
+    document.getElementById('atlas').innerHTML = parts.join('');
+</script>
+</body>
+</html>

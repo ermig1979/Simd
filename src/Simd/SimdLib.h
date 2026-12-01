@@ -798,6 +798,17 @@ typedef enum
     SimdRgb, /*!< RGB channel order. */
 } SimdRgbOrderType;
 
+/*! @ingroup bgr_conversion
+    Selects the sample depth of a packed MIPI RAW Bayer image.
+*/
+typedef enum
+{
+    SimdMipiRaw10 = 10, /*!< RAW10: 4 pixels in 5 bytes. */
+    SimdMipiRaw12 = 12, /*!< RAW12: 2 pixels in 3 bytes. */
+    SimdMipiRaw14 = 14, /*!< RAW14: 4 pixels in 7 bytes. */
+    SimdMipiRaw20 = 20, /*!< RAW20: 2 pixels in 5 bytes. */
+} SimdMipiRawDepth;
+
 /*! @ingroup synet_types
     Describes convolution and deconvolution geometry, tensor types and activation.
 
@@ -2396,6 +2407,31 @@ extern "C"
         \param [in] bayerFormat - a format of the output bayer image. It can be ::SimdPixelFormatBayerGrbg, ::SimdPixelFormatBayerGbrg, ::SimdPixelFormatBayerRggb or ::SimdPixelFormatBayerBggr.
     */
     SIMD_API void SimdBgrToBayer(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bayer, size_t bayerStride, SimdPixelFormatType bayerFormat);
+
+    /*! @ingroup bgr_conversion
+
+        \short Converts a 24-bit BGR or RGB image to a packed MIPI RAW Bayer mosaic.
+
+        Channel selection is the same as in ::SimdBgrToBayer. Each selected 8-bit component
+        occupies the upper eight bits of the RAW sample; all lower bits are zero.
+        Output rows are contiguous with no padding. Every row occupies width * depth / 8 bytes.
+        Input and output must not overlap. Height must be even.
+
+        - RAW10: groups of 4 pixels in 5 bytes (4 upper bytes, then 1 zero byte).
+        - RAW12: groups of 2 pixels in 3 bytes (2 upper bytes, then 1 zero byte).
+        - RAW14: groups of 4 pixels in 7 bytes (4 upper bytes, then 3 zero bytes).
+        - RAW20: groups of 2 pixels in 5 bytes (first upper byte, zero, second upper byte, two zeros).
+
+        \param [in] bgr - a pointer to input BGR24 or RGB24 pixels.
+        \param [in] width - image width in pixels, a multiple of 4 for RAW10/14 or 2 for RAW12/20.
+        \param [in] height - image height in pixels.
+        \param [in] bgrStride - input row stride in bytes, at least 3 * width.
+        \param [out] bayer - a pointer to packed output data, with room for height rows.
+        \param [in] bayerFormat - the Bayer tile layout, as in ::SimdBgrToBayer.
+        \param [in] depth - RAW sample depth (see ::SimdMipiRawDepth).
+        \param [in] rgbOrder - source channel order: ::SimdBgr for BGR or ::SimdRgb for RGB.
+    */
+    SIMD_API void SimdBgrToMipiBayer(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bayer, SimdPixelFormatType bayerFormat, SimdMipiRawDepth depth, SimdRgbOrderType rgbOrder);
 
     /*! @ingroup bgr_conversion
 
