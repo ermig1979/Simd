@@ -131,8 +131,18 @@ namespace Simd
 
         bool SynetConvolution16bNhwcSpecV4::Preferable(const ConvParam& p)
         {
-            return 1 && p.trans != 0 && p.group == 1 && p.IsDilation(1) && p.IsStride(1) && !p.IsKernel(1) &&
-                p.srcC >= 32 && p.dstC >= 32;
+            if (p.trans == 0 || p.group != 1 || !p.IsDilation(1) || !p.IsStride(1) || p.IsKernel(1) || p.srcC < 32 || p.dstC < 32)
+                return false;
+            const size_t srcC = AlignHi(p.srcC, 32);
+            const size_t dstC = AlignHi(p.dstC, 32);
+            const size_t K = p.kernelY * p.kernelX * srcC;
+            // AMX-BF16: SpecV4 is faster once K is long enough. For dstW >= 32 the weight panel is
+            // reloaded, so the bf16 weight volume (2*K*dstC) is kept at or below 1.5 MB.
+            if (K < 768)
+                return false;
+            if (p.dstW < 32)
+                return p.dstW >= 10 && K <= 16 * 1024;
+            return dstC <= (768 * 1024) / K;
         }
     }
 #endif
