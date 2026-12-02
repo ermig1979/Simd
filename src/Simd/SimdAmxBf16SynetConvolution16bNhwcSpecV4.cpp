@@ -75,16 +75,16 @@ namespace Simd
             const float* src = (float*)src8;
             size_t srcC = p.srcC, srcCDF = Simd::AlignLo(srcC, DF);
             __mmask32 tailC = TailMask32(srcC - srcCDF);
-            size_t rowD = a.srcW * srcC;
+            size_t rowD = a.srcW * a.srcC;
             if (p.padY)
                 Zero16bNhwcSpecV4(dst, p.padY * rowD);
             for (size_t y = 0; y < p.srcH; ++y)
             {
                 uint16_t* row = dst + (y + p.padY) * rowD;
                 if (p.padX)
-                    Zero16bNhwcSpecV4(row, p.padX * srcC);
+                    Zero16bNhwcSpecV4(row, p.padX * a.srcC);
                 const float* s = src + y * p.srcW * srcC;
-                uint16_t* d = row + p.padX * srcC;
+                uint16_t* d = row + p.padX * a.srcC;
                 if (tailC)
                 {
                     for (size_t x = 0; x < p.srcW; ++x)
@@ -93,8 +93,9 @@ namespace Simd
                         for (; c < srcCDF; c += DF)
                             Float32ToBFloat16(s + c, d + c);
                         Float32ToBFloat16(s + c, d + c, tailC, tailC);
+                        Zero16bNhwcSpecV4(d + srcC, a.srcC - srcC);
                         s += srcC;
-                        d += srcC;
+                        d += a.srcC;
                     }
                 }
                 else
@@ -104,7 +105,7 @@ namespace Simd
                         Float32ToBFloat16(s + c, d + c);
                 }
                 if (p.padW)
-                    Zero16bNhwcSpecV4(row + (p.padX + p.srcW) * srcC, p.padW * srcC);
+                    Zero16bNhwcSpecV4(row + (p.padX + p.srcW) * a.srcC, p.padW * a.srcC);
             }
             if (p.padH)
                 Zero16bNhwcSpecV4(dst + (p.padY + p.srcH) * rowD, p.padH * rowD);
@@ -115,16 +116,16 @@ namespace Simd
             const uint16_t* src = (uint16_t*)src8;
             size_t srcC = p.srcC, srcCDF = Simd::AlignLo(srcC, DF);
             __mmask32 tailC = TailMask32(srcC - srcCDF);
-            size_t rowD = a.srcW * srcC;
+            size_t rowD = a.srcW * a.srcC;
             if (p.padY)
                 Zero16bNhwcSpecV4(dst, p.padY * rowD);
             for (size_t y = 0; y < p.srcH; ++y)
             {
                 uint16_t* row = dst + (y + p.padY) * rowD;
                 if (p.padX)
-                    Zero16bNhwcSpecV4(row, p.padX * srcC);
+                    Zero16bNhwcSpecV4(row, p.padX * a.srcC);
                 const uint16_t* s = src + y * p.srcW * srcC;
-                uint16_t* d = row + p.padX * srcC;
+                uint16_t* d = row + p.padX * a.srcC;
                 if (tailC)
                 {
                     for (size_t x = 0; x < p.srcW; ++x)
@@ -133,14 +134,15 @@ namespace Simd
                         for (; c < srcCDF; c += DF)
                             Avx512bw::Copy(s + c, d + c);
                         Avx512bw::Copy(s + c, d + c, tailC, tailC);
+                        Zero16bNhwcSpecV4(d + srcC, a.srcC - srcC);
                         s += srcC;
-                        d += srcC;
+                        d += a.srcC;
                     }
                 }
                 else
                     memcpy(d, s, p.srcW * srcC * sizeof(uint16_t));
                 if (p.padW)
-                    Zero16bNhwcSpecV4(row + (p.padX + p.srcW) * srcC, p.padW * srcC);
+                    Zero16bNhwcSpecV4(row + (p.padX + p.srcW) * a.srcC, p.padW * a.srcC);
             }
             if (p.padH)
                 Zero16bNhwcSpecV4(dst + (p.padY + p.srcH) * rowD, p.padH * rowD);
@@ -333,7 +335,7 @@ namespace Simd
         template<Term16bType term, SimdConvolutionActivationType type> void Convolution16bNhwcSpecV4(const uint16_t* src, const ConvParam& p, const AlgParam& a,
             const uint16_t* weight, const float* bias, const float* params, uint8_t* dst)
         {
-            const int ic = (int)p.srcC, oc = (int)p.dstC, kh = (int)p.kernelY, kw = (int)p.kernelX;
+            const int ic = (int)a.srcC, oc = (int)p.dstC, kh = (int)p.kernelY, kw = (int)p.kernelX;
             const int wp = (int)a.srcW, hp = (int)a.srcH, dstH = (int)p.dstH, dstW = (int)p.dstW;
             const int elem = term == Term16bLast16b ? 2 : 4;
             const size_t weightBlock = a.weightStep;
