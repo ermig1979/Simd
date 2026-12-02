@@ -138,7 +138,7 @@ namespace Simd
             const size_t K = p.kernelY * p.kernelX * srcC;
             // AMX-BF16: SpecV4 is faster once K is long enough. For dstW >= 32 the weight panel is
             // reloaded, so the bf16 weight volume (2*K*dstC) is kept at or below 1.5 MB.
-            if (K < 768)
+            if (K < 768 || p.batch <= 1)
                 return false;
             if (p.dstW < 32)
                 return p.dstW >= 10 && K <= 16 * 1024;
