@@ -27,38 +27,16 @@ namespace Simd
 {
     namespace Base
     {
-        template <SimdPixelFormatType bayerFormat> void BgrToBayer(const uint8_t * bgr0, const uint8_t * bgr1, uint8_t * bayer0, uint8_t * bayer1);
-
-        template <> SIMD_INLINE void BgrToBayer<SimdPixelFormatBayerGrbg>(const uint8_t * bgr0, const uint8_t * bgr1, uint8_t * bayer0, uint8_t * bayer1)
+        template <SimdPixelFormatType bayerFormat, size_t pixelSize = 3>
+        SIMD_INLINE void BgrToBayer(const uint8_t * bgr0, const uint8_t * bgr1, uint8_t * bayer0, uint8_t * bayer1)
         {
-            bayer0[0] = bgr0[1];
-            bayer0[1] = bgr0[5];
-            bayer1[0] = bgr1[0];
-            bayer1[1] = bgr1[4];
-        }
-
-        template <> SIMD_INLINE void BgrToBayer<SimdPixelFormatBayerGbrg>(const uint8_t * bgr0, const uint8_t * bgr1, uint8_t * bayer0, uint8_t * bayer1)
-        {
-            bayer0[0] = bgr0[1];
-            bayer0[1] = bgr0[3];
-            bayer1[0] = bgr1[2];
-            bayer1[1] = bgr1[4];
-        }
-
-        template <> SIMD_INLINE void BgrToBayer<SimdPixelFormatBayerRggb>(const uint8_t * bgr0, const uint8_t * bgr1, uint8_t * bayer0, uint8_t * bayer1)
-        {
-            bayer0[0] = bgr0[2];
-            bayer0[1] = bgr0[4];
-            bayer1[0] = bgr1[1];
-            bayer1[1] = bgr1[3];
-        }
-
-        template <> SIMD_INLINE void BgrToBayer<SimdPixelFormatBayerBggr>(const uint8_t * bgr0, const uint8_t * bgr1, uint8_t * bayer0, uint8_t * bayer1)
-        {
-            bayer0[0] = bgr0[0];
-            bayer0[1] = bgr0[4];
-            bayer1[0] = bgr1[1];
-            bayer1[1] = bgr1[5];
+            const bool greenFirst = bayerFormat == SimdPixelFormatBayerGrbg || bayerFormat == SimdPixelFormatBayerGbrg;
+            const size_t first = bayerFormat == SimdPixelFormatBayerGrbg || bayerFormat == SimdPixelFormatBayerRggb ? 2 : 0;
+            const size_t second = 2 - first;
+            bayer0[0] = bgr0[greenFirst ? 1 : first];
+            bayer0[1] = bgr0[pixelSize + (greenFirst ? first : 1)];
+            bayer1[0] = bgr1[greenFirst ? second : 1];
+            bayer1[1] = bgr1[pixelSize + (greenFirst ? 1 : second)];
         }
 
         template <SimdPixelFormatType bayerFormat> SIMD_INLINE void BgrToBayer(const uint8_t * bgr, size_t bgrStride, uint8_t * bayer, size_t bayerStride)
@@ -100,7 +78,8 @@ namespace Simd
             }
         }
 
-        template <SimdMipiRawDepth depth, SimdPixelFormatType bayerFormat> void BgrToMipiBayer(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bayer)
+        template <size_t pixelSize, SimdMipiRawDepth depth, SimdPixelFormatType bayerFormat>
+        void BgrToMipiBayer(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bayer)
         {
             const size_t groupPixels = depth == SimdMipiRaw10 || depth == SimdMipiRaw14 ? 4 : 2;
             const size_t groupBytes = groupPixels * depth / 8;
@@ -116,7 +95,7 @@ namespace Simd
                 for (size_t group = 0; group < groups; ++group)
                 {
                     for (size_t pixel = 0; pixel < groupPixels; pixel += 2)
-                        BgrToBayer<bayerFormat>(src0 + 3 * pixel, src1 + 3 * pixel, dst0 + pixel, dst1 + pixel);
+                        BgrToBayer<bayerFormat, pixelSize>(src0 + pixelSize * pixel, src1 + pixelSize * pixel, dst0 + pixel, dst1 + pixel);
                     for (size_t byte = groupPixels; byte < groupBytes; ++byte)
                         dst0[byte] = dst1[byte] = 0;
                     if (depth == SimdMipiRaw20)
@@ -125,26 +104,41 @@ namespace Simd
                         dst1[2] = dst1[1];
                         dst0[1] = dst1[1] = 0;
                     }
-                    src0 += 3 * groupPixels;
-                    src1 += 3 * groupPixels;
+                    src0 += pixelSize * groupPixels;
+                    src1 += pixelSize * groupPixels;
                     dst0 += groupBytes;
                     dst1 += groupBytes;
                 }
             }
         }
 
-        template <SimdMipiRawDepth depth> void BgrToMipiBayer(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bayer, SimdPixelFormatType bayerFormat)
+        template <size_t pixelSize, SimdMipiRawDepth depth>
+        void BgrToMipiBayer(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bayer, SimdPixelFormatType bayerFormat)
         {
             switch (bayerFormat)
             {
             case SimdPixelFormatBayerGrbg:
-                return BgrToMipiBayer<depth, SimdPixelFormatBayerGrbg>(bgr, width, height, bgrStride, bayer);
+                return BgrToMipiBayer<pixelSize, depth, SimdPixelFormatBayerGrbg>(bgr, width, height, bgrStride, bayer);
             case SimdPixelFormatBayerGbrg:
-                return BgrToMipiBayer<depth, SimdPixelFormatBayerGbrg>(bgr, width, height, bgrStride, bayer);
+                return BgrToMipiBayer<pixelSize, depth, SimdPixelFormatBayerGbrg>(bgr, width, height, bgrStride, bayer);
             case SimdPixelFormatBayerRggb:
-                return BgrToMipiBayer<depth, SimdPixelFormatBayerRggb>(bgr, width, height, bgrStride, bayer);
+                return BgrToMipiBayer<pixelSize, depth, SimdPixelFormatBayerRggb>(bgr, width, height, bgrStride, bayer);
             case SimdPixelFormatBayerBggr:
-                return BgrToMipiBayer<depth, SimdPixelFormatBayerBggr>(bgr, width, height, bgrStride, bayer);
+                return BgrToMipiBayer<pixelSize, depth, SimdPixelFormatBayerBggr>(bgr, width, height, bgrStride, bayer);
+            default:
+                assert(0);
+            }
+        }
+
+        template <size_t pixelSize>
+        void BgrToMipiBayer(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bayer, SimdPixelFormatType bayerFormat, SimdMipiRawDepth depth)
+        {
+            switch (depth)
+            {
+            case SimdMipiRaw10: return BgrToMipiBayer<pixelSize, SimdMipiRaw10>(bgr, width, height, bgrStride, bayer, bayerFormat);
+            case SimdMipiRaw12: return BgrToMipiBayer<pixelSize, SimdMipiRaw12>(bgr, width, height, bgrStride, bayer, bayerFormat);
+            case SimdMipiRaw14: return BgrToMipiBayer<pixelSize, SimdMipiRaw14>(bgr, width, height, bgrStride, bayer, bayerFormat);
+            case SimdMipiRaw20: return BgrToMipiBayer<pixelSize, SimdMipiRaw20>(bgr, width, height, bgrStride, bayer, bayerFormat);
             default:
                 assert(0);
             }
@@ -152,15 +146,12 @@ namespace Simd
 
         void BgrToMipiBayer(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bayer, SimdPixelFormatType bayerFormat, SimdMipiRawDepth depth)
         {
-            switch (depth)
-            {
-            case SimdMipiRaw10: return BgrToMipiBayer<SimdMipiRaw10>(bgr, width, height, bgrStride, bayer, bayerFormat);
-            case SimdMipiRaw12: return BgrToMipiBayer<SimdMipiRaw12>(bgr, width, height, bgrStride, bayer, bayerFormat);
-            case SimdMipiRaw14: return BgrToMipiBayer<SimdMipiRaw14>(bgr, width, height, bgrStride, bayer, bayerFormat);
-            case SimdMipiRaw20: return BgrToMipiBayer<SimdMipiRaw20>(bgr, width, height, bgrStride, bayer, bayerFormat);
-            default:
-                assert(0);
-            }
+            BgrToMipiBayer<3>(bgr, width, height, bgrStride, bayer, bayerFormat, depth);
+        }
+
+        void BgraToMipiBayer(const uint8_t * bgra, size_t width, size_t height, size_t bgraStride, uint8_t * bayer, SimdPixelFormatType bayerFormat, SimdMipiRawDepth depth)
+        {
+            BgrToMipiBayer<4>(bgra, width, height, bgraStride, bayer, bayerFormat, depth);
         }
     }
 }

@@ -83,7 +83,7 @@ namespace Test
         return result;
     }
 
-    bool BgrToMipiBayerAutoTest()
+    bool ToMipiBayerAutoTest(bool alpha)
     {
         const size_t height = 4;
         const uint8_t guard = 0xA5;
@@ -97,13 +97,28 @@ namespace Test
             const SimdMipiRawDepth depth = layout.depth;
             const size_t groupPixels = layout.groupPixels, groupBytes = layout.groupBytes;
             const size_t stride = width / groupPixels * groupBytes;
-            View src(width, height, View::Bgr24), rgb(width + 1, height, View::Rgb24);
+            const size_t pixelSize = alpha ? 4 : 3;
+            View src(width, height, View::Bgr24);
+            View bgr(width, height, alpha ? View::Bgra32 : View::Bgr24);
+            View rgb(width + 1, height, alpha ? View::Rgba32 : View::Rgb24);
             FillRandom(src);
-            SimdBgrToRgb(src.data, width, height, src.stride, rgb.data + 3, rgb.stride);
+            FillRandom(bgr);
+            FillRandom(rgb);
+            for (size_t y = 0; y < height; ++y)
+            for (size_t x = 0; x < width; ++x)
+            for (size_t c = 0; c < 3; ++c)
+            {
+                uint8_t value = src.data[y * src.stride + 3 * x + c];
+                bgr.data[y * bgr.stride + pixelSize * x + c] = value;
+                rgb.data[y * rgb.stride + pixelSize * (x + 1) + 2 - c] = value;
+            }
             for (View::Format format = View::BayerGrbg; format <= View::BayerBggr; format = View::Format(format + 1))
             {
                 View raw8(width, height, format);
-                Simd::Base::BgrToBayer(src.data, width, height, src.stride, raw8.data, raw8.stride, SimdPixelFormatType(format));
+                if (alpha)
+                    Simd::Base::BgraToBayer(bgr.data, width, height, bgr.stride, raw8.data, raw8.stride, SimdPixelFormatType(format));
+                else
+                    Simd::Base::BgrToBayer(src.data, width, height, src.stride, raw8.data, raw8.stride, SimdPixelFormatType(format));
                 std::vector<uint8_t> expected(1 + stride * height + 32, guard), actual = expected;
                 for (size_t row = 0; row < height; ++row)
                 {
@@ -118,10 +133,13 @@ namespace Test
                 }
                 for (SimdRgbOrderType order : { SimdBgr, SimdRgb })
                 {
-                    const View & input = order == SimdBgr ? src : rgb;
-                    const uint8_t * data = input.data + (order == SimdRgb ? 3 : 0);
+                    const View & input = order == SimdBgr ? bgr : rgb;
+                    const uint8_t * data = input.data + (order == SimdRgb ? pixelSize : 0);
                     std::fill(actual.begin(), actual.end(), guard);
-                    SimdBgrToMipiBayer(data, width, height, input.stride, actual.data() + 1, SimdPixelFormatType(format), depth, order);
+                    if (alpha)
+                        SimdBgraToMipiBayer(data, width, height, input.stride, actual.data() + 1, SimdPixelFormatType(format), depth, order);
+                    else
+                        SimdBgrToMipiBayer(data, width, height, input.stride, actual.data() + 1, SimdPixelFormatType(format), depth, order);
                     if (actual != expected)
                     {
                         TEST_LOG_SS(Error, "Packed RAW" << depth << " mismatch for " << FormatDescription(format)
@@ -139,7 +157,7 @@ namespace Test
         bool result = true;
 
         if (TestBase(options))
-            result = result && BgrToMipiBayerAutoTest() && AnyToBayerAutoTest(View::Bgr24, FUNC(Simd::Base::BgrToBayer), FUNC(SimdBgrToBayer));
+            result = result && ToMipiBayerAutoTest(false) && AnyToBayerAutoTest(View::Bgr24, FUNC(Simd::Base::BgrToBayer), FUNC(SimdBgrToBayer));
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options) && W >= Simd::Sse41::A)
@@ -174,7 +192,7 @@ namespace Test
         bool result = true;
 
         if (TestBase(options))
-            result = result && AnyToBayerAutoTest(View::Bgra32, FUNC(Simd::Base::BgraToBayer), FUNC(SimdBgraToBayer));
+            result = result && ToMipiBayerAutoTest(true) && AnyToBayerAutoTest(View::Bgra32, FUNC(Simd::Base::BgraToBayer), FUNC(SimdBgraToBayer));
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options) && W >= Simd::Sse41::A)

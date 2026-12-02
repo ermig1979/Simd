@@ -150,6 +150,8 @@ namespace Simd
 
         void BgrToMipiBayer(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bayer, SimdPixelFormatType bayerFormat, SimdMipiRawDepth depth);
 
+        void BgraToMipiBayer(const uint8_t * bgra, size_t width, size_t height, size_t bgraStride, uint8_t * bayer, SimdPixelFormatType bayerFormat, SimdMipiRawDepth depth);
+
         void BgrToBgra(const uint8_t * bgr, size_t size, uint8_t * bgra, bool fillAlpha, bool lastRow, uint8_t alpha);
 
         void BgrToBgra(const uint8_t * bgr, size_t width, size_t height, size_t bgrStride, uint8_t * bgra, size_t bgraStride, uint8_t alpha);

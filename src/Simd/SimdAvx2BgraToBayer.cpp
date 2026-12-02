@@ -22,7 +22,7 @@
 * SOFTWARE.
 */
 #include "Simd/SimdMemory.h"
-#include "Simd/SimdStore.h"
+#include "Simd/SimdAvx2MipiBayer.h"
 
 namespace Simd
 {
@@ -58,26 +58,26 @@ namespace Simd
         // This permutation reorders them to sequential pixel order: [0,4,1,5,2,6,3,7].
         const __m256i K32_PERMUTE_BGRA_TO_BAYER = SIMD_MM256_SETR_EPI32(0, 4, 1, 5, 2, 6, 3, 7);
 
-        template <int format, int row, bool align>
-        SIMD_INLINE void BgraToBayer(const uint8_t * bgra, uint8_t * bayer, const __m256i shuffle[4][2])
+        template <int format, int row, bool align, int depth>
+        SIMD_INLINE void BgraToBayer(const uint8_t * bgra, uint8_t * bayer, const __m256i shuffle[4][2], const __m256i * pack)
         {
             const __m256i bayer0 = _mm256_shuffle_epi8(Load<align>((__m256i*)bgra + 0), shuffle[format][row]);
             const __m256i bayer1 = _mm256_shuffle_epi8(Load<align>((__m256i*)bgra + 1), shuffle[format][row]);
             const __m256i bayer2 = _mm256_shuffle_epi8(Load<align>((__m256i*)bgra + 2), shuffle[format][row]);
             const __m256i bayer3 = _mm256_shuffle_epi8(Load<align>((__m256i*)bgra + 3), shuffle[format][row]);
-            Store<align>((__m256i*)bayer, _mm256_permutevar8x32_epi32(
+            StoreBayer<depth, align>(bayer, _mm256_permutevar8x32_epi32(
                 _mm256_packus_epi16(
                     _mm256_packs_epi32(bayer0, bayer1),
                     _mm256_packs_epi32(bayer2, bayer3)),
-                K32_PERMUTE_BGRA_TO_BAYER));
+                K32_PERMUTE_BGRA_TO_BAYER), pack);
         }
 
-        template <int format, bool align>
+        template <int format, bool align, int depth>
         void BgraToBayer(const uint8_t * bgra, size_t width, size_t height, size_t bgraStride, uint8_t * bayer, size_t bayerStride)
         {
             assert(width >= A);
             if (align)
-                assert(Aligned(bgra) && Aligned(bgraStride) && Aligned(bayer) && Aligned(bayerStride));
+                assert(Aligned(bgra) && Aligned(bgraStride) && (depth != 8 || (Aligned(bayer) && Aligned(bayerStride))));
 
             size_t alignedWidth = AlignLo(width, A);
 
@@ -89,25 +89,29 @@ namespace Simd
                 {K8_SHUFFLE_BG, K8_SHUFFLE_GR}
             };
 
+            __m256i pack[MipiBayerPack<depth>::MaskCount];
+            if (depth != 8)
+                MipiBayerPack<depth>::LoadMasks(pack);
+
             for (size_t row = 0; row < height; row += 2)
             {
                 for (size_t col = 0, offset = 0; col < alignedWidth; col += A, offset += QA)
-                    BgraToBayer<format, 0, align>(bgra + offset, bayer + col, shuffle);
+                    BgraToBayer<format, 0, align, depth>(bgra + offset, bayer + col * depth / 8, shuffle, pack);
                 if (alignedWidth != width)
-                    BgraToBayer<format, 0, false>(bgra + 4 * (width - A), bayer + width - A, shuffle);
+                    BgraToBayer<format, 0, false, depth>(bgra + 4 * (width - A), bayer + (width - A) * depth / 8, shuffle, pack);
                 bgra += bgraStride;
                 bayer += bayerStride;
 
                 for (size_t col = 0, offset = 0; col < alignedWidth; col += A, offset += QA)
-                    BgraToBayer<format, 1, align>(bgra + offset, bayer + col, shuffle);
+                    BgraToBayer<format, 1, align, depth>(bgra + offset, bayer + col * depth / 8, shuffle, pack);
                 if (alignedWidth != width)
-                    BgraToBayer<format, 1, false>(bgra + 4 * (width - A), bayer + width - A, shuffle);
+                    BgraToBayer<format, 1, false, depth>(bgra + 4 * (width - A), bayer + (width - A) * depth / 8, shuffle, pack);
                 bgra += bgraStride;
                 bayer += bayerStride;
             }
         }
 
-        template<bool align>
+        template<bool align, int depth = 8>
         void BgraToBayer(const uint8_t * bgra, size_t width, size_t height, size_t bgraStride, uint8_t * bayer, size_t bayerStride, SimdPixelFormatType bayerFormat)
         {
             assert((width % 2 == 0) && (height % 2 == 0));
@@ -115,16 +119,16 @@ namespace Simd
             switch (bayerFormat)
             {
             case SimdPixelFormatBayerGrbg:
-                BgraToBayer<0, align>(bgra, width, height, bgraStride, bayer, bayerStride);
+                BgraToBayer<0, align, depth>(bgra, width, height, bgraStride, bayer, bayerStride);
                 break;
             case SimdPixelFormatBayerGbrg:
-                BgraToBayer<1, align>(bgra, width, height, bgraStride, bayer, bayerStride);
+                BgraToBayer<1, align, depth>(bgra, width, height, bgraStride, bayer, bayerStride);
                 break;
             case SimdPixelFormatBayerRggb:
-                BgraToBayer<2, align>(bgra, width, height, bgraStride, bayer, bayerStride);
+                BgraToBayer<2, align, depth>(bgra, width, height, bgraStride, bayer, bayerStride);
                 break;
             case SimdPixelFormatBayerBggr:
-                BgraToBayer<3, align>(bgra, width, height, bgraStride, bayer, bayerStride);
+                BgraToBayer<3, align, depth>(bgra, width, height, bgraStride, bayer, bayerStride);
                 break;
             default:
                 assert(0);
@@ -137,6 +141,29 @@ namespace Simd
                 BgraToBayer<true>(bgra, width, height, bgraStride, bayer, bayerStride, bayerFormat);
             else
                 BgraToBayer<false>(bgra, width, height, bgraStride, bayer, bayerStride, bayerFormat);
+        }
+
+        template<int depth> void BgraToMipiBayer(const uint8_t * bgra, size_t width, size_t height, size_t bgraStride, uint8_t * bayer, SimdPixelFormatType bayerFormat)
+        {
+            typedef MipiBayerPack<depth> Pack;
+            assert(width % Pack::Pixels == 0);
+            const size_t bayerStride = width / Pack::Pixels * Pack::Bytes;
+            if (Aligned(bgra) && Aligned(bgraStride))
+                BgraToBayer<true, depth>(bgra, width, height, bgraStride, bayer, bayerStride, bayerFormat);
+            else
+                BgraToBayer<false, depth>(bgra, width, height, bgraStride, bayer, bayerStride, bayerFormat);
+        }
+
+        void BgraToMipiBayer(const uint8_t * bgra, size_t width, size_t height, size_t bgraStride, uint8_t * bayer, SimdPixelFormatType bayerFormat, SimdMipiRawDepth depth)
+        {
+            switch (depth)
+            {
+            case SimdMipiRaw10: return BgraToMipiBayer<SimdMipiRaw10>(bgra, width, height, bgraStride, bayer, bayerFormat);
+            case SimdMipiRaw12: return BgraToMipiBayer<SimdMipiRaw12>(bgra, width, height, bgraStride, bayer, bayerFormat);
+            case SimdMipiRaw14: return BgraToMipiBayer<SimdMipiRaw14>(bgra, width, height, bgraStride, bayer, bayerFormat);
+            case SimdMipiRaw20: return BgraToMipiBayer<SimdMipiRaw20>(bgra, width, height, bgraStride, bayer, bayerFormat);
+            default: assert(0);
+            }
         }
     }
 #endif// SIMD_AVX2_ENABLE

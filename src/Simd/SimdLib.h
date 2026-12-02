@@ -2133,6 +2133,24 @@ extern "C"
 
     /*! @ingroup bgra_conversion
 
+        \short Converts a 32-bit BGRA or RGBA image to a packed MIPI RAW Bayer mosaic, ignoring alpha.
+
+        Packing, Bayer formats, width and height restrictions, and output buffer requirements
+        are the same as in ::SimdBgrToMipiBayer. Input and output must not overlap.
+
+        \param [in] bgra - a pointer to input BGRA32 or RGBA32 pixels.
+        \param [in] width - image width in pixels, a multiple of 4 for RAW10/14 or 2 for RAW12/20.
+        \param [in] height - image height in pixels, must be even.
+        \param [in] bgraStride - input row stride in bytes, at least 4 * width.
+        \param [out] bayer - a pointer to packed output data, with room for height rows of width * depth / 8 bytes each.
+        \param [in] bayerFormat - the Bayer tile layout, as in ::SimdBgraToBayer.
+        \param [in] depth - RAW sample depth (see ::SimdMipiRawDepth).
+        \param [in] rgbOrder - source channel order: ::SimdBgr for BGRA or ::SimdRgb for RGBA.
+    */
+    SIMD_API void SimdBgraToMipiBayer(const uint8_t * bgra, size_t width, size_t height, size_t bgraStride, uint8_t * bayer, SimdPixelFormatType bayerFormat, SimdMipiRawDepth depth, SimdRgbOrderType rgbOrder);
+
+    /*! @ingroup bgra_conversion
+
         \fn void SimdBgraToBgr(const uint8_t * bgra, size_t width, size_t height, size_t bgraStride, uint8_t * bgr, size_t bgrStride);
 
         \short Converts a 32-bit BGRA image to a 24-bit BGR image by dropping the alpha channel.
