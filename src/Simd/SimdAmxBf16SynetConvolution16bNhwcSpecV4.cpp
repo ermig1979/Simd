@@ -154,6 +154,7 @@ namespace Simd
             const float* acc, int rows, int oc0, const float* bias, const float* params, uint8_t* dst, int dstC)
         {
             const int elem = term == Term16bLast16b ? 2 : 4;
+            __mmask32 tail = TailMask32(dstC - oc0);
             __m512 _bias[2], _params[2];
             _bias[0] = _mm512_loadu_ps(bias + oc0);
             _bias[1] = _mm512_loadu_ps(bias + oc0 + F);
@@ -174,11 +175,11 @@ namespace Simd
                 __m512 v0 = Activate<type>(_mm512_add_ps(_mm512_loadu_ps(row + 0), _bias[0]), _params, 0);
                 __m512 v1 = Activate<type>(_mm512_add_ps(_mm512_loadu_ps(row + F), _bias[1]), _params, 1);
                 if (term == Term16bLast16b)
-                    _mm512_storeu_si512(out, (__m512i)_mm512_cvtne2ps_pbh(v1, v0));
+                    _mm512_mask_storeu_epi16((uint16_t*)out, tail, (__m512i)_mm512_cvtne2ps_pbh(v1, v0));
                 else
                 {
-                    _mm512_storeu_ps((float*)out + 0, v0);
-                    _mm512_storeu_ps((float*)out + F, v1);
+                    _mm512_mask_storeu_ps((float*)out + 0, (__mmask16)tail, v0);
+                    _mm512_mask_storeu_ps((float*)out + F, (__mmask16)(tail >> 16), v1);
                 }
             }
         }

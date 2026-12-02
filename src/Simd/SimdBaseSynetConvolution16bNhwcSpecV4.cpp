@@ -78,7 +78,7 @@ namespace Simd
         {
             const ConvParam& p = _param;
             const AlgParam& a = _alg;
-            _weight.Resize(a.weightStep * (p.dstC / 32), true);
+            _weight.Resize(a.weightStep * (AlignHi(p.dstC, 32) / 32), true);
             uint16_t* dst = _weight.data;
             for (size_t oc0 = 0; oc0 < p.dstC; oc0 += 32)
             {
@@ -97,11 +97,11 @@ namespace Simd
                                         size_t c0 = ic0 + pair * 2;
                                         size_t o = oc0 + tile * 16 + n;
                                         size_t kc = (y * p.kernelX + x) * p.srcC;
-                                        if (c0 < p.srcC)
+                                        if (c0 < p.srcC && o < p.dstC)
                                             *dst++ = Float32ToBFloat16(weight[(kc + c0) * p.dstC + o]);
                                         else
                                             *dst++ = 0;
-                                        if (c0 + 1 < p.srcC)
+                                        if (c0 + 1 < p.srcC && o < p.dstC)
                                             *dst++ = Float32ToBFloat16(weight[(kc + c0 + 1) * p.dstC + o]);
                                         else
                                             *dst++ = 0;
@@ -132,7 +132,7 @@ namespace Simd
         bool SynetConvolution16bNhwcSpecV4::Preferable(const ConvParam& p)
         {
             return 1 && p.trans != 0 && p.group == 1 && p.IsDilation(1) && p.IsStride(1) && !p.IsKernel(1) &&
-                p.srcC >= 32 && p.dstC >= 32 && /*(p.srcC % 32) == 0 && */(p.dstC % 32) == 0;
+                p.srcC >= 32 && p.dstC >= 32;
         }
     }
 #endif
