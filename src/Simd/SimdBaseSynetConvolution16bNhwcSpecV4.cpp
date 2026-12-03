@@ -53,8 +53,9 @@ namespace Simd
 
             a.srcH = p.srcH + p.padY + p.padH;
             a.srcW = p.srcW + p.padX + p.padW;
-            a.bufS = a.srcH * a.srcW * p.srcC;
-            a.weightStep = p.kernelY * p.kernelX * (p.srcC / 32) * 1024;
+            a.srcC = AlignHi(p.srcC, 32);
+            a.bufS = a.srcH * a.srcW * a.srcC;
+            a.weightStep = p.kernelY * p.kernelX * (a.srcC / 32) * 1024;
             a.elem = _elemD;
 
             _stepS = p.srcH * p.srcW * p.srcC * _elemS;
@@ -77,7 +78,7 @@ namespace Simd
         {
             const ConvParam& p = _param;
             const AlgParam& a = _alg;
-            _weight.Resize(a.weightStep * (p.dstC / 32), true);
+            _weight.Resize(a.weightStep * (AlignHi(p.dstC, 32) / 32), true);
             uint16_t* dst = _weight.data;
             for (size_t oc0 = 0; oc0 < p.dstC; oc0 += 32)
             {
@@ -85,7 +86,7 @@ namespace Simd
                 {
                     for (size_t x = 0; x < p.kernelX; ++x)
                     {
-                        for (size_t ic0 = 0; ic0 < p.srcC; ic0 += 32)
+                        for (size_t ic0 = 0; ic0 < a.srcC; ic0 += 32)
                         {
                             for (size_t tile = 0; tile < 2; ++tile)
                             {
@@ -95,9 +96,15 @@ namespace Simd
                                     {
                                         size_t c0 = ic0 + pair * 2;
                                         size_t o = oc0 + tile * 16 + n;
-                                        const float* src = weight + ((y * p.kernelX + x) * p.srcC + c0) * p.dstC + o;
-                                        *dst++ = Float32ToBFloat16(src[0]);
-                                        *dst++ = Float32ToBFloat16(src[p.dstC]);
+                                        size_t kc = (y * p.kernelX + x) * p.srcC;
+                                        if (c0 < p.srcC && o < p.dstC)
+                                            *dst++ = Float32ToBFloat16(weight[(kc + c0) * p.dstC + o]);
+                                        else
+                                            *dst++ = 0;
+                                        if (c0 + 1 < p.srcC && o < p.dstC)
+                                            *dst++ = Float32ToBFloat16(weight[(kc + c0 + 1) * p.dstC + o]);
+                                        else
+                                            *dst++ = 0;
                                     }
                                 }
                             }
@@ -124,8 +131,18 @@ namespace Simd
 
         bool SynetConvolution16bNhwcSpecV4::Preferable(const ConvParam& p)
         {
-            return false && p.trans != 0 && p.group == 1 && p.IsDilation(1) && p.IsStride(1) && !p.IsKernel(1) &&
-                p.srcC >= 32 && p.dstC >= 32 && (p.srcC % 32) == 0 && (p.dstC % 32) == 0;
+            if (p.trans == 0 || p.group != 1 || !p.IsDilation(1) || !p.IsStride(1) || p.IsKernel(1) || p.srcC < 32 || p.dstC < 32)
+                return false;
+            const size_t srcC = AlignHi(p.srcC, 32);
+            const size_t dstC = AlignHi(p.dstC, 32);
+            const size_t K = p.kernelY * p.kernelX * srcC;
+            // AMX-BF16: SpecV4 is faster once K is long enough. For dstW >= 32 the weight panel is
+            // reloaded, so the bf16 weight volume (2*K*dstC) is kept at or below 1.5 MB.
+            if (K < 768 || p.batch <= 1)
+                return false;
+            if (p.dstW < 32)
+                return p.dstW >= 10 && K <= 16 * 1024;
+            return dstC <= (768 * 1024) / K;
         }
     }
 #endif

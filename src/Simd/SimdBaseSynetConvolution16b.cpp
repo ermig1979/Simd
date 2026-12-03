@@ -27,8 +27,6 @@
 #include "Simd/SimdSynet.h"
 #include "Simd/SimdBase.h"
 #include "Simd/SimdBFloat16.h"
-#include "Simd/SimdAlignment.h"
-
 namespace Simd
 {
 #if defined(SIMD_SYNET_ENABLE)
@@ -172,8 +170,8 @@ namespace Simd
         {
             const ConvParam& p = _param;
             Float32ToBFloat16(weight, _weight.size, _weight.data);
-            SynetConvolution16b::SetBias(bias, Alignment());
-            SynetConvolution16b::SetParams(params, Alignment());
+            SynetConvolution16b::SetBias(bias, SIMD_ALIGN);
+            SynetConvolution16b::SetParams(params, SIMD_ALIGN);
         }
 
         void SynetConvolution16bGemm::Forward(const uint8_t* src, uint8_t* buf, uint8_t* dst)

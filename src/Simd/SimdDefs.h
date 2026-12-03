@@ -280,17 +280,8 @@
 
 #if defined(SIMD_SVE2_ENABLE)
 #define SIMD_ALIGN SIMD_SVE2_VECTOR_SIZE_MAX
-#elif defined(SIMD_AVX512BW_ENABLE) || defined(SIMD_AVX512VNNI_ENABLE) || defined(SIMD_AVX512BF16_ENABLE) || defined(SIMD_AMXBF16_ENABLE)
-#define SIMD_ALIGN 64
-#elif defined(SIMD_AVX2_ENABLE)
-#define SIMD_ALIGN 32
-#elif defined(SIMD_SSE41_ENABLE) \
-	|| defined(SIMD_NEON_ENABLE)
-#define SIMD_ALIGN 16
-#elif defined (SIMD_X64_ENABLE) || defined(SIMD_ARM64_ENABLE)
-#define SIMD_ALIGN 8
 #else
-#define SIMD_ALIGN 4
+#define SIMD_ALIGN 64
 #endif
 
 #if (defined(SIMD_AVX512BW_ENABLE) || defined(SIMD_AVX512VNNI_ENABLE) || defined(SIMD_AVX512BF16_ENABLE) || defined(SIMD_AMXBF16_ENABLE))

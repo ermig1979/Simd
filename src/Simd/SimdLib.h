@@ -1102,19 +1102,12 @@ extern "C"
 
         \short Returns the optimal memory alignment for the current platform.
 
-        Returns the byte-width of the widest SIMD register available at runtime, which is the recommended
-        alignment value to pass to ::SimdAllocate and ::SimdAlign in order to achieve best performance.
+        Returns the alignment used by the library, which is the recommended alignment value to pass to
+        ::SimdAllocate and ::SimdAlign in order to achieve best performance.
 
-        The value is determined once at library initialization time by probing the active SIMD extensions
-        and is constant for the lifetime of the process:
-        - \b 64 bytes — AVX-512 (x86, when either AVX-512BW or AVX-512VNNI is available)
-        - \b 32 bytes — AVX2 (x86)
-        - \b 16 bytes — SSE4.1 (x86) or NEON (ARM)
-        - <b>sizeof(void*)</b> — scalar fallback (no SIMD extensions detected)
-        - \b SVE vector size for current CPU in bytes — when SVE is available.
-
-        The returned value is always a power of two and equals the value of the \c SIMD_ALIGN compile-time
-        constant used internally by the library.
+        The returned value is the compile-time constant \c SIMD_ALIGN:
+        - \b SIMD_SVE2_VECTOR_SIZE_MAX bytes — when the library is built with SVE2.
+        - \b 64 bytes — otherwise.
 
         \return the optimal alignment in bytes for the current platform.
     */

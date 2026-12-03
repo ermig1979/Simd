@@ -345,7 +345,7 @@ namespace Simd
 
             struct AlgParam
             {
-                size_t srcH, srcW;
+                size_t srcH, srcW, srcC;
                 size_t bufS, weightStep, elem;
             };
 

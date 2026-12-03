@@ -24,8 +24,6 @@
 #include "Simd/SimdSynetInnerProduct16b.h"
 #include "Simd/SimdBase.h"
 #include "Simd/SimdBFloat16.h"
-#include "Simd/SimdAlignment.h"
-
 namespace Simd
 {
 #if defined(SIMD_SYNET_ENABLE)
@@ -155,8 +153,8 @@ namespace Simd
                 _weight.Resize(a.aK * a.aN, true);
                 _prepB((uint8_t*)weight, p, a, p.N, p.K, _weight.data);
             }
-            SynetInnerProduct16b::SetBias(bias, Alignment());
-            SynetInnerProduct16b::SetParams(params, Alignment());
+            SynetInnerProduct16b::SetBias(bias, SIMD_ALIGN);
+            SynetInnerProduct16b::SetParams(params, SIMD_ALIGN);
         }
 
         void SynetInnerProduct16bGemmNN::Forward(const uint8_t* A, const uint8_t* B, uint8_t* buf, uint8_t* C)

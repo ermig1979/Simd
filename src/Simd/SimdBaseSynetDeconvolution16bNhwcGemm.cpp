@@ -26,8 +26,6 @@
 #include "Simd/SimdSynetConvolution32fCommon.h"
 #include "Simd/SimdSynet.h"
 #include "Simd/SimdBase.h"
-#include "Simd/SimdAlignment.h"
-
 namespace Simd
 {
 #if defined(SIMD_SYNET_ENABLE)
@@ -107,8 +105,8 @@ namespace Simd
                     }
                 }
             }
-            SynetDeconvolution16b::SetBias(bias, Alignment());
-            SynetDeconvolution16b::SetParams(params, Alignment());
+            SynetDeconvolution16b::SetBias(bias, SIMD_ALIGN);
+            SynetDeconvolution16b::SetParams(params, SIMD_ALIGN);
         }
 
         void SynetDeconvolution16bNhwcGemm::Forward(const uint8_t* src, uint8_t* buf, uint8_t* dst)

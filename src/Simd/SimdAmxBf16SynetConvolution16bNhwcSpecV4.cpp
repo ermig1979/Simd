@@ -26,6 +26,7 @@
 #include "Simd/SimdBFloat16.h"
 #include "Simd/SimdSynet.h"
 #include "Simd/SimdSet.h"
+#include "Simd/SimdCopy.h"
 #include "Simd/SimdTile.h"
 
 namespace Simd
@@ -64,29 +65,87 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
+        static void Zero16bNhwcSpecV4(uint16_t* dst, size_t size)
+        {
+            Avx512bw::SetZeros(dst, size);
+        }
+
         static void Convert16bNhwcSpecV4(const uint8_t* src8, const ConvParam& p, const AlgParam& a, uint16_t* dst)
         {
             const float* src = (float*)src8;
-            if (p.padY || p.padX || p.padH || p.padW)
-                memset(dst, 0, a.bufS * sizeof(uint16_t));
-            size_t row = p.srcW * p.srcC;
+            size_t srcC = p.srcC, srcCDF = Simd::AlignLo(srcC, DF);
+            __mmask32 tailC = TailMask32(srcC - srcCDF);
+            size_t rowD = a.srcW * a.srcC;
+            if (p.padY)
+                Zero16bNhwcSpecV4(dst, p.padY * rowD);
             for (size_t y = 0; y < p.srcH; ++y)
             {
-                const float* s = src + y * row;
-                uint16_t* d = dst + ((y + p.padY) * a.srcW + p.padX) * p.srcC;
-                for (size_t c = 0; c < row; c += DF)
-                    Float32ToBFloat16(s + c, d + c);
+                uint16_t* row = dst + (y + p.padY) * rowD;
+                if (p.padX)
+                    Zero16bNhwcSpecV4(row, p.padX * a.srcC);
+                const float* s = src + y * p.srcW * srcC;
+                uint16_t* d = row + p.padX * a.srcC;
+                if (tailC)
+                {
+                    for (size_t x = 0; x < p.srcW; ++x)
+                    {
+                        size_t c = 0;
+                        for (; c < srcCDF; c += DF)
+                            Float32ToBFloat16(s + c, d + c);
+                        Float32ToBFloat16(s + c, d + c, tailC, tailC);
+                        Zero16bNhwcSpecV4(d + srcC, a.srcC - srcC);
+                        s += srcC;
+                        d += a.srcC;
+                    }
+                }
+                else
+                {
+                    size_t rowS = p.srcW * srcC;
+                    for (size_t c = 0; c < rowS; c += DF)
+                        Float32ToBFloat16(s + c, d + c);
+                }
+                if (p.padW)
+                    Zero16bNhwcSpecV4(row + (p.padX + p.srcW) * a.srcC, p.padW * a.srcC);
             }
+            if (p.padH)
+                Zero16bNhwcSpecV4(dst + (p.padY + p.srcH) * rowD, p.padH * rowD);
         }
 
         static void Reorder16bNhwcSpecV4(const uint8_t* src8, const ConvParam& p, const AlgParam& a, uint16_t* dst)
         {
             const uint16_t* src = (uint16_t*)src8;
-            if (p.padY || p.padX || p.padH || p.padW)
-                memset(dst, 0, a.bufS * sizeof(uint16_t));
-            size_t row = p.srcW * p.srcC;
+            size_t srcC = p.srcC, srcCDF = Simd::AlignLo(srcC, DF);
+            __mmask32 tailC = TailMask32(srcC - srcCDF);
+            size_t rowD = a.srcW * a.srcC;
+            if (p.padY)
+                Zero16bNhwcSpecV4(dst, p.padY * rowD);
             for (size_t y = 0; y < p.srcH; ++y)
-                memcpy(dst + ((y + p.padY) * a.srcW + p.padX) * p.srcC, src + y * row, row * sizeof(uint16_t));
+            {
+                uint16_t* row = dst + (y + p.padY) * rowD;
+                if (p.padX)
+                    Zero16bNhwcSpecV4(row, p.padX * a.srcC);
+                const uint16_t* s = src + y * p.srcW * srcC;
+                uint16_t* d = row + p.padX * a.srcC;
+                if (tailC)
+                {
+                    for (size_t x = 0; x < p.srcW; ++x)
+                    {
+                        size_t c = 0;
+                        for (; c < srcCDF; c += DF)
+                            Avx512bw::Copy(s + c, d + c);
+                        Avx512bw::Copy(s + c, d + c, tailC, tailC);
+                        Zero16bNhwcSpecV4(d + srcC, a.srcC - srcC);
+                        s += srcC;
+                        d += a.srcC;
+                    }
+                }
+                else
+                    memcpy(d, s, p.srcW * srcC * sizeof(uint16_t));
+                if (p.padW)
+                    Zero16bNhwcSpecV4(row + (p.padX + p.srcW) * a.srcC, p.padW * a.srcC);
+            }
+            if (p.padH)
+                Zero16bNhwcSpecV4(dst + (p.padY + p.srcH) * rowD, p.padH * rowD);
         }
 
         //-------------------------------------------------------------------------------------------------
@@ -95,6 +154,7 @@ namespace Simd
             const float* acc, int rows, int oc0, const float* bias, const float* params, uint8_t* dst, int dstC)
         {
             const int elem = term == Term16bLast16b ? 2 : 4;
+            __mmask32 tail = TailMask32(dstC - oc0);
             __m512 _bias[2], _params[2];
             _bias[0] = _mm512_loadu_ps(bias + oc0);
             _bias[1] = _mm512_loadu_ps(bias + oc0 + F);
@@ -115,11 +175,11 @@ namespace Simd
                 __m512 v0 = Activate<type>(_mm512_add_ps(_mm512_loadu_ps(row + 0), _bias[0]), _params, 0);
                 __m512 v1 = Activate<type>(_mm512_add_ps(_mm512_loadu_ps(row + F), _bias[1]), _params, 1);
                 if (term == Term16bLast16b)
-                    _mm512_storeu_si512(out, (__m512i)_mm512_cvtne2ps_pbh(v1, v0));
+                    _mm512_mask_storeu_epi16((uint16_t*)out, tail, (__m512i)_mm512_cvtne2ps_pbh(v1, v0));
                 else
                 {
-                    _mm512_storeu_ps((float*)out + 0, v0);
-                    _mm512_storeu_ps((float*)out + F, v1);
+                    _mm512_mask_storeu_ps((float*)out + 0, (__mmask16)tail, v0);
+                    _mm512_mask_storeu_ps((float*)out + F, (__mmask16)(tail >> 16), v1);
                 }
             }
         }
@@ -276,7 +336,7 @@ namespace Simd
         template<Term16bType term, SimdConvolutionActivationType type> void Convolution16bNhwcSpecV4(const uint16_t* src, const ConvParam& p, const AlgParam& a,
             const uint16_t* weight, const float* bias, const float* params, uint8_t* dst)
         {
-            const int ic = (int)p.srcC, oc = (int)p.dstC, kh = (int)p.kernelY, kw = (int)p.kernelX;
+            const int ic = (int)a.srcC, oc = (int)p.dstC, kh = (int)p.kernelY, kw = (int)p.kernelX;
             const int wp = (int)a.srcW, hp = (int)a.srcH, dstH = (int)p.dstH, dstW = (int)p.dstW;
             const int elem = term == Term16bLast16b ? 2 : 4;
             const size_t weightBlock = a.weightStep;
