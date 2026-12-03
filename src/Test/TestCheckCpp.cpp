@@ -244,10 +244,10 @@ namespace Test
         Simd::Shape bShape = Simd::Shape({ 2, 1 });
 
         Simd::SynetFloatBinaryOperation binary;
-        binary.Init(SimdSynetFloatBinaryOperationAdd, aShape, SimdTensorData32f, bShape, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatUnknown);
+        binary.Init(SimdSynetFloatBinaryOperationAdd, aShape, SimdTensorData32f, bShape, SimdTensorData32f, SimdTensorData32f);
         if (binary.Enable())
             binary.Forward((const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst1.data());
-        binary.Init(SimdSynetFloatBinaryOperationMul, aShape, SimdTensorData32f, bShape, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatUnknown);
+        binary.Init(SimdSynetFloatBinaryOperationMul, aShape, SimdTensorData32f, bShape, SimdTensorData32f, SimdTensorData32f);
         if (binary.Enable())
             binary.Forward((const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst2.data());
 
@@ -260,7 +260,7 @@ namespace Test
         }
 
         void* context = SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationSub, aShape.data(), aShape.size(), SimdTensorData32f,
-            bShape.data(), bShape.size(), SimdTensorData32f, SimdTensorData32f, SimdTensorFormatUnknown);
+            bShape.data(), bShape.size(), SimdTensorData32f, SimdTensorData32f);
         if (context)
         {
             std::vector<float> dst3(6, 0.0f);
@@ -277,7 +277,7 @@ namespace Test
             std::cout << "TestSynetFloatBinaryOperation sub context was not created." << std::endl;
 
         Simd::Shape badA = Simd::Shape({ 2, 3 }), badB = Simd::Shape({ 4 });
-        binary.Init(SimdSynetFloatBinaryOperationDiv, badA, SimdTensorData32f, badB, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc);
+        binary.Init(SimdSynetFloatBinaryOperationDiv, badA, SimdTensorData32f, badB, SimdTensorData32f, SimdTensorData32f);
         if (binary.Enable())
             std::cout << "TestSynetFloatBinaryOperation incompatible shapes must stay disabled." << std::endl;
     }

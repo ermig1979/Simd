@@ -34,16 +34,14 @@ namespace Simd
         SimdSynetFloatBinaryOperationType op;
         Shape aShape, bShape;
         SimdTensorDataType aType, bType, dType;
-        SimdTensorFormatType format;
 
-        FloatBinaryOperationParam(SimdSynetFloatBinaryOperationType o, const size_t* as, size_t ac, SimdTensorDataType at, const size_t* bs, size_t bc, SimdTensorDataType bt, SimdTensorDataType dt, SimdTensorFormatType f)
+        FloatBinaryOperationParam(SimdSynetFloatBinaryOperationType o, const size_t* as, size_t ac, SimdTensorDataType at, const size_t* bs, size_t bc, SimdTensorDataType bt, SimdTensorDataType dt)
             : op(o)
             , aShape(ac ? Shape(as, as + ac) : Shape())
             , bShape(bc ? Shape(bs, bs + bc) : Shape())
             , aType(at)
             , bType(bt)
             , dType(dt)
-            , format(f)
         {
         }
 
@@ -51,7 +49,6 @@ namespace Simd
         {
             return
                 (op == SimdSynetFloatBinaryOperationAdd || op == SimdSynetFloatBinaryOperationMul || op == SimdSynetFloatBinaryOperationSub || op == SimdSynetFloatBinaryOperationDiv) &&
-                (format == SimdTensorFormatUnknown || format == SimdTensorFormatNhwc || format == SimdTensorFormatNchw) &&
                 (aType == SimdTensorData32f || aType == SimdTensorData16b || aType == SimdTensorData16f) &&
                 (bType == SimdTensorData32f || bType == SimdTensorData16b || bType == SimdTensorData16f) &&
                 (dType == SimdTensorData32f || dType == SimdTensorData16b || dType == SimdTensorData16f) &&
@@ -110,7 +107,7 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        void* SynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
+        void* SynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
     }
 }
 

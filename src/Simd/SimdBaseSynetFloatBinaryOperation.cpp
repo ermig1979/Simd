@@ -275,11 +275,11 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        void* SynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format)
+        void* SynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType)
         {
             if ((aCount && aShape == NULL) || (bCount && bShape == NULL))
                 return NULL;
-            FloatBinaryOperationParam param(op, aShape, aCount, aType, bShape, bCount, bType, dstType, format);
+            FloatBinaryOperationParam param(op, aShape, aCount, aType, bShape, bCount, bType, dstType);
             if (!param.Valid())
                 return NULL;
             if (SynetFloatBinaryOperationUniform::Preferable(param))
