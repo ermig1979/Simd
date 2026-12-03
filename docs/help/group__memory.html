@@ -213,7 +213,7 @@ int main()
 
 <p>Returns the optimal memory alignment for the current platform. </p>
 <p >Returns the alignment used by the library, which is the recommended alignment value to pass to <a class="el" href="group__memory.html#gaf7d22d64276a37f51fbbd9645d8ac08e" title="Allocates an aligned memory block.">SimdAllocate</a> and <a class="el" href="group__memory.html#ga25d97184e429b85ebde28c4a390004db" title="Rounds a size value up to the nearest multiple of a given alignment.">SimdAlign</a> in order to achieve best performance.</p>
-<p >The returned value is the compile-time constant <code>SIMD_ALIGN</code>:</p><ul>
+<p >The returned value is the compile-time constant <code>SIMD_ALIGN:</code> </p><ul>
 <li><b>SIMD_SVE2_VECTOR_SIZE_MAX</b> bytes — when the library is built with SVE2.</li>
 <li><b>64</b> bytes — otherwise.</li>
 </ul>

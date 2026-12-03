@@ -279,7 +279,7 @@ struct Simd::Allocator&lt; T &gt;</div><p >Aligned memory allocator for <a class
 </div><div class="memdoc">
 
 <p>Returns the preferred memory alignment for optimized <a class="el" href="namespace_simd.html">Simd</a> code. </p>
-<p >The value reflects the active SIMD implementation on the current platform and is used as the default alignment for <a class="el" href="namespace_simd.html">Simd</a> C++ owned buffers and STL container allocations made through this allocator.</p>
+<p >The value equals <a class="el" href="group__memory.html#ga08c80f8832ca1e3606340c8589da365f" title="Returns the optimal memory alignment for the current platform.">SimdAlignment()</a>, the compile-time <code>SIMD_ALIGN</code> constant: <code>SIMD_SVE2_VECTOR_SIZE_MAX</code> when the library is built with SVE2, and 64 bytes otherwise. It is used as the default alignment for <a class="el" href="namespace_simd.html">Simd</a> C++ owned buffers and STL container allocations made through this allocator.</p>
 <dl class="section return"><dt>Returns</dt><dd>the preferred memory alignment in bytes. </dd></dl>
 
 </div>
