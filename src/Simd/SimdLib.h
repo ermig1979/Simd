@@ -6362,7 +6362,36 @@ extern "C"
     */
     SIMD_API void SimdSynetAdd16bForward(void* context, const uint8_t* a, const uint8_t* b, uint8_t* dst);
 
-    /*! @ingroup synet_binary
+    /*! @ingroup synet_add
+
+        \fn void SimdSynetAddBias(const float * bias, size_t channels, size_t spatial, float * dst, SimdTensorFormatType format);
+
+        \short Adds per-channel bias to an FP32 tensor in place.
+
+        Algorithm's details (example for NCHW tensor format):
+        \verbatim
+        for(c = 0; c < channels; ++c)
+            for(s = 0; s < spatial; ++s)
+                 dst[c*spatial + s] += bias[c];
+        \endverbatim
+        Algorithm's details (example for NHWC tensor format):
+        \verbatim
+        for(s = 0; s < spatial; ++s)
+            for(c = 0; c < channels; ++c)
+                 dst[s*channels + c] += bias[c];
+        \endverbatim
+
+        \note This function is used in <a href="http://github.com/ermig1979/Synet">Synet Framework</a>.
+
+        \param [in] bias - a pointer to the 32-bit float array with bias coefficients. The size of the array is equal to channels.
+        \param [in] channels - a number of channels in the tensor.
+        \param [in] spatial - a spatial size (height * width) of the tensor.
+        \param [in, out] dst - a pointer to FP32 tensor updated in place. The size of the array is equal to channels * spatial.
+        \param [in] format - a format of the tensor.
+    */
+    SIMD_API void SimdSynetAddBias(const float* bias, size_t channels, size_t spatial, float* dst, SimdTensorFormatType format);
+
+    /*! @ingroup synet_float_binary
 
         \fn void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
 
@@ -6409,7 +6438,7 @@ extern "C"
     */
     SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
 
-    /*! @ingroup synet_binary
+    /*! @ingroup synet_float_binary
 
         \fn void SimdSynetFloatBinaryOperationForward(void* context, const uint8_t* a, const uint8_t* b, uint8_t* dst);
 
@@ -6428,36 +6457,7 @@ extern "C"
     */
     SIMD_API void SimdSynetFloatBinaryOperationForward(void* context, const uint8_t* a, const uint8_t* b, uint8_t* dst);
 
-    /*! @ingroup synet_add
-
-        \fn void SimdSynetAddBias(const float * bias, size_t channels, size_t spatial, float * dst, SimdTensorFormatType format);
-
-        \short Adds per-channel bias to an FP32 tensor in place.
-
-        Algorithm's details (example for NCHW tensor format):
-        \verbatim
-        for(c = 0; c < channels; ++c)
-            for(s = 0; s < spatial; ++s)
-                 dst[c*spatial + s] += bias[c];
-        \endverbatim
-        Algorithm's details (example for NHWC tensor format):
-        \verbatim
-        for(s = 0; s < spatial; ++s)
-            for(c = 0; c < channels; ++c)
-                 dst[s*channels + c] += bias[c];
-        \endverbatim
-
-        \note This function is used in <a href="http://github.com/ermig1979/Synet">Synet Framework</a>.
-
-        \param [in] bias - a pointer to the 32-bit float array with bias coefficients. The size of the array is equal to channels.
-        \param [in] channels - a number of channels in the tensor.
-        \param [in] spatial - a spatial size (height * width) of the tensor.
-        \param [in, out] dst - a pointer to FP32 tensor updated in place. The size of the array is equal to channels * spatial.
-        \param [in] format - a format of the tensor.
-    */
-    SIMD_API void SimdSynetAddBias(const float * bias, size_t channels, size_t spatial, float * dst, SimdTensorFormatType format);
-
-    /*! @ingroup synet_other
+    /*! @ingroup synet_math
 
         \fn void SimdSynetAddVectorMultipliedByValue(const float * src, size_t size, const float * value, float * dst);
 

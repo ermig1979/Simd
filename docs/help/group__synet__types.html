@@ -172,6 +172,17 @@ Enumerations</h2></td></tr>
 <br />
  }</td></tr>
 <tr class="separator:ga574a91c16cee779be86b5a2100eb1992"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:gad93978deac401b709d7e4b5813a3f01d"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__synet__types.html#gad93978deac401b709d7e4b5813a3f01d">SimdSynetFloatBinaryOperationType</a> { <br />
+&#160;&#160;<a class="el" href="group__synet__types.html#ggad93978deac401b709d7e4b5813a3f01dadd0136a7e4356d485cf446b2941e4c24">SimdSynetFloatBinaryOperationAdd</a>
+, <br />
+&#160;&#160;<a class="el" href="group__synet__types.html#ggad93978deac401b709d7e4b5813a3f01da60a319d78b46fb5b1e1add888121893c">SimdSynetFloatBinaryOperationMul</a>
+, <br />
+&#160;&#160;<a class="el" href="group__synet__types.html#ggad93978deac401b709d7e4b5813a3f01da793147b146e0c23cc67893831af2b3e0">SimdSynetFloatBinaryOperationSub</a>
+, <br />
+&#160;&#160;<a class="el" href="group__synet__types.html#ggad93978deac401b709d7e4b5813a3f01da4c28e6fe9922023f48f1fa9085a62d6f">SimdSynetFloatBinaryOperationDiv</a>
+<br />
+ }</td></tr>
+<tr class="separator:gad93978deac401b709d7e4b5813a3f01d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ga9d571aa9489cf536d4df8eef93aebc6f"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__synet__types.html#ga9d571aa9489cf536d4df8eef93aebc6f">SimdTensorFormatType</a> { <br />
 &#160;&#160;<a class="el" href="group__synet__types.html#gga9d571aa9489cf536d4df8eef93aebc6fa5d9e615dcba79b138f48aa087d3cd544">SimdTensorFormatUnknown</a> = -1
 , <br />
@@ -395,6 +406,32 @@ dstW = strideX*(srcW - 1) + dilationX*(kernelX - 1) + 1 - padX - padW
 <tr><td class="fieldname"><a id="gga574a91c16cee779be86b5a2100eb1992a340d02a3d876c008cc86c485ba4296dc" name="gga574a91c16cee779be86b5a2100eb1992a340d02a3d876c008cc86c485ba4296dc"></a>SimdSynetUnaryOperation32fTanh&#160;</td><td class="fielddoc"><p >Hyperbolic tangent: <code>dst = Tanh(src)</code>. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="gga574a91c16cee779be86b5a2100eb1992a4c68207ed6e0467a8910c35d9c0b1a14" name="gga574a91c16cee779be86b5a2100eb1992a4c68207ed6e0467a8910c35d9c0b1a14"></a>SimdSynetUnaryOperation32fZero&#160;</td><td class="fielddoc"><p >Zeroing: <code>dst = 0</code>. </p>
+</td></tr>
+</table>
+
+</div>
+</div>
+<a id="gad93978deac401b709d7e4b5813a3f01d" name="gad93978deac401b709d7e4b5813a3f01d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gad93978deac401b709d7e4b5813a3f01d">&#9670;&#160;</a></span>SimdSynetFloatBinaryOperationType</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="group__synet__types.html#gad93978deac401b709d7e4b5813a3f01d">SimdSynetFloatBinaryOperationType</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p >Describes an element-wise binary operation used by <a class="el" href="group__synet__float__binary.html#ga33e61f3ef9eb9c08b05b5ab337e58bb2" title="Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.">SimdSynetFloatBinaryOperationInit</a>.</p>
+<p >The operation is applied to a pair of FP32 values obtained from FP32, BF16 or FP16 inputs. BF16 and FP16 values are converted to FP32 before the operation. The result is converted to the output tensor type afterwards. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="ggad93978deac401b709d7e4b5813a3f01dadd0136a7e4356d485cf446b2941e4c24" name="ggad93978deac401b709d7e4b5813a3f01dadd0136a7e4356d485cf446b2941e4c24"></a>SimdSynetFloatBinaryOperationAdd&#160;</td><td class="fielddoc"><p >Addition: <code>dst = a + b</code>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ggad93978deac401b709d7e4b5813a3f01da60a319d78b46fb5b1e1add888121893c" name="ggad93978deac401b709d7e4b5813a3f01da60a319d78b46fb5b1e1add888121893c"></a>SimdSynetFloatBinaryOperationMul&#160;</td><td class="fielddoc"><p >Multiplication: <code>dst = a * b</code>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ggad93978deac401b709d7e4b5813a3f01da793147b146e0c23cc67893831af2b3e0" name="ggad93978deac401b709d7e4b5813a3f01da793147b146e0c23cc67893831af2b3e0"></a>SimdSynetFloatBinaryOperationSub&#160;</td><td class="fielddoc"><p >Subtraction: <code>dst = a - b</code>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ggad93978deac401b709d7e4b5813a3f01da4c28e6fe9922023f48f1fa9085a62d6f" name="ggad93978deac401b709d7e4b5813a3f01da4c28e6fe9922023f48f1fa9085a62d6f"></a>SimdSynetFloatBinaryOperationDiv&#160;</td><td class="fielddoc"><p >Division: <code>dst = a / b</code>. </p>
 </td></tr>
 </table>
 
