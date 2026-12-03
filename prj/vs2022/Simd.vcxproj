@@ -88,6 +88,7 @@
     <ClInclude Include="..\..\src\Simd\SimdSynet.hpp" />
     <ClInclude Include="..\..\src\Simd\SimdSynetActivation.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h" />
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatBinaryOperation.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetConvolution16b.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetConvolution32f.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetConvolution32fCommon.h" />

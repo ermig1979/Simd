@@ -303,6 +303,7 @@ namespace Test
     TEST_ADD_GROUP_A0(SynetAddBias);
     TEST_ADD_GROUP_A0(SynetAddVectorMultipliedByValue);
     TEST_ADD_GROUP_A0(SynetAdd16b);
+    TEST_ADD_GROUP_A0(SynetFloatBinaryOperation);
 
     TEST_ADD_GROUP_A0(SynetChannelSum16b);
     TEST_ADD_GROUP_A0(SynetEltwiseLayerForward);

@@ -233,6 +233,55 @@ namespace Test
         }
     }
 
+    static void TestSynetFloatBinaryOperation()
+    {
+        std::vector<float> a(3), b(2), dst1(6, 0.0f), dst2(6, 0.0f);
+        a[0] = 1.0f; a[1] = 2.0f; a[2] = 3.0f;
+        b[0] = 10.0f; b[1] = 20.0f;
+        const float add[6] = { 11.0f, 12.0f, 13.0f, 21.0f, 22.0f, 23.0f };
+        const float mul[6] = { 10.0f, 20.0f, 30.0f, 20.0f, 40.0f, 60.0f };
+        Simd::Shape aShape = Simd::Shape({ 3 });
+        Simd::Shape bShape = Simd::Shape({ 2, 1 });
+
+        Simd::SynetFloatBinaryOperation binary;
+        binary.Init(SimdSynetFloatBinaryOperationAdd, aShape, SimdTensorData32f, bShape, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatUnknown);
+        if (binary.Enable())
+            binary.Forward((const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst1.data());
+        binary.Init(SimdSynetFloatBinaryOperationMul, aShape, SimdTensorData32f, bShape, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatUnknown);
+        if (binary.Enable())
+            binary.Forward((const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst2.data());
+
+        for (size_t i = 0; i < 6; ++i)
+        {
+            if (dst1[i] != add[i])
+                std::cout << "TestSynetFloatBinaryOperation add is failed at " << i << " : " << dst1[i] << " != " << add[i] << std::endl;
+            if (dst2[i] != mul[i])
+                std::cout << "TestSynetFloatBinaryOperation mul is failed at " << i << " : " << dst2[i] << " != " << mul[i] << std::endl;
+        }
+
+        void* context = SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationSub, aShape.data(), aShape.size(), SimdTensorData32f,
+            bShape.data(), bShape.size(), SimdTensorData32f, SimdTensorData32f, SimdTensorFormatUnknown);
+        if (context)
+        {
+            std::vector<float> dst3(6, 0.0f);
+            const float sub[6] = { -9.0f, -8.0f, -7.0f, -19.0f, -18.0f, -17.0f };
+            SimdSynetFloatBinaryOperationForward(context, (const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst3.data());
+            SimdRelease(context);
+            for (size_t i = 0; i < 6; ++i)
+            {
+                if (dst3[i] != sub[i])
+                    std::cout << "TestSynetFloatBinaryOperation sub is failed at " << i << " : " << dst3[i] << " != " << sub[i] << std::endl;
+            }
+        }
+        else
+            std::cout << "TestSynetFloatBinaryOperation sub context was not created." << std::endl;
+
+        Simd::Shape badA = Simd::Shape({ 2, 3 }), badB = Simd::Shape({ 4 });
+        binary.Init(SimdSynetFloatBinaryOperationDiv, badA, SimdTensorData32f, badB, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc);
+        if (binary.Enable())
+            std::cout << "TestSynetFloatBinaryOperation incompatible shapes must stay disabled." << std::endl;
+    }
+
     static void TestSynetQuantizedAdd()
     {
         const size_t n = 64;
@@ -1297,6 +1346,7 @@ namespace Test
 
 #if defined(SIMD_SYNET_ENABLE)
         TestSynetAdd16b();
+        TestSynetFloatBinaryOperation();
         TestSynetQuantizedAdd();
         TestSynetQuantizedMul();
         TestSynetGatherElements();
