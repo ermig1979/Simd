@@ -189,9 +189,9 @@ namespace Simd
         }
         \endverbatim
 
-        The current implementation creates a context for compatible shapes, FP32/BF16/FP16 input and output tensor
-        types, and ::SimdTensorFormatUnknown, ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc. Call Init() before
-        Forward(). Use Enable() to check that a context was created. The context is released by Clear() or by the destructor.
+        The current implementation creates a context for compatible shapes and FP32/BF16/FP16 input and output tensor
+        types. Call Init() before Forward(). Use Enable() to check that a context was created. The context is released
+        by Clear() or by the destructor.
 
         Using example:
         \verbatim
@@ -206,7 +206,7 @@ namespace Simd
             Simd::Shape bShape = Simd::Shape({ 2, 1 });
 
             Simd::SynetFloatBinaryOperation binary;
-            binary.Init(SimdSynetFloatBinaryOperationAdd, aShape, SimdTensorData32f, bShape, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatUnknown);
+            binary.Init(SimdSynetFloatBinaryOperationAdd, aShape, SimdTensorData32f, bShape, SimdTensorData32f, SimdTensorData32f);
             if (binary.Enable())
                 binary.Forward((const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst.data());
 
@@ -227,7 +227,6 @@ namespace Simd
             , _aType(SimdTensorDataUnknown)
             , _bType(SimdTensorDataUnknown)
             , _dstType(SimdTensorDataUnknown)
-            , _format(SimdTensorFormatUnknown)
         {
         }
 
@@ -243,7 +242,7 @@ namespace Simd
             Initializes (or re-initializes) an element-wise binary operation of two FP32, BF16 or FP16 tensors.
 
             Creates an internal context with using of function ::SimdSynetFloatBinaryOperationInit.
-            The context is recreated when the operation, tensor shapes, tensor types or format were changed.
+            The context is recreated when the operation, tensor shapes or tensor types were changed.
 
             \note This function is a C++ wrapper for function ::SimdSynetFloatBinaryOperationInit.
 
@@ -253,11 +252,10 @@ namespace Simd
             \param [in] bShape - a shape of input B. An empty shape is a scalar.
             \param [in] bType - a type of input B. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
             \param [in] dstType - a type of the output tensor. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
-            \param [in] format - a format of the tensors. It can be ::SimdTensorFormatUnknown, ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc.
         */
-        SIMD_INLINE void Init(SimdSynetFloatBinaryOperationType op, const Shape& aShape, SimdTensorDataType aType, const Shape& bShape, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format)
+        SIMD_INLINE void Init(SimdSynetFloatBinaryOperationType op, const Shape& aShape, SimdTensorDataType aType, const Shape& bShape, SimdTensorDataType bType, SimdTensorDataType dstType)
         {
-            if (_checked && _op == op && _aShape == aShape && _bShape == bShape && _aType == aType && _bType == bType && _dstType == dstType && _format == format)
+            if (_checked && _op == op && _aShape == aShape && _bShape == bShape && _aType == aType && _bType == bType && _dstType == dstType)
                 return;
             if (_context)
                 SimdRelease(_context), _context = NULL;
@@ -268,9 +266,8 @@ namespace Simd
             _aType = aType;
             _bType = bType;
             _dstType = dstType;
-            _format = format;
             _context = SimdSynetFloatBinaryOperationInit(_op, _aShape.data(), _aShape.size(), _aType,
-                _bShape.data(), _bShape.size(), _bType, _dstType, _format);
+                _bShape.data(), _bShape.size(), _bType, _dstType);
         }
 
         /*!
@@ -318,7 +315,6 @@ namespace Simd
         SimdSynetFloatBinaryOperationType _op;
         Shape _aShape, _bShape;
         SimdTensorDataType _aType, _bType, _dstType;
-        SimdTensorFormatType _format;
     };
 
     //-------------------------------------------------------------------------------------------------

@@ -5091,14 +5091,14 @@ SIMD_API void SimdSynetAdd16bForward(void* context, const uint8_t* a, const uint
 #endif
 }
 
-SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format)
+SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType)
 {
     SIMD_EMPTY();
 #if defined(SIMD_SYNET_ENABLE)
-    typedef void* (*SimdSynetFloatBinaryOperationInitPtr) (SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
+    typedef void* (*SimdSynetFloatBinaryOperationInitPtr) (SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
     const static SimdSynetFloatBinaryOperationInitPtr simdSynetFloatBinaryOperationInit = SIMD_FUNC0(SynetFloatBinaryOperationInit);
 
-    return simdSynetFloatBinaryOperationInit(op, aShape, aCount, aType, bShape, bCount, bType, dstType, format);
+    return simdSynetFloatBinaryOperationInit(op, aShape, aCount, aType, bShape, bCount, bType, dstType);
 #else
     assert(0);
     return 0;

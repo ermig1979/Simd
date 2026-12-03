@@ -6364,7 +6364,7 @@ extern "C"
 
     /*! @ingroup synet_binary
 
-        \fn void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
+        \fn void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
 
         \short Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.
 
@@ -6375,7 +6375,7 @@ extern "C"
         shape, stored contiguously. The caller allocates the output with the product of that shape (one element
         when the broadcast shape is empty, and zero elements when any broadcast dimension is zero).
 
-        Incompatible shapes, unsupported types, an unsupported operation, an unsupported format, or a NULL shape
+        Incompatible shapes, unsupported types, an unsupported operation, or a NULL shape
         pointer with a positive dimension count make the function return NULL.
 
         BF16 and FP16 values are converted to FP32 before the operation. The FP32 result is converted to the
@@ -6391,9 +6391,8 @@ extern "C"
         \endverbatim
         Load reads a contiguous tensor and repeats the source element on broadcast dimensions.
 
-        The current implementation creates a context for FP32, BF16 and FP16 input and output types and for
-        ::SimdTensorFormatUnknown, ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc. It performs the operation
-        on contiguous elements in shape order.
+        The current implementation creates a context for FP32, BF16 and FP16 input and output types. It performs
+        the operation on contiguous elements in shape order.
 
         \note This function has a C++ wrapper: Simd::SynetFloatBinaryOperation.
 
@@ -6405,11 +6404,10 @@ extern "C"
         \param [in] bCount - a number of dimensions of input B. Zero means a scalar.
         \param [in] bType - a type of input B. It can be FP32, BF16 or FP16.
         \param [in] dstType - a type of the output tensor. It can be FP32, BF16 or FP16.
-        \param [in] format - a tensor format. It can be ::SimdTensorFormatUnknown, ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc.
         \return a pointer to the binary operation context. On error it returns NULL. This pointer must be released
             with ::SimdRelease. It is used by ::SimdSynetFloatBinaryOperationForward.
     */
-    SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
+    SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
 
     /*! @ingroup synet_binary
 

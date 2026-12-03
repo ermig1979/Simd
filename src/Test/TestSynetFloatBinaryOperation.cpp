@@ -53,7 +53,7 @@ namespace Test
         struct FuncFBO
         {
             typedef void* (*FuncPtr)(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType,
-                const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
+                const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
 
             FuncPtr func;
             String desc;
@@ -156,7 +156,7 @@ namespace Test
         return offset;
     }
 
-    bool SynetFloatBinaryOperationAutoTest(SimdSynetFloatBinaryOperationType op, const Shape& aShape, SimdTensorDataType aType, const Shape& bShape, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format, FuncFBO f1, FuncFBO f2)
+    bool SynetFloatBinaryOperationAutoTest(SimdSynetFloatBinaryOperationType op, const Shape& aShape, SimdTensorDataType aType, const Shape& bShape, SimdTensorDataType bType, SimdTensorDataType dstType, FuncFBO f1, FuncFBO f2)
     {
         bool result = true;
 
@@ -187,8 +187,8 @@ namespace Test
         uint8_t* dst1 = dstType == SimdTensorData32f ? (uint8_t*)dst1f.Data() : (uint8_t*)dst1b.Data();
         uint8_t* dst2 = dstType == SimdTensorData32f ? (uint8_t*)dst2f.Data() : (uint8_t*)dst2b.Data();
 
-        void* context1 = f1.func(op, aShape.data(), aShape.size(), aType, bShape.data(), bShape.size(), bType, dstType, format);
-        void* context2 = f2.func(op, aShape.data(), aShape.size(), aType, bShape.data(), bShape.size(), bType, dstType, format);
+        void* context1 = f1.func(op, aShape.data(), aShape.size(), aType, bShape.data(), bShape.size(), bType, dstType);
+        void* context2 = f2.func(op, aShape.data(), aShape.size(), aType, bShape.data(), bShape.size(), bType, dstType);
 
         if (context1 == NULL || context2 == NULL)
         {
@@ -239,9 +239,9 @@ namespace Test
         return result;
     }
 
-    static bool ExpectNull(const String& name, const FuncFBO& f, SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format)
+    static bool ExpectNull(const String& name, const FuncFBO& f, SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType)
     {
-        void* context = f.func(op, aShape, aCount, aType, bShape, bCount, bType, dstType, format);
+        void* context = f.func(op, aShape, aCount, aType, bShape, bCount, bType, dstType);
         if (context)
         {
             ::SimdRelease(context);
@@ -255,7 +255,6 @@ namespace Test
     {
         bool result = true;
 
-        const SimdTensorFormatType nchw = SimdTensorFormatNchw, nhwc = SimdTensorFormatNhwc, unk = SimdTensorFormatUnknown;
         const SimdTensorDataType f32 = SimdTensorData32f, b16 = SimdTensorData16b, h16 = SimdTensorData16f;
         const SimdSynetFloatBinaryOperationType add = SimdSynetFloatBinaryOperationAdd;
         const SimdSynetFloatBinaryOperationType mul = SimdSynetFloatBinaryOperationMul;
@@ -264,12 +263,11 @@ namespace Test
         const SimdSynetFloatBinaryOperationType ops[4] = { add, mul, sub, div };
         const SimdTensorDataType types[3] = { f32, b16, h16 };
 
-        result = result && ExpectNull("incompatible", f1, add, Shp(2, 3).data(), 2, f32, Shp(4).data(), 1, f32, f32, unk);
-        result = result && ExpectNull("bad-type", f1, add, Shp(2).data(), 1, SimdTensorData32i, Shp(2).data(), 1, f32, f32, unk);
-        result = result && ExpectNull("bad-op", f1, (SimdSynetFloatBinaryOperationType)100, Shp(2).data(), 1, f32, Shp(2).data(), 1, f32, f32, unk);
-        result = result && ExpectNull("bad-format", f1, add, Shp(2).data(), 1, f32, Shp(2).data(), 1, f32, f32, (SimdTensorFormatType)9);
-        result = result && ExpectNull("null-shape", f1, add, NULL, 2, f32, Shp(2).data(), 1, f32, f32, unk);
-        result = result && ExpectNull("incompatible-b", f2, mul, Shp(2, 3).data(), 2, f32, Shp(4).data(), 1, f32, f32, nhwc);
+        result = result && ExpectNull("incompatible", f1, add, Shp(2, 3).data(), 2, f32, Shp(4).data(), 1, f32, f32);
+        result = result && ExpectNull("bad-type", f1, add, Shp(2).data(), 1, SimdTensorData32i, Shp(2).data(), 1, f32, f32);
+        result = result && ExpectNull("bad-op", f1, (SimdSynetFloatBinaryOperationType)100, Shp(2).data(), 1, f32, Shp(2).data(), 1, f32, f32);
+        result = result && ExpectNull("null-shape", f1, add, NULL, 2, f32, Shp(2).data(), 1, f32, f32);
+        result = result && ExpectNull("incompatible-b", f2, mul, Shp(2, 3).data(), 2, f32, Shp(4).data(), 1, f32, f32);
 
         for (int o = 0; o < 4 && result; ++o)
         {
@@ -278,19 +276,19 @@ namespace Test
                 for (int ib = 0; ib < 3 && result; ++ib)
                 {
                     for (int id = 0; id < 3 && result; ++id)
-                        result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(2, 1, 5), types[ia], Shp(5), types[ib], types[id], nhwc, f1, f2);
+                        result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(2, 1, 5), types[ia], Shp(5), types[ib], types[id], f1, f2);
                 }
             }
-            result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(2, 16, 9, 7), f32, Shp(2, 16, 9, 7), f32, f32, nchw, f1, f2);
-            result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(2, 1, 3, 1, 2, 4), b16, Shp(2, 3, 1, 2, 1, 1), f32, h16, unk, f1, f2);
-            result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(3), f32, Shp(2, 1), f32, f32, unk, f1, f2);
-            result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(4, 5), f32, Shp(1), b16, f32, nhwc, f1, f2);
-            result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(), f32, Shp(3, 4), b16, f32, unk, f1, f2);
+            result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(2, 16, 9, 7), f32, Shp(2, 16, 9, 7), f32, f32, f1, f2);
+            result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(2, 1, 3, 1, 2, 4), b16, Shp(2, 3, 1, 2, 1, 1), f32, h16, f1, f2);
+            result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(3), f32, Shp(2, 1), f32, f32, f1, f2);
+            result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(4, 5), f32, Shp(1), b16, f32, f1, f2);
+            result = result && SynetFloatBinaryOperationAutoTest(ops[o], Shp(), f32, Shp(3, 4), b16, f32, f1, f2);
         }
 
-        result = result && SynetFloatBinaryOperationAutoTest(mul, Shp(), h16, Shp(), h16, b16, unk, f1, f2);
-        result = result && SynetFloatBinaryOperationAutoTest(sub, Shp(2, 0, 3), f32, Shp(1, 0, 1), f32, f32, unk, f1, f2);
-        result = result && SynetFloatBinaryOperationAutoTest(div, Shp(1, 8, 1, 1), h16, Shp(2, 1, 6, 5), f32, b16, nchw, f1, f2);
+        result = result && SynetFloatBinaryOperationAutoTest(mul, Shp(), h16, Shp(), h16, b16, f1, f2);
+        result = result && SynetFloatBinaryOperationAutoTest(sub, Shp(2, 0, 3), f32, Shp(1, 0, 1), f32, f32, f1, f2);
+        result = result && SynetFloatBinaryOperationAutoTest(div, Shp(1, 8, 1, 1), h16, Shp(2, 1, 6, 5), f32, b16, f1, f2);
 
         return result;
     }
