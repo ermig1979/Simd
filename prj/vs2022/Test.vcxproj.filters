@@ -244,6 +244,9 @@
     <ClCompile Include="..\..\src\Test\TestSynetAdd.cpp">
       <Filter>Test\Synet\Other</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Test\TestSynetFloatBinaryOperation.cpp">
+      <Filter>Test\Synet\Other</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Test\TestSynetMath.cpp">
       <Filter>Test\Synet\Math</Filter>
     </ClCompile>

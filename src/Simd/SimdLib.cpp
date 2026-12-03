@@ -74,6 +74,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReasonForCall, LPVOID lpReserved)
 #include "Simd/SimdResizer.h"
 #include "Simd/SimdShiftDetector.h"
 #include "Simd/SimdSynetAdd16b.h"
+#include "Simd/SimdSynetFloatBinaryOperation.h"
 #include "Simd/SimdSynetConvolution32f.h"
 #include "Simd/SimdSynetConvolution16b.h"
 #include "Simd/SimdSynetDeconvolution32f.h"
@@ -5084,6 +5085,31 @@ SIMD_API void SimdSynetAdd16bForward(void* context, const uint8_t* a, const uint
     SIMD_EMPTY();
 #if defined(SIMD_SYNET_ENABLE)
     Base::SynetAdd16b* c = (Base::SynetAdd16b*)context;
+    c->Forward(a, b, dst);
+#else
+    assert(0);
+#endif
+}
+
+SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format)
+{
+    SIMD_EMPTY();
+#if defined(SIMD_SYNET_ENABLE)
+    typedef void* (*SimdSynetFloatBinaryOperationInitPtr) (SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
+    const static SimdSynetFloatBinaryOperationInitPtr simdSynetFloatBinaryOperationInit = SIMD_FUNC0(SynetFloatBinaryOperationInit);
+
+    return simdSynetFloatBinaryOperationInit(op, aShape, aCount, aType, bShape, bCount, bType, dstType, format);
+#else
+    assert(0);
+    return 0;
+#endif
+}
+
+SIMD_API void SimdSynetFloatBinaryOperationForward(void* context, const uint8_t* a, const uint8_t* b, uint8_t* dst)
+{
+    SIMD_EMPTY();
+#if defined(SIMD_SYNET_ENABLE)
+    Base::SynetFloatBinaryOperation* c = (Base::SynetFloatBinaryOperation*)context;
     c->Forward(a, b, dst);
 #else
     assert(0);

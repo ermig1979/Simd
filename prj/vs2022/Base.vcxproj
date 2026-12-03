@@ -220,6 +220,7 @@
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetDynamicQuantizedInnerProduct32fGemmV0.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetMath.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetAdd16b.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdBaseSynetFloatBinaryOperation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetConversion.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetConvolution16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetConvolution16bNchwGemm.cpp" />

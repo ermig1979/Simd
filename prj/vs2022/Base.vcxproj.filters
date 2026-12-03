@@ -370,6 +370,9 @@
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetAdd16b.cpp">
       <Filter>Base\Synet\Other</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Simd\SimdBaseSynetFloatBinaryOperation.cpp">
+      <Filter>Base\Synet\Other</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetConversion.cpp">
       <Filter>Base\Synet\Other</Filter>
     </ClCompile>

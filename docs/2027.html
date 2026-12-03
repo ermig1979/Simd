@@ -40,6 +40,12 @@
 <hr/>
 <h3 id="R169">January X, 2027 (version 8.1.169)</h3> 
 <h4>Algorithms</h4>
+<h5>New features</h5>
+<ul>
+ <li>API of SynetFloatBinaryOperation framework.</li>
+ <li>Base implementation of class SynetFloatBinaryOperation (element-wise Add, Mul, Sub and Div of FP32, BF16 and FP16 tensors with arbitrary compatible shapes).</li>
+ <li>C++ wrapper Simd::SynetFloatBinaryOperation.</li>
+</ul>
 <h5>Improving</h5>
 <ul>
  <li>AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV4 (preprocessing zeroes only padding and supports source channel count not multiple of 32).</li>
@@ -55,7 +61,18 @@
  <li>File SimdAlignment.h.</li>
 </ul>
 
+<h4>Test framework</h4>
+<h5>New features</h5>
+<ul>
+ <li>Tests for verifying functionality of SynetFloatBinaryOperation framework.</li>
+</ul>
+
 <h4>Documentation</h4>
+<h5>New features</h5>
+<ul>
+ <li>Description of functions SimdSynetFloatBinaryOperationInit and SimdSynetFloatBinaryOperationForward.</li>
+ <li>Description of class Simd::SynetFloatBinaryOperation.</li>
+</ul>
 <h5>Improving</h5>
 <ul>
  <li>Description of function SimdAlignment.</li>

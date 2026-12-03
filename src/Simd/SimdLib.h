@@ -673,6 +673,25 @@ typedef enum
 } SimdSynetUnaryOperation32fType;
 
 /*! @ingroup synet_types
+    Describes an element-wise binary operation used by ::SimdSynetFloatBinaryOperationInit.
+
+    The operation is applied to a pair of FP32 values obtained from FP32, BF16 or FP16 inputs.
+    BF16 and FP16 values are converted to FP32 before the operation. The result is converted
+    to the output tensor type afterwards.
+*/
+typedef enum
+{
+    /*! Addition: <tt>dst = a + b</tt>. */
+    SimdSynetFloatBinaryOperationAdd,
+    /*! Multiplication: <tt>dst = a * b</tt>. */
+    SimdSynetFloatBinaryOperationMul,
+    /*! Subtraction: <tt>dst = a - b</tt>. */
+    SimdSynetFloatBinaryOperationSub,
+    /*! Division: <tt>dst = a / b</tt>. */
+    SimdSynetFloatBinaryOperationDiv,
+} SimdSynetFloatBinaryOperationType;
+
+/*! @ingroup synet_types
     Describes tensor memory layout used by Synet functions.
 
     Most functions use 4D tensors with dimensions batch (N), channels (C), height (H) and width (W).
@@ -6342,6 +6361,74 @@ extern "C"
         \param [out] dst - a pointer to output tensor.
     */
     SIMD_API void SimdSynetAdd16bForward(void* context, const uint8_t* a, const uint8_t* b, uint8_t* dst);
+
+    /*! @ingroup synet_binary
+
+        \fn void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
+
+        \short Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.
+
+        The created context applies ::SimdSynetFloatBinaryOperationAdd, ::SimdSynetFloatBinaryOperationMul,
+        ::SimdSynetFloatBinaryOperationSub or ::SimdSynetFloatBinaryOperationDiv to two tensors of arbitrary rank.
+        Shapes are broadcast from the right. A missing dimension and a dimension of size 1 take the size of the
+        other tensor. A dimension count of zero is a scalar with one element. The output shape is the broadcast
+        shape, stored contiguously. The caller allocates the output with the product of that shape (one element
+        when the broadcast shape is empty, and zero elements when any broadcast dimension is zero).
+
+        Incompatible shapes, unsupported types, an unsupported operation, an unsupported format, or a NULL shape
+        pointer with a positive dimension count make the function return NULL.
+
+        BF16 and FP16 values are converted to FP32 before the operation. The FP32 result is converted to the
+        output type afterwards:
+        \verbatim
+        for each output coordinate c:
+        {
+            A = Load(a, c, aShape, aType);
+            B = Load(b, c, bShape, bType);
+            D = Operation(op, A, B);
+            dst[c] = Store(D, dstType);
+        }
+        \endverbatim
+        Load reads a contiguous tensor and repeats the source element on broadcast dimensions.
+
+        The current implementation creates a context for FP32, BF16 and FP16 input and output types and for
+        ::SimdTensorFormatUnknown, ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc. It performs the operation
+        on contiguous elements in shape order.
+
+        \note This function has a C++ wrapper: Simd::SynetFloatBinaryOperation.
+
+        \param [in] op - a binary operation type. It can be Add, Mul, Sub or Div.
+        \param [in] aShape - a pointer to the shape of input A. It can be NULL when \a aCount is zero.
+        \param [in] aCount - a number of dimensions of input A. Zero means a scalar.
+        \param [in] aType - a type of input A. It can be FP32, BF16 or FP16.
+        \param [in] bShape - a pointer to the shape of input B. It can be NULL when \a bCount is zero.
+        \param [in] bCount - a number of dimensions of input B. Zero means a scalar.
+        \param [in] bType - a type of input B. It can be FP32, BF16 or FP16.
+        \param [in] dstType - a type of the output tensor. It can be FP32, BF16 or FP16.
+        \param [in] format - a tensor format. It can be ::SimdTensorFormatUnknown, ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc.
+        \return a pointer to the binary operation context. On error it returns NULL. This pointer must be released
+            with ::SimdRelease. It is used by ::SimdSynetFloatBinaryOperationForward.
+    */
+    SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
+
+    /*! @ingroup synet_binary
+
+        \fn void SimdSynetFloatBinaryOperationForward(void* context, const uint8_t* a, const uint8_t* b, uint8_t* dst);
+
+        \short Performs an element-wise binary operation on two FP32, BF16 or FP16 tensors.
+
+        The function applies the operation selected in ::SimdSynetFloatBinaryOperationInit. Input shapes, data types
+        and the output type are stored in the context. BF16 and FP16 inputs are converted to FP32 before the operation,
+        and BF16 or FP16 outputs are converted from FP32 afterwards. Broadcast dimensions reuse the corresponding source element.
+
+        \note This function has a C++ wrapper: Simd::SynetFloatBinaryOperation.
+
+        \param [in] context - a binary operation context created by ::SimdSynetFloatBinaryOperationInit and released by ::SimdRelease.
+        \param [in] a - a pointer to input A.
+        \param [in] b - a pointer to input B.
+        \param [out] dst - a pointer to the output tensor. Its element count is the product of the broadcast shape dimensions.
+    */
+    SIMD_API void SimdSynetFloatBinaryOperationForward(void* context, const uint8_t* a, const uint8_t* b, uint8_t* dst);
 
     /*! @ingroup synet_add
 

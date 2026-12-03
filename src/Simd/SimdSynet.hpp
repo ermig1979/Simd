@@ -172,6 +172,159 @@ namespace Simd
 
     /*! @ingroup cpp_synet
 
+        \short The SynetFloatBinaryOperation class is a C++ wrapper of FP32/BF16/FP16 element-wise binary operations.
+
+        The class wraps C API functions ::SimdSynetFloatBinaryOperationInit and ::SimdSynetFloatBinaryOperationForward.
+        It applies Add, Mul, Sub or Div to two tensors of arbitrary rank. Shapes are broadcast from the right.
+        A missing dimension and a dimension of size 1 take the size of the other tensor. An empty shape is a scalar
+        with one element. BF16 and FP16 values are converted to FP32 before the operation and converted back when
+        the corresponding tensor type is ::SimdTensorData16b or ::SimdTensorData16f:
+        \verbatim
+        for each output coordinate c:
+        {
+            A = Load(a, c, aShape, aType);
+            B = Load(b, c, bShape, bType);
+            D = Operation(op, A, B);
+            dst[c] = Store(D, dstType);
+        }
+        \endverbatim
+
+        The current implementation creates a context for compatible shapes, FP32/BF16/FP16 input and output tensor
+        types, and ::SimdTensorFormatUnknown, ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc. Call Init() before
+        Forward(). Use Enable() to check that a context was created. The context is released by Clear() or by the destructor.
+
+        Using example:
+        \verbatim
+        #include "Simd/SimdSynet.hpp"
+
+        int main()
+        {
+            std::vector<float> a(3), b(2), dst(6, 0.0f);
+            a[0] = 1.0f; a[1] = 2.0f; a[2] = 3.0f;
+            b[0] = 10.0f; b[1] = 20.0f;
+            Simd::Shape aShape = Simd::Shape({ 3 });
+            Simd::Shape bShape = Simd::Shape({ 2, 1 });
+
+            Simd::SynetFloatBinaryOperation binary;
+            binary.Init(SimdSynetFloatBinaryOperationAdd, aShape, SimdTensorData32f, bShape, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatUnknown);
+            if (binary.Enable())
+                binary.Forward((const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst.data());
+
+            return 0;
+        }
+        \endverbatim
+    */
+    class SynetFloatBinaryOperation
+    {
+    public:
+        /*!
+            Creates a new empty SynetFloatBinaryOperation class.
+        */
+        SynetFloatBinaryOperation()
+            : _context(NULL)
+            , _checked(false)
+            , _op(SimdSynetFloatBinaryOperationAdd)
+            , _aType(SimdTensorDataUnknown)
+            , _bType(SimdTensorDataUnknown)
+            , _dstType(SimdTensorDataUnknown)
+            , _format(SimdTensorFormatUnknown)
+        {
+        }
+
+        /*!
+            SynetFloatBinaryOperation class destructor. Releases internal context.
+        */
+        virtual ~SynetFloatBinaryOperation()
+        {
+            Clear();
+        }
+
+        /*!
+            Initializes (or re-initializes) an element-wise binary operation of two FP32, BF16 or FP16 tensors.
+
+            Creates an internal context with using of function ::SimdSynetFloatBinaryOperationInit.
+            The context is recreated when the operation, tensor shapes, tensor types or format were changed.
+
+            \note This function is a C++ wrapper for function ::SimdSynetFloatBinaryOperationInit.
+
+            \param [in] op - a binary operation type. It can be ::SimdSynetFloatBinaryOperationAdd, ::SimdSynetFloatBinaryOperationMul, ::SimdSynetFloatBinaryOperationSub or ::SimdSynetFloatBinaryOperationDiv.
+            \param [in] aShape - a shape of input A. An empty shape is a scalar.
+            \param [in] aType - a type of input A. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
+            \param [in] bShape - a shape of input B. An empty shape is a scalar.
+            \param [in] bType - a type of input B. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
+            \param [in] dstType - a type of the output tensor. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
+            \param [in] format - a format of the tensors. It can be ::SimdTensorFormatUnknown, ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc.
+        */
+        SIMD_INLINE void Init(SimdSynetFloatBinaryOperationType op, const Shape& aShape, SimdTensorDataType aType, const Shape& bShape, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format)
+        {
+            if (_checked && _op == op && _aShape == aShape && _bShape == bShape && _aType == aType && _bType == bType && _dstType == dstType && _format == format)
+                return;
+            if (_context)
+                SimdRelease(_context), _context = NULL;
+            _checked = true;
+            _op = op;
+            _aShape = aShape;
+            _bShape = bShape;
+            _aType = aType;
+            _bType = bType;
+            _dstType = dstType;
+            _format = format;
+            _context = SimdSynetFloatBinaryOperationInit(_op, _aShape.data(), _aShape.size(), _aType,
+                _bShape.data(), _bShape.size(), _bType, _dstType, _format);
+        }
+
+        /*!
+            Checks that the internal binary operation context was created.
+
+            \return true if the context exists and Forward() can be called.
+        */
+        SIMD_INLINE bool Enable() const
+        {
+            return _context != NULL;
+        }
+
+        /*!
+            Performs an element-wise binary operation of two FP32, BF16 or FP16 tensors.
+
+            The operation, data types and broadcast shapes are stored in the context created by Init().
+
+            \note This function is a C++ wrapper for function ::SimdSynetFloatBinaryOperationForward.
+
+            \param [in] a - a pointer to input A.
+            \param [in] b - a pointer to input B.
+            \param [out] dst - a pointer to the output tensor.
+        */
+        SIMD_INLINE void Forward(const uint8_t* a, const uint8_t* b, uint8_t* dst)
+        {
+            if (_context)
+                SimdSynetFloatBinaryOperationForward(_context, a, b, dst);
+        }
+
+        /*!
+            Releases internal context and clears stored parameters.
+        */
+        SIMD_INLINE void Clear()
+        {
+            if (_context)
+                SimdRelease(_context), _context = NULL;
+            _checked = false;
+            _aShape.clear();
+            _bShape.clear();
+        }
+
+    private:
+        void* _context;
+        bool _checked;
+        SimdSynetFloatBinaryOperationType _op;
+        Shape _aShape, _bShape;
+        SimdTensorDataType _aType, _bType, _dstType;
+        SimdTensorFormatType _format;
+    };
+
+    //-------------------------------------------------------------------------------------------------
+
+    /*! @ingroup cpp_synet
+
         \short The SynetQuantizedAdd class is a C++ wrapper of quantized (UINT8/FP32) element-wise addition.
 
         The class wraps C API functions ::SimdSynetQuantizedAddInit and ::SimdSynetQuantizedAddForward.
