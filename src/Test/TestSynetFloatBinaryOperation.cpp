@@ -217,6 +217,11 @@ namespace Test
             result = result && SynetFloatBinaryOperationAutoTest(FUNC_FBO(Simd::Avx512bw::SynetFloatBinaryOperationInit), FUNC_FBO(SimdSynetFloatBinaryOperationInit));
 #endif
 
+#ifdef SIMD_SVE2_ENABLE
+        if (Simd::Sve2::Enable && TestSve2(options))
+            result = result && SynetFloatBinaryOperationAutoTest(FUNC_FBO(Simd::Sve2::SynetFloatBinaryOperationInit), FUNC_FBO(SimdSynetFloatBinaryOperationInit));
+#endif
+
 #ifdef SIMD_NEON_ENABLE
         if (Simd::Neon::Enable && TestNeon(options))
             result = result && SynetFloatBinaryOperationAutoTest(FUNC_FBO(Simd::Neon::SynetFloatBinaryOperationInit), FUNC_FBO(SimdSynetFloatBinaryOperationInit));
