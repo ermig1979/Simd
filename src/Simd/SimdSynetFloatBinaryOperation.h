@@ -178,6 +178,21 @@ namespace Simd
         void* SynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
     }
 #endif
+
+#if defined(SIMD_AMXBF16_ENABLE) || (defined(SIMD_AVX512BW_ENABLE) && defined(SIMD_AMX_EMULATE))
+    namespace AmxBf16
+    {
+        class SynetFloatBinaryOperationUniversal : public Avx512bw::SynetFloatBinaryOperationUniversal
+        {
+        public:
+            SynetFloatBinaryOperationUniversal(const FloatBinaryOperationParam& p);
+        };
+
+        //-------------------------------------------------------------------------------------------------
+
+        void* SynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
+    }
+#endif
 }
 
 #endif

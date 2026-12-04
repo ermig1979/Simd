@@ -49,6 +49,7 @@
     <ClInclude Include="..\..\src\Simd\SimdSynet.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h" />
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatBinaryOperation.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetConvertFloat.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetActivation.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetApply16b.h" />
@@ -78,6 +79,7 @@
   <ItemGroup>
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16Deinterleave.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetAdd16b.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetFloatBinaryOperation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16bNchwGemm.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16Cpu.cpp" />
