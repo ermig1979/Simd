@@ -5096,7 +5096,7 @@ SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationTy
     SIMD_EMPTY();
 #if defined(SIMD_SYNET_ENABLE)
     typedef void* (*SimdSynetFloatBinaryOperationInitPtr) (SimdSynetFloatBinaryOperationType operation, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
-    const static SimdSynetFloatBinaryOperationInitPtr simdSynetFloatBinaryOperationInit = SIMD_FUNC5(SynetFloatBinaryOperationInit, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
+    const static SimdSynetFloatBinaryOperationInitPtr simdSynetFloatBinaryOperationInit = SIMD_FUNC6(SynetFloatBinaryOperationInit, SIMD_AMXBF16_FUNC, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
 
     return simdSynetFloatBinaryOperationInit(operation, aShape, aCount, aType, bShape, bCount, bType, dstType);
 #else

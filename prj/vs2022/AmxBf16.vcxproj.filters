@@ -79,6 +79,9 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h">
       <Filter>Inc</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatBinaryOperation.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h">
       <Filter>Inc</Filter>
     </ClInclude>
@@ -255,6 +258,9 @@
       <Filter>AmxBf16\Statistics</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetAdd16b.cpp">
+      <Filter>AmxBf16\Synet\Other</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetFloatBinaryOperation.cpp">
       <Filter>AmxBf16\Synet\Other</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16b.cpp">

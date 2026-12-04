@@ -191,6 +191,9 @@ namespace Test
         result = result && SynetFloatBinaryOperationAutoTest(div, Shp(1, 7, 88, 99), h16, Shp(6, 1, 88, 1), b16, b16, f1, f2);
         result = result && SynetFloatBinaryOperationAutoTest(add, Shp(1, 5, 1, 7, 88, 33), b16, Shp(4, 5, 6, 1, 88, 1), h16, f32, f1, f2);
         result = result && SynetFloatBinaryOperationAutoTest(mul, Shp(33, 88, 99), h16, Shp(33, 1, 99), h16, h16, f1, f2);
+        result = result && SynetFloatBinaryOperationAutoTest(add, Shp(100), h16, Shp(100), h16, h16, f1, f2);
+        result = result && SynetFloatBinaryOperationAutoTest(sub, Shp(1), h16, Shp(3, 70), h16, h16, f1, f2);
+        result = result && SynetFloatBinaryOperationAutoTest(div, Shp(8, 100), h16, Shp(8, 1), h16, h16, f1, f2);
 
         return result;
     }
@@ -215,6 +218,11 @@ namespace Test
 #ifdef SIMD_AVX512BW_ENABLE
         if (Simd::Avx512bw::Enable && TestAvx512bw(options))
             result = result && SynetFloatBinaryOperationAutoTest(FUNC_FBO(Simd::Avx512bw::SynetFloatBinaryOperationInit), FUNC_FBO(SimdSynetFloatBinaryOperationInit));
+#endif
+
+#if defined(SIMD_AMXBF16_ENABLE) || (defined(SIMD_AVX512BW_ENABLE) && defined(SIMD_AMX_EMULATE))
+        if (Simd::AmxBf16::Enable && TestAmxBf16(options))
+            result = result && SynetFloatBinaryOperationAutoTest(FUNC_FBO(Simd::AmxBf16::SynetFloatBinaryOperationInit), FUNC_FBO(SimdSynetFloatBinaryOperationInit));
 #endif
 
 #ifdef SIMD_SVE2_ENABLE
