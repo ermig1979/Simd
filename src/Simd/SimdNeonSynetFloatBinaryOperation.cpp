@@ -157,7 +157,11 @@ namespace Simd
 
         template<> SIMD_INLINE float32x4_t Load1(const int16_t* src)
         {
+#if defined(SIMD_NEON_FP16_ENABLE)
+            return vcvt_f32_f16(vreinterpret_f16_u16(vdup_n_u16((uint16_t)src[0])));
+#else
             return vdupq_n_f32(Base::Float16ToFloat32((uint16_t)src[0]));
+#endif
         }
 
         template<typename T> SIMD_INLINE void Store8(T* dst, float32x4_t d0, float32x4_t d1);

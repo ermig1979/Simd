@@ -145,7 +145,7 @@ namespace Simd
 
         template<> SIMD_INLINE __m512 Load1(const int16_t* src)
         {
-            return _mm512_set1_ps(Base::Float16ToFloat32((uint16_t)src[0]));
+            return _mm512_cvtph_ps(_mm256_set1_epi16(src[0]));
         }
 
         template<typename T> SIMD_INLINE void Store32(T* dst, __m512 d0, __m512 d1);
