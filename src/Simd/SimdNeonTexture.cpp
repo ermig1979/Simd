@@ -58,8 +58,12 @@ namespace Simd
             uint8x16_t _saturation = vdupq_n_u8(saturation);
             uint8x16_t _boost = vdupq_n_u8(boost);
 
+            if (height == 0)
+                return;
             memset(dx, 0, width);
             memset(dy, 0, width);
+            if (height == 1)
+                return;
             src += srcStride;
             dx += dxStride;
             dy += dyStride;

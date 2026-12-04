@@ -51,7 +51,11 @@ namespace Simd
 
             size_t alignedWidth = AlignLo(width - 2, A) + 1;
 
+            if (height == 0)
+                return;
             memset(dst, 0, width);
+            if (height == 1)
+                return;
             src += srcStride;
             dst += dstStride;
             for (size_t row = 2; row < height; ++row)

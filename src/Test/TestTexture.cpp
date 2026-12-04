@@ -84,6 +84,36 @@ namespace Test
         return result;
     }
 
+    bool TextureBoostedSaturatedGradientBoundsAutoTest(const Func1 & f)
+    {
+        bool result = true;
+
+        TEST_LOG_SS(Info, "Test " << f.description << " bounds for a single row image.");
+
+        const int border = 16;
+
+        View src(W, 1, View::Gray8, NULL, TEST_ALIGN(W));
+        FillRandom(src);
+
+        View dxImage(W + 2 * border, 1 + 2 * border, View::Gray8, NULL, TEST_ALIGN(W + 2 * border));
+        View dyImage(W + 2 * border, 1 + 2 * border, View::Gray8, NULL, TEST_ALIGN(W + 2 * border));
+        Simd::Fill(dxImage, 0);
+        Simd::Fill(dyImage, 0);
+        View dx = dxImage.Region(border, border, border + W, border + 1);
+        View dy = dyImage.Region(border, border, border + W, border + 1);
+
+        f.func(src.data, src.stride, src.width, src.height, 16, 4, dx.data, dx.stride, dy.data, dy.stride);
+        Simd::Fill(dx, 0);
+        Simd::Fill(dy, 0);
+
+        View control(dxImage.width, dxImage.height, View::Gray8, NULL, TEST_ALIGN(W + 2 * border));
+        Simd::Fill(control, 0);
+        result = result && Compare(dxImage, control, 0, true, 64, 0, "dx");
+        result = result && Compare(dyImage, control, 0, true, 64, 0, "dy");
+
+        return result;
+    }
+
     bool TextureBoostedSaturatedGradientAutoTest(const Func1 & f1, const Func1 & f2)
     {
         bool result = true;
@@ -99,7 +129,11 @@ namespace Test
         bool result = true;
 
         if (TestBase(options))
+        {
             result = result && TextureBoostedSaturatedGradientAutoTest(FUNC1(Simd::Base::TextureBoostedSaturatedGradient), FUNC1(SimdTextureBoostedSaturatedGradient));
+            result = result && TextureBoostedSaturatedGradientBoundsAutoTest(FUNC1(Simd::Base::TextureBoostedSaturatedGradient));
+            result = result && TextureBoostedSaturatedGradientBoundsAutoTest(FUNC1(SimdTextureBoostedSaturatedGradient));
+        }
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options))
