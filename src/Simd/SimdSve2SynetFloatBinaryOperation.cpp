@@ -134,7 +134,11 @@ namespace Simd
 
         template<> SIMD_INLINE svfloat32_t Load1(const int16_t* src)
         {
+#if defined(SIMD_NEON_FP16_ENABLE)
+            return svcvt_f32_f16_x(svptrue_b32(), svreinterpret_f16_u16(svdup_n_u16((uint16_t)src[0])));
+#else
             return svdup_n_f32(Base::Float16ToFloat32((uint16_t)src[0]));
+#endif
         }
 
         //-------------------------------------------------------------------------------------------------
