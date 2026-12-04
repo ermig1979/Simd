@@ -29,28 +29,6 @@ namespace Simd
 #if defined(SIMD_AVX512BW_ENABLE) && defined(SIMD_SYNET_ENABLE)
     namespace Avx512bw
     {
-        template<SimdSynetFloatBinaryOperationType O> SIMD_INLINE float SynetFloatBinary(float a, float b);
-
-        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationAdd>(float a, float b)
-        {
-            return a + b;
-        }
-
-        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationMul>(float a, float b)
-        {
-            return a * b;
-        }
-
-        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationSub>(float a, float b)
-        {
-            return a - b;
-        }
-
-        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationDiv>(float a, float b)
-        {
-            return a / b;
-        }
-
         template<SimdSynetFloatBinaryOperationType O> SIMD_INLINE __m512 SynetFloatBinary(__m512 a, __m512 b);
 
         template<> SIMD_INLINE __m512 SynetFloatBinary<SimdSynetFloatBinaryOperationAdd>(__m512 a, __m512 b)
@@ -73,11 +51,26 @@ namespace Simd
             return _mm512_div_ps(a, b);
         }
 
-        template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D> SIMD_INLINE void SynetFloatBinary(const A& a, const B& b, D& dst)
+        template<SimdSynetFloatBinaryOperationType O> SIMD_INLINE __m512 SynetFloatBinary(__mmask16 mask, __m512 a, __m512 b);
+
+        template<> SIMD_INLINE __m512 SynetFloatBinary<SimdSynetFloatBinaryOperationAdd>(__mmask16 mask, __m512 a, __m512 b)
         {
-            float _a = Base::ConvertFloat<A, float>(a);
-            float _b = Base::ConvertFloat<B, float>(b);
-            dst = Base::ConvertFloat<float, D>(SynetFloatBinary<O>(_a, _b));
+            return _mm512_maskz_add_ps(mask, a, b);
+        }
+
+        template<> SIMD_INLINE __m512 SynetFloatBinary<SimdSynetFloatBinaryOperationMul>(__mmask16 mask, __m512 a, __m512 b)
+        {
+            return _mm512_maskz_mul_ps(mask, a, b);
+        }
+
+        template<> SIMD_INLINE __m512 SynetFloatBinary<SimdSynetFloatBinaryOperationSub>(__mmask16 mask, __m512 a, __m512 b)
+        {
+            return _mm512_maskz_sub_ps(mask, a, b);
+        }
+
+        template<> SIMD_INLINE __m512 SynetFloatBinary<SimdSynetFloatBinaryOperationDiv>(__mmask16 mask, __m512 a, __m512 b)
+        {
+            return _mm512_maskz_div_ps(mask, a, b);
         }
 
         //-------------------------------------------------------------------------------------------------
@@ -119,6 +112,23 @@ namespace Simd
         template<> SIMD_INLINE void Load16(const int16_t* src, __m512& d0)
         {
             d0 = _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i*)src));
+        }
+
+        template<typename T> SIMD_INLINE __m512 LoadMask(const T* src, __mmask16 tail);
+
+        template<> SIMD_INLINE __m512 LoadMask(const float* src, __mmask16 tail)
+        {
+            return _mm512_maskz_loadu_ps(tail, src);
+        }
+
+        template<> SIMD_INLINE __m512 LoadMask(const uint16_t* src, __mmask16 tail)
+        {
+            return BFloat16ToFloat32(_mm256_maskz_loadu_epi16(tail, src));
+        }
+
+        template<> SIMD_INLINE __m512 LoadMask(const int16_t* src, __mmask16 tail)
+        {
+            return _mm512_cvtph_ps(_mm256_maskz_loadu_epi16(tail, (const uint16_t*)src));
         }
 
         template<typename T> SIMD_INLINE __m512 Load1(const T* src);
@@ -175,6 +185,23 @@ namespace Simd
             _mm256_storeu_si256((__m256i*)dst, _mm512_cvtps_ph(d0, 0));
         }
 
+        template<typename T> SIMD_INLINE void StoreMask(T* dst, __m512 value, __mmask16 tail);
+
+        template<> SIMD_INLINE void StoreMask(float* dst, __m512 value, __mmask16 tail)
+        {
+            _mm512_mask_storeu_ps(dst, tail, value);
+        }
+
+        template<> SIMD_INLINE void StoreMask(uint16_t* dst, __m512 value, __mmask16 tail)
+        {
+            _mm256_mask_storeu_epi16(dst, tail, PackFloat32ToBFloat16(value));
+        }
+
+        template<> SIMD_INLINE void StoreMask(int16_t* dst, __m512 value, __mmask16 tail)
+        {
+            _mm256_mask_storeu_epi16((uint16_t*)dst, tail, _mm512_cvtps_ph(value, 0));
+        }
+
         //-------------------------------------------------------------------------------------------------
 
         template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D, UniversalType U> SIMD_INLINE void SynetFloatBinaryLast(const A* a, const B* b, size_t size, D* dst)
@@ -196,8 +223,11 @@ namespace Simd
                     Load16(b + i, b0);
                     Store16(dst + i, SynetFloatBinary<O>(a0, b0));
                 }
-                for (; i < size; ++i)
-                    SynetFloatBinary<O, A, B, D>(a[i], b[i], dst[i]);
+                if (i < size)
+                {
+                    __mmask16 tail = TailMask16(size - i);
+                    StoreMask(dst + i, SynetFloatBinary<O>(tail, LoadMask(a + i, tail), LoadMask(b + i, tail)), tail);
+                }
             }
             else if (U == UniversalN1)
             {
@@ -214,8 +244,11 @@ namespace Simd
                     Load16(a + i, a0);
                     Store16(dst + i, SynetFloatBinary<O>(a0, b0));
                 }
-                for (; i < size; ++i)
-                    SynetFloatBinary<O, A, B, D>(a[i], b[0], dst[i]);
+                if (i < size)
+                {
+                    __mmask16 tail = TailMask16(size - i);
+                    StoreMask(dst + i, SynetFloatBinary<O>(tail, LoadMask(a + i, tail), b0), tail);
+                }
             }
             else if (U == Universal1N)
             {
@@ -232,8 +265,11 @@ namespace Simd
                     Load16(b + i, b0);
                     Store16(dst + i, SynetFloatBinary<O>(a0, b0));
                 }
-                for (; i < size; ++i)
-                    SynetFloatBinary<O, A, B, D>(a[0], b[i], dst[i]);
+                if (i < size)
+                {
+                    __mmask16 tail = TailMask16(size - i);
+                    StoreMask(dst + i, SynetFloatBinary<O>(tail, a0, LoadMask(b + i, tail)), tail);
+                }
             }
         }
 
