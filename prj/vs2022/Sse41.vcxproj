@@ -118,6 +118,7 @@
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetDeconvolution16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetDeconvolution16bNhwcGemm.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetDeconvolution32f.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdSse41SynetFloatBinaryOperation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetGridSample.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetGridSample2d32fBlZ.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetInnerProduct16b.cpp" />

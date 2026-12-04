@@ -445,6 +445,9 @@
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetUnaryOperation.cpp">
       <Filter>Sse41\Synet\Other</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Simd\SimdSse41SynetFloatBinaryOperation.cpp">
+      <Filter>Sse41\Synet\Other</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetQuantizedConvolutionNhwcDepthwiseV2.cpp">
       <Filter>Sse41\Synet\Quantized</Filter>
     </ClCompile>
