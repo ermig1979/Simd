@@ -29,28 +29,6 @@ namespace Simd
 #if defined(SIMD_SSE41_ENABLE) && defined(SIMD_SYNET_ENABLE)
     namespace Sse41
     {
-        template<SimdSynetFloatBinaryOperationType O> SIMD_INLINE float SynetFloatBinary(float a, float b);
-
-        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationAdd>(float a, float b)
-        {
-            return a + b;
-        }
-
-        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationMul>(float a, float b)
-        {
-            return a * b;
-        }
-
-        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationSub>(float a, float b)
-        {
-            return a - b;
-        }
-
-        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationDiv>(float a, float b)
-        {
-            return a / b;
-        }
-
         template<SimdSynetFloatBinaryOperationType O> SIMD_INLINE __m128 SynetFloatBinary(__m128 a, __m128 b);
 
         template<> SIMD_INLINE __m128 SynetFloatBinary<SimdSynetFloatBinaryOperationAdd>(__m128 a, __m128 b)
@@ -71,13 +49,6 @@ namespace Simd
         template<> SIMD_INLINE __m128 SynetFloatBinary<SimdSynetFloatBinaryOperationDiv>(__m128 a, __m128 b)
         {
             return _mm_div_ps(a, b);
-        }
-
-        template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D> SIMD_INLINE void SynetFloatBinary(const A& a, const B& b, D& dst)
-        {
-            float _a = Base::ConvertFloat<A, float>(a);
-            float _b = Base::ConvertFloat<B, float>(b);
-            dst = Base::ConvertFloat<float, D>(SynetFloatBinary<O>(_a, _b));
         }
 
         //-------------------------------------------------------------------------------------------------
@@ -173,6 +144,40 @@ namespace Simd
             _mm_storel_epi64((__m128i*)dst, _mm_packus_epi32(Float32ToFloat16(d0), K_ZERO));
         }
 
+        template<typename T> SIMD_INLINE __m128 Load(const T* src, size_t size);
+
+        template<> SIMD_INLINE __m128 Load<float>(const float* src, size_t size)
+        {
+            return Load(src, size);
+        }
+
+        template<> SIMD_INLINE __m128 Load<uint16_t>(const uint16_t* src, size_t size)
+        {
+            return BFloat16ToFloat32<0>(LoadHalf(src, size));
+        }
+
+        template<> SIMD_INLINE __m128 Load<int16_t>(const int16_t* src, size_t size)
+        {
+            return Float16ToFloat32(UnpackU16<0>(LoadHalf((const uint16_t*)src, size)));
+        }
+
+        template<typename T> SIMD_INLINE void Store(T* dst, __m128 value, size_t size);
+
+        template<> SIMD_INLINE void Store<float>(float* dst, __m128 value, size_t size)
+        {
+            Store(dst, value, size);
+        }
+
+        template<> SIMD_INLINE void Store<uint16_t>(uint16_t* dst, __m128 value, size_t size)
+        {
+            Store(dst, _mm_packus_epi32(Float32ToBFloat16(value), K_ZERO), size);
+        }
+
+        template<> SIMD_INLINE void Store<int16_t>(int16_t* dst, __m128 value, size_t size)
+        {
+            Store((uint16_t*)dst, _mm_packus_epi32(Float32ToFloat16(value), K_ZERO), size);
+        }
+
         //-------------------------------------------------------------------------------------------------
 
         template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D, UniversalType U> SIMD_INLINE void SynetFloatBinaryLast(const A* a, const B* b, size_t size, D* dst)
@@ -194,8 +199,11 @@ namespace Simd
                     Load4(b + i, b0);
                     Store4(dst + i, SynetFloatBinary<O>(a0, b0));
                 }
-                for (; i < size; ++i)
-                    SynetFloatBinary<O, A, B, D>(a[i], b[i], dst[i]);
+                if (i < size)
+                {
+                    size_t tail = size - i;
+                    Store<D>(dst + i, SynetFloatBinary<O>(Load<A>(a + i, tail), Load<B>(b + i, tail)), tail);
+                }
             }
             else if (U == UniversalN1)
             {
@@ -212,8 +220,11 @@ namespace Simd
                     Load4(a + i, a0);
                     Store4(dst + i, SynetFloatBinary<O>(a0, b0));
                 }
-                for (; i < size; ++i)
-                    SynetFloatBinary<O, A, B, D>(a[i], b[0], dst[i]);
+                if (i < size)
+                {
+                    size_t tail = size - i;
+                    Store<D>(dst + i, SynetFloatBinary<O>(Load<A>(a + i, tail), b0), tail);
+                }
             }
             else if (U == Universal1N)
             {
@@ -230,8 +241,11 @@ namespace Simd
                     Load4(b + i, b0);
                     Store4(dst + i, SynetFloatBinary<O>(a0, b0));
                 }
-                for (; i < size; ++i)
-                    SynetFloatBinary<O, A, B, D>(a[0], b[i], dst[i]);
+                if (i < size)
+                {
+                    size_t tail = size - i;
+                    Store<D>(dst + i, SynetFloatBinary<O>(a0, Load<B>(b + i, tail)), tail);
+                }
             }
         }
 

@@ -75,6 +75,14 @@ namespace Simd
                 ptr[i] = buf[i];
         }
 
+        SIMD_INLINE void Store(uint16_t* ptr, __m128i val, size_t size)
+        {
+            SIMD_ALIGNED(16) uint16_t buf[DF];
+            _mm_storeu_si128((__m128i*)buf, val);
+            for (size_t i = 0; i < size; ++i)
+                ptr[i] = buf[i];
+        }
+
         template<int step> SIMD_INLINE void Scater(float* ptr, __m128 val)
         {
             SIMD_ALIGNED(16) float buf[F];
@@ -500,6 +508,14 @@ namespace Simd
         template <bool align> SIMD_INLINE void Store(uint16_t * p, uint16x4_t a)
         {
             Store<align>((uint8_t*)p, vreinterpret_u8_u16(a));
+        }
+
+        SIMD_INLINE void Store(uint16_t* ptr, uint16x4_t val, size_t size)
+        {
+            SIMD_ALIGNED(16) uint16_t buf[F];
+            vst1_u16(buf, val);
+            for (size_t i = 0; i < size; ++i)
+                ptr[i] = buf[i];
         }
 
         template <bool align> SIMD_INLINE void Store(int16_t * p, int16x8_t a)

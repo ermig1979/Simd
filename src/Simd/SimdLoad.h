@@ -594,6 +594,22 @@ namespace Simd
 #endif
         }
 
+        SIMD_INLINE float32x4_t Load(const float* ptr, size_t size)
+        {
+            SIMD_ALIGNED(16) float buf[F] = { 0 };
+            for (size_t i = 0; i < size; ++i)
+                buf[i] = ptr[i];
+            return vld1q_f32(buf);
+        }
+
+        SIMD_INLINE uint16x4_t LoadHalf(const uint16_t* ptr, size_t size)
+        {
+            SIMD_ALIGNED(16) uint16_t buf[F] = { 0 };
+            for (size_t i = 0; i < size; ++i)
+                buf[i] = ptr[i];
+            return vld1_u16(buf);
+        }
+
         template <bool align> SIMD_INLINE uint8x16x2_t Load2(const uint8_t * p);
 
         template <> SIMD_INLINE uint8x16x2_t Load2<false>(const uint8_t * p)
