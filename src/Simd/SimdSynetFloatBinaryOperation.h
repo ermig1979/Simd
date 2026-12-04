@@ -58,35 +58,29 @@ namespace Simd
 
     //-------------------------------------------------------------------------------------------------
 
+    enum UniversalType
+    {
+        UniversalNN,
+        UniversalN1,
+        Universal1N,
+    };
+
+    //-------------------------------------------------------------------------------------------------
+
     namespace Base
     {
         class SynetFloatBinaryOperation : public Deletable
         {
         public:
-            SynetFloatBinaryOperation(const FloatBinaryOperationParam& p);
+            SynetFloatBinaryOperation(const FloatBinaryOperationParam& p)
+                : _param(p)
+            {
+            }
 
             virtual void Forward(const uint8_t* a, const uint8_t* b, uint8_t* dst) = 0;
 
         protected:
             FloatBinaryOperationParam _param;
-        };
-
-        //-------------------------------------------------------------------------------------------------
-
-        class SynetFloatBinaryOperationUniform : public SynetFloatBinaryOperation
-        {
-        public:
-            SynetFloatBinaryOperationUniform(const FloatBinaryOperationParam& p);
-
-            static bool Preferable(const FloatBinaryOperationParam& p);
-
-            virtual void Forward(const uint8_t* a, const uint8_t* b, uint8_t* dst);
-
-            typedef void(*UniformPtr)(const uint8_t* a, const uint8_t* b, size_t size, uint8_t* dst);
-
-        protected:
-            size_t _size;
-            UniformPtr _uniform;
         };
 
         //-------------------------------------------------------------------------------------------------
@@ -98,10 +92,10 @@ namespace Simd
 
             virtual void Forward(const uint8_t* a, const uint8_t* b, uint8_t* dst);
 
-            typedef void(*UniversalPtr)(const uint8_t* a, const Shape& aSteps, const uint8_t* b, const Shape& bSteps, uint8_t* dst, const Shape& dstShape);
+            typedef void(*UniversalPtr)(const uint8_t* a, const size_t* aSteps, const uint8_t* b, const size_t* bSteps, uint8_t* dst, const size_t* dstSteps, const size_t* dstShape, size_t count);
 
         protected:
-            Shape _aSteps, _bSteps, _dstShape;
+            Shape _aSteps, _bSteps, _dstShape, _dstSteps;
             UniversalPtr _universal;
         };
 

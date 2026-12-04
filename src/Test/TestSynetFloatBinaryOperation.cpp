@@ -189,8 +189,8 @@ namespace Test
         result = result && SynetFloatBinaryOperationAutoTest(mul, Shp(5, 6, 7, 8, 9, 10), b16, Shp(5, 6, 7, 8, 9, 10), f32, h16, f1, f2);
         result = result && SynetFloatBinaryOperationAutoTest(sub, Shp(9, 99, 1), h16, Shp(9, 99, 66), b16, h16, f1, f2);
         result = result && SynetFloatBinaryOperationAutoTest(div, Shp(1, 7, 88, 99), h16, Shp(6, 1, 88, 1), b16, b16, f1, f2);
-        result = result && SynetFloatBinaryOperationAutoTest(div, Shp(1, 5, 1, 7, 88, 33), b16, Shp(4, 5, 6, 1, 88, 1), h16, f32, f1, f2);
-        result = result && SynetFloatBinaryOperationAutoTest(div, Shp(33, 88, 99), h16, Shp(33, 1, 99), h16, h16, f1, f2);
+        result = result && SynetFloatBinaryOperationAutoTest(add, Shp(1, 5, 1, 7, 88, 33), b16, Shp(4, 5, 6, 1, 88, 1), h16, f32, f1, f2);
+        result = result && SynetFloatBinaryOperationAutoTest(mul, Shp(33, 88, 99), h16, Shp(33, 1, 99), h16, h16, f1, f2);
 
         return result;
     }

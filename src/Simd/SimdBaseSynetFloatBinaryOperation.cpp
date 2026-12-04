@@ -29,223 +29,133 @@ namespace Simd
 #if defined(SIMD_SYNET_ENABLE)
     namespace Base
     {
-        SynetFloatBinaryOperation::SynetFloatBinaryOperation(const FloatBinaryOperationParam& p)
-            : _param(p)
-        {
-        }
+        template<SimdSynetFloatBinaryOperationType O> SIMD_INLINE float SynetFloatBinary(float a, float b);
 
-        //-------------------------------------------------------------------------------------------------
-
-        template<SimdSynetFloatBinaryOperationType O> SIMD_INLINE float FloatBinaryOp(float a, float b);
-
-        template<> SIMD_INLINE float FloatBinaryOp<SimdSynetFloatBinaryOperationAdd>(float a, float b)
+        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationAdd>(float a, float b)
         {
             return a + b;
         }
 
-        template<> SIMD_INLINE float FloatBinaryOp<SimdSynetFloatBinaryOperationMul>(float a, float b)
+        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationMul>(float a, float b)
         {
             return a * b;
         }
 
-        template<> SIMD_INLINE float FloatBinaryOp<SimdSynetFloatBinaryOperationSub>(float a, float b)
+        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationSub>(float a, float b)
         {
             return a - b;
         }
 
-        template<> SIMD_INLINE float FloatBinaryOp<SimdSynetFloatBinaryOperationDiv>(float a, float b)
+        template<> SIMD_INLINE float SynetFloatBinary<SimdSynetFloatBinaryOperationDiv>(float a, float b)
         {
             return a / b;
         }
 
-        template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D> SIMD_INLINE void ApplyFloatBinary(const A& a, const B& b, D& dst)
+        template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D> SIMD_INLINE void SynetFloatBinary(const A& a, const B& b, D& dst)
         {
             float _a = ConvertFloat<A, float>(a);
             float _b = ConvertFloat<B, float>(b);
-            dst = ConvertFloat<float, D>(FloatBinaryOp<O>(_a, _b));
-        }
-
-        static size_t Volume(const Shape& shape)
-        {
-            size_t size = 1;
-            for (size_t i = 0, n = shape.size(); i < n; ++i)
-            {
-                if (shape[i] == 0)
-                    return 0;
-                size *= shape[i];
-            }
-            return size;
+            dst = ConvertFloat<float, D>(SynetFloatBinary<O>(_a, _b));
         }
 
         //-------------------------------------------------------------------------------------------------
 
-        template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D> static void RunUniform(const uint8_t* a8, const uint8_t* b8, size_t size, uint8_t* dst8)
+        template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D, UniversalType U> SIMD_INLINE void SynetFloatBinaryLast(const A* a, const B* b, size_t size, D* dst)
         {
-            const A* a = (const A*)a8;
-            const B* b = (const B*)b8;
-            D* dst = (D*)dst8;
-            for (size_t i = 0; i < size; ++i)
-                ApplyFloatBinary<O>(a[i], b[i], dst[i]);
-        }
-
-        template<SimdSynetFloatBinaryOperationType O, class A, class B> static SynetFloatBinaryOperationUniform::UniformPtr GetUniform(SimdTensorDataType dType)
-        {
-            switch (dType)
+            if (U == UniversalNN)
             {
-            case SimdTensorData32f: return RunUniform<O, A, B, float>;
-            case SimdTensorData16b: return RunUniform<O, A, B, uint16_t>;
-            case SimdTensorData16f: return RunUniform<O, A, B, int16_t>;
-            default:
-                return NULL;
+                for (size_t i = 0; i < size; ++i)
+                    SynetFloatBinary<O, A, B, D>(a[i], b[i], dst[i]);
+            } 
+            else if (U == UniversalN1)
+            {
+                B b0 = b[0];
+                for (size_t i = 0; i < size; ++i)
+                    SynetFloatBinary<O, A, B, D>(a[i], b0, dst[i]);
+            }
+            else if (U == Universal1N)
+            {
+                A a0 = a[0];
+                for (size_t i = 0; i < size; ++i)
+                    SynetFloatBinary<O, A, B, D>(a0, b[i], dst[i]);
             }
         }
 
-        template<SimdSynetFloatBinaryOperationType O, class A> static SynetFloatBinaryOperationUniform::UniformPtr GetUniform(SimdTensorDataType bType, SimdTensorDataType dType)
+        template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D, UniversalType U> 
+        static void SynetFloatBinaryAny(const A* a, const size_t *aSteps, const B* b, const size_t* bSteps, D* dst, const size_t* dstSteps, const size_t* dstShape, size_t count)
         {
-            switch (bType)
+            if (count == 1)
             {
-            case SimdTensorData32f: return GetUniform<O, A, float>(dType);
-            case SimdTensorData16b: return GetUniform<O, A, uint16_t>(dType);
-            case SimdTensorData16f: return GetUniform<O, A, int16_t>(dType);
-            default:
-                return NULL;
+                SynetFloatBinaryLast<O, A, B, D, U>(a, b, dstShape[0], dst);
             }
-        }
-
-        template<SimdSynetFloatBinaryOperationType O> static SynetFloatBinaryOperationUniform::UniformPtr GetUniform(SimdTensorDataType aType, SimdTensorDataType bType, SimdTensorDataType dType)
-        {
-            switch (aType)
+            else
             {
-            case SimdTensorData32f: return GetUniform<O, float>(bType, dType);
-            case SimdTensorData16b: return GetUniform<O, uint16_t>(bType, dType);
-            case SimdTensorData16f: return GetUniform<O, int16_t>(bType, dType);
-            default:
-                return NULL;
-            }
-        }
-
-        static SynetFloatBinaryOperationUniform::UniformPtr GetUniform(SimdSynetFloatBinaryOperationType op, SimdTensorDataType aType, SimdTensorDataType bType, SimdTensorDataType dType)
-        {
-            switch (op)
-            {
-            case SimdSynetFloatBinaryOperationAdd: return GetUniform<SimdSynetFloatBinaryOperationAdd>(aType, bType, dType);
-            case SimdSynetFloatBinaryOperationMul: return GetUniform<SimdSynetFloatBinaryOperationMul>(aType, bType, dType);
-            case SimdSynetFloatBinaryOperationSub: return GetUniform<SimdSynetFloatBinaryOperationSub>(aType, bType, dType);
-            case SimdSynetFloatBinaryOperationDiv: return GetUniform<SimdSynetFloatBinaryOperationDiv>(aType, bType, dType);
-            default:
-                return NULL;
-            }
-        }
-
-        //-------------------------------------------------------------------------------------------------
-
-        template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D> static void RunUniversal(const uint8_t* a8, const Shape& aSteps, const uint8_t* b8, const Shape& bSteps, uint8_t* dst8, const Shape& dstShape)
-        {
-            const A* a = (const A*)a8;
-            const B* b = (const B*)b8;
-            D* dst = (D*)dst8;
-            const size_t dim = dstShape.size();
-            if (dim == 0)
-            {
-                ApplyFloatBinary<O>(*a, *b, *dst);
-                return;
-            }
-            size_t size = 1;
-            for (size_t i = 0; i < dim; ++i)
-            {
-                if (dstShape[i] == 0)
-                    return;
-                size *= dstShape[i];
-            }
-            Shape index(dim, 0);
-            size_t aOff = 0, bOff = 0;
-            for (size_t n = 0; n < size; ++n)
-            {
-                ApplyFloatBinary<O>(a[aOff], b[bOff], dst[n]);
-                for (ptrdiff_t axis = (ptrdiff_t)dim - 1; axis >= 0; --axis)
+                size_t size = dstShape[0], aStep = aSteps[0], bStep = bSteps[0], dstStep = dstSteps[0];
+                for (size_t i = 0; i < size; ++i)
                 {
-                    index[axis]++;
-                    aOff += aSteps[axis];
-                    bOff += bSteps[axis];
-                    if (index[axis] < dstShape[axis])
-                        break;
-                    aOff -= aSteps[axis] * dstShape[axis];
-                    bOff -= bSteps[axis] * dstShape[axis];
-                    index[axis] = 0;
+                    SynetFloatBinaryAny<O, A, B, D, U>(a, aSteps + 1, b, bSteps + 1, dst, dstSteps + 1, dstShape + 1, count - 1);
+                    a += aStep;
+                    b += bStep;
+                    dst += dstStep;
                 }
             }
         }
 
-        template<SimdSynetFloatBinaryOperationType O, class A, class B> static SynetFloatBinaryOperationUniversal::UniversalPtr GetUniversal(SimdTensorDataType dType)
+        template<SimdSynetFloatBinaryOperationType O, typename A, typename B, typename D, UniversalType U>
+        static void SynetFloatBinaryUniversal(const uint8_t* a, const size_t* aSteps, const uint8_t* b, const size_t* bSteps, uint8_t* dst, const size_t* dstSteps, const size_t* dstShape, size_t count)
         {
-            switch (dType)
-            {
-            case SimdTensorData32f: return RunUniversal<O, A, B, float>;
-            case SimdTensorData16b: return RunUniversal<O, A, B, uint16_t>;
-            case SimdTensorData16f: return RunUniversal<O, A, B, int16_t>;
-            default:
-                return NULL;
-            }
-        }
-
-        template<SimdSynetFloatBinaryOperationType O, class A> static SynetFloatBinaryOperationUniversal::UniversalPtr GetUniversal(SimdTensorDataType bType, SimdTensorDataType dType)
-        {
-            switch (bType)
-            {
-            case SimdTensorData32f: return GetUniversal<O, A, float>(dType);
-            case SimdTensorData16b: return GetUniversal<O, A, uint16_t>(dType);
-            case SimdTensorData16f: return GetUniversal<O, A, int16_t>(dType);
-            default:
-                return NULL;
-            }
-        }
-
-        template<SimdSynetFloatBinaryOperationType O> static SynetFloatBinaryOperationUniversal::UniversalPtr GetUniversal(SimdTensorDataType aType, SimdTensorDataType bType, SimdTensorDataType dType)
-        {
-            switch (aType)
-            {
-            case SimdTensorData32f: return GetUniversal<O, float>(bType, dType);
-            case SimdTensorData16b: return GetUniversal<O, uint16_t>(bType, dType);
-            case SimdTensorData16f: return GetUniversal<O, int16_t>(bType, dType);
-            default:
-                return NULL;
-            }
-        }
-
-        static SynetFloatBinaryOperationUniversal::UniversalPtr GetUniversal(SimdSynetFloatBinaryOperationType op, SimdTensorDataType aType, SimdTensorDataType bType, SimdTensorDataType dType)
-        {
-            switch (op)
-            {
-            case SimdSynetFloatBinaryOperationAdd: return GetUniversal<SimdSynetFloatBinaryOperationAdd>(aType, bType, dType);
-            case SimdSynetFloatBinaryOperationMul: return GetUniversal<SimdSynetFloatBinaryOperationMul>(aType, bType, dType);
-            case SimdSynetFloatBinaryOperationSub: return GetUniversal<SimdSynetFloatBinaryOperationSub>(aType, bType, dType);
-            case SimdSynetFloatBinaryOperationDiv: return GetUniversal<SimdSynetFloatBinaryOperationDiv>(aType, bType, dType);
-            default:
-                return NULL;
-            }
+            SynetFloatBinaryAny<O, A, B, D, U>((const A*)a, aSteps, (const B*)b, bSteps, (D*)dst, dstSteps, dstShape, count);
         }
 
         //-------------------------------------------------------------------------------------------------
 
-        SynetFloatBinaryOperationUniform::SynetFloatBinaryOperationUniform(const FloatBinaryOperationParam& p)
-            : SynetFloatBinaryOperation(p)
-            , _size(0)
-            , _uniform(NULL)
+        template<SimdSynetFloatBinaryOperationType O, class A, class B, UniversalType U> static SynetFloatBinaryOperationUniversal::UniversalPtr GetUniversal(SimdTensorDataType dType)
         {
-            assert(p.aShape == p.bShape);
-            _size = Volume(p.aShape);
-            _uniform = GetUniform(p.op, p.aType, p.bType, p.dType);
-            assert(_uniform);
+            switch (dType)
+            {
+            case SimdTensorData32f: return SynetFloatBinaryUniversal<O, A, B, float, U>;
+            case SimdTensorData16b: return SynetFloatBinaryUniversal<O, A, B, uint16_t, U>;
+            case SimdTensorData16f: return SynetFloatBinaryUniversal<O, A, B, int16_t, U>;
+            default:
+                return NULL;
+            }
         }
 
-        bool SynetFloatBinaryOperationUniform::Preferable(const FloatBinaryOperationParam& p)
+        template<SimdSynetFloatBinaryOperationType O, class A, UniversalType U> static SynetFloatBinaryOperationUniversal::UniversalPtr GetUniversal(SimdTensorDataType bType, SimdTensorDataType dType)
         {
-            return p.aShape == p.bShape;
+            switch (bType)
+            {
+            case SimdTensorData32f: return GetUniversal<O, A, float, U>(dType);
+            case SimdTensorData16b: return GetUniversal<O, A, uint16_t, U>(dType);
+            case SimdTensorData16f: return GetUniversal<O, A, int16_t, U>(dType);
+            default:
+                return NULL;
+            }
         }
 
-        void SynetFloatBinaryOperationUniform::Forward(const uint8_t* a, const uint8_t* b, uint8_t* dst)
+        template<SimdSynetFloatBinaryOperationType O, UniversalType U> static SynetFloatBinaryOperationUniversal::UniversalPtr GetUniversal(SimdTensorDataType aType, SimdTensorDataType bType, SimdTensorDataType dType)
         {
-            _uniform(a, b, _size, dst);
+            switch (aType)
+            {
+            case SimdTensorData32f: return GetUniversal<O, float, U>(bType, dType);
+            case SimdTensorData16b: return GetUniversal<O, uint16_t, U>(bType, dType);
+            case SimdTensorData16f: return GetUniversal<O, int16_t, U>(bType, dType);
+            default:
+                return NULL;
+            }
+        }
+
+        template<UniversalType U> static SynetFloatBinaryOperationUniversal::UniversalPtr GetUniversal(SimdSynetFloatBinaryOperationType op, SimdTensorDataType aType, SimdTensorDataType bType, SimdTensorDataType dType)
+        {
+            switch (op)
+            {
+            case SimdSynetFloatBinaryOperationAdd: return GetUniversal<SimdSynetFloatBinaryOperationAdd, U>(aType, bType, dType);
+            case SimdSynetFloatBinaryOperationMul: return GetUniversal<SimdSynetFloatBinaryOperationMul, U>(aType, bType, dType);
+            case SimdSynetFloatBinaryOperationSub: return GetUniversal<SimdSynetFloatBinaryOperationSub, U>(aType, bType, dType);
+            case SimdSynetFloatBinaryOperationDiv: return GetUniversal<SimdSynetFloatBinaryOperationDiv, U>(aType, bType, dType);
+            default:
+                return NULL;
+            }
         }
 
         //-------------------------------------------------------------------------------------------------
@@ -261,16 +171,22 @@ namespace Simd
                 CompactShapes(a, b, dst);
                 _aSteps = SourceSteps(a, dst);
                 _bSteps = SourceSteps(b, dst);
+                _dstSteps = SourceSteps(dst, dst);
                 _dstShape = dst;
             }
-            _universal = GetUniversal(p.op, p.aType, p.bType, p.dType);
-            assert(_universal);
+            if(_aSteps.back() == 0)
+                _universal = GetUniversal<Universal1N>(p.op, p.aType, p.bType, p.dType);
+            else if (_bSteps.back() == 0)
+                _universal = GetUniversal<UniversalN1>(p.op, p.aType, p.bType, p.dType);
+            else
+                _universal = GetUniversal<UniversalNN>(p.op, p.aType, p.bType, p.dType);
+            assert(_universal && (_aSteps.back() + _bSteps.back()));
         }
 
         void SynetFloatBinaryOperationUniversal::Forward(const uint8_t* a, const uint8_t* b, uint8_t* dst)
         {
             assert(_aSteps.size() == _dstShape.size() && _bSteps.size() == _dstShape.size());
-            _universal(a, _aSteps, b, _bSteps, dst, _dstShape);
+            _universal(a, _aSteps.data(), b, _bSteps.data(), dst, _dstSteps.data(), _dstShape.data(), _dstShape.size());
         }
 
         //-------------------------------------------------------------------------------------------------
@@ -282,8 +198,6 @@ namespace Simd
             FloatBinaryOperationParam param(op, aShape, aCount, aType, bShape, bCount, bType, dstType);
             if (!param.Valid())
                 return NULL;
-            if (SynetFloatBinaryOperationUniform::Preferable(param))
-                return new SynetFloatBinaryOperationUniform(param);
             return new SynetFloatBinaryOperationUniversal(param);
         }
     }
