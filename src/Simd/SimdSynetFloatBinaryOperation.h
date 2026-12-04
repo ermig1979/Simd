@@ -118,6 +118,21 @@ namespace Simd
         void* SynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
     }
 #endif
+
+#ifdef SIMD_AVX2_ENABLE
+    namespace Avx2
+    {
+        class SynetFloatBinaryOperationUniversal : public Base::SynetFloatBinaryOperationUniversal
+        {
+        public:
+            SynetFloatBinaryOperationUniversal(const FloatBinaryOperationParam& p);
+        };
+
+        //-------------------------------------------------------------------------------------------------
+
+        void* SynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
+    }
+#endif
 }
 
 #endif
