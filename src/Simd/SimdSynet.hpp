@@ -222,8 +222,7 @@ namespace Simd
         */
         SynetFloatBinaryOperation()
             : _context(NULL)
-            , _checked(false)
-            , _op(SimdSynetFloatBinaryOperationAdd)
+            , _operation(SimdSynetFloatBinaryOperationAdd)
             , _aType(SimdTensorDataUnknown)
             , _bType(SimdTensorDataUnknown)
             , _dstType(SimdTensorDataUnknown)
@@ -246,27 +245,26 @@ namespace Simd
 
             \note This function is a C++ wrapper for function ::SimdSynetFloatBinaryOperationInit.
 
-            \param [in] op - a binary operation type. It can be ::SimdSynetFloatBinaryOperationAdd, ::SimdSynetFloatBinaryOperationMul, ::SimdSynetFloatBinaryOperationSub or ::SimdSynetFloatBinaryOperationDiv.
+            \param [in] operation - a binary operation type. It can be ::SimdSynetFloatBinaryOperationAdd, ::SimdSynetFloatBinaryOperationMul, ::SimdSynetFloatBinaryOperationSub or ::SimdSynetFloatBinaryOperationDiv.
             \param [in] aShape - a shape of input A. An empty shape is a scalar.
             \param [in] aType - a type of input A. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
             \param [in] bShape - a shape of input B. An empty shape is a scalar.
             \param [in] bType - a type of input B. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
             \param [in] dstType - a type of the output tensor. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
         */
-        SIMD_INLINE void Init(SimdSynetFloatBinaryOperationType op, const Shape& aShape, SimdTensorDataType aType, const Shape& bShape, SimdTensorDataType bType, SimdTensorDataType dstType)
+        SIMD_INLINE void Init(SimdSynetFloatBinaryOperationType operation, const Shape& aShape, SimdTensorDataType aType, const Shape& bShape, SimdTensorDataType bType, SimdTensorDataType dstType)
         {
-            if (_checked && _op == op && _aShape == aShape && _bShape == bShape && _aType == aType && _bType == bType && _dstType == dstType)
+            if (_operation == operation && _aShape == aShape && _bShape == bShape && _aType == aType && _bType == bType && _dstType == dstType)
                 return;
             if (_context)
                 SimdRelease(_context), _context = NULL;
-            _checked = true;
-            _op = op;
+            _operation = operation;
             _aShape = aShape;
             _bShape = bShape;
             _aType = aType;
             _bType = bType;
             _dstType = dstType;
-            _context = SimdSynetFloatBinaryOperationInit(_op, _aShape.data(), _aShape.size(), _aType,
+            _context = SimdSynetFloatBinaryOperationInit(_operation, _aShape.data(), _aShape.size(), _aType,
                 _bShape.data(), _bShape.size(), _bType, _dstType);
         }
 
@@ -304,15 +302,13 @@ namespace Simd
         {
             if (_context)
                 SimdRelease(_context), _context = NULL;
-            _checked = false;
             _aShape.clear();
             _bShape.clear();
         }
 
     private:
         void* _context;
-        bool _checked;
-        SimdSynetFloatBinaryOperationType _op;
+        SimdSynetFloatBinaryOperationType _operation;
         Shape _aShape, _bShape;
         SimdTensorDataType _aType, _bType, _dstType;
     };

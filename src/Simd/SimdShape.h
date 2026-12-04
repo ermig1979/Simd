@@ -84,10 +84,14 @@ namespace Simd
 
     SIMD_INLINE bool IsCompatible(const Shape& a, const Shape& b)
     {
+        if (a.empty() || b.empty())
+            return false;
         for (size_t i = 0, n = Max(a.size(), b.size()), a0 = n - a.size(), b0 = n - b.size(); i < n; ++i)
         {
             size_t ai = i < a0 ? 1 : a[i - a0];
             size_t bi = i < b0 ? 1 : b[i - b0];
+            if (ai == 0 || bi == 0)
+                return false;
             if (!(ai == bi || ai == 1 || bi == 1))
                 return false;
         }

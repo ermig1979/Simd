@@ -50,9 +50,9 @@ $(function() {
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:ga33e61f3ef9eb9c08b05b5ab337e58bb2"><td class="memItemLeft" align="right" valign="top">SIMD_API void *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__synet__float__binary.html#ga33e61f3ef9eb9c08b05b5ab337e58bb2">SimdSynetFloatBinaryOperationInit</a> (<a class="el" href="group__synet__types.html#gad93978deac401b709d7e4b5813a3f01d">SimdSynetFloatBinaryOperationType</a> op, const size_t *aShape, size_t aCount, <a class="el" href="group__synet__types.html#ga8dda9c4fd0e5293434c8fcb91e9cd71e">SimdTensorDataType</a> aType, const size_t *bShape, size_t bCount, <a class="el" href="group__synet__types.html#ga8dda9c4fd0e5293434c8fcb91e9cd71e">SimdTensorDataType</a> bType, <a class="el" href="group__synet__types.html#ga8dda9c4fd0e5293434c8fcb91e9cd71e">SimdTensorDataType</a> dstType)</td></tr>
-<tr class="memdesc:ga33e61f3ef9eb9c08b05b5ab337e58bb2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.  <a href="group__synet__float__binary.html#ga33e61f3ef9eb9c08b05b5ab337e58bb2">More...</a><br /></td></tr>
-<tr class="separator:ga33e61f3ef9eb9c08b05b5ab337e58bb2"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ga0150cb645da87f85b96623b245718ca2"><td class="memItemLeft" align="right" valign="top">SIMD_API void *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__synet__float__binary.html#ga0150cb645da87f85b96623b245718ca2">SimdSynetFloatBinaryOperationInit</a> (<a class="el" href="group__synet__types.html#gad93978deac401b709d7e4b5813a3f01d">SimdSynetFloatBinaryOperationType</a> operation, const size_t *aShape, size_t aCount, <a class="el" href="group__synet__types.html#ga8dda9c4fd0e5293434c8fcb91e9cd71e">SimdTensorDataType</a> aType, const size_t *bShape, size_t bCount, <a class="el" href="group__synet__types.html#ga8dda9c4fd0e5293434c8fcb91e9cd71e">SimdTensorDataType</a> bType, <a class="el" href="group__synet__types.html#ga8dda9c4fd0e5293434c8fcb91e9cd71e">SimdTensorDataType</a> dstType)</td></tr>
+<tr class="memdesc:ga0150cb645da87f85b96623b245718ca2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.  <a href="group__synet__float__binary.html#ga0150cb645da87f85b96623b245718ca2">More...</a><br /></td></tr>
+<tr class="separator:ga0150cb645da87f85b96623b245718ca2"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:gab17c9900252a2e780a2802a64bee4b1f"><td class="memItemLeft" align="right" valign="top">SIMD_API void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__synet__float__binary.html#gab17c9900252a2e780a2802a64bee4b1f">SimdSynetFloatBinaryOperationForward</a> (void *context, const uint8_t *a, const uint8_t *b, uint8_t *dst)</td></tr>
 <tr class="memdesc:gab17c9900252a2e780a2802a64bee4b1f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs an element-wise binary operation on two FP32, BF16 or FP16 tensors.  <a href="group__synet__float__binary.html#gab17c9900252a2e780a2802a64bee4b1f">More...</a><br /></td></tr>
 <tr class="separator:gab17c9900252a2e780a2802a64bee4b1f"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -60,8 +60,8 @@ Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <p >Element-wise float binary operations used in <a href="http://github.com/ermig1979/Synet">Synet Framework</a>. </p>
 <h2 class="groupheader">Function Documentation</h2>
-<a id="ga33e61f3ef9eb9c08b05b5ab337e58bb2" name="ga33e61f3ef9eb9c08b05b5ab337e58bb2"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ga33e61f3ef9eb9c08b05b5ab337e58bb2">&#9670;&#160;</a></span>SimdSynetFloatBinaryOperationInit()</h2>
+<a id="ga0150cb645da87f85b96623b245718ca2" name="ga0150cb645da87f85b96623b245718ca2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga0150cb645da87f85b96623b245718ca2">&#9670;&#160;</a></span>SimdSynetFloatBinaryOperationInit()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -70,7 +70,7 @@ Functions</h2></td></tr>
           <td class="memname">void * SimdSynetFloatBinaryOperationInit </td>
           <td>(</td>
           <td class="paramtype"><a class="el" href="group__synet__types.html#gad93978deac401b709d7e4b5813a3f01d">SimdSynetFloatBinaryOperationType</a>&#160;</td>
-          <td class="paramname"><em>op</em>, </td>
+          <td class="paramname"><em>operation</em>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -137,7 +137,7 @@ Functions</h2></td></tr>
 <dl class="section note"><dt>Note</dt><dd>This function has a C++ wrapper: <a class="el" href="class_simd_1_1_synet_float_binary_operation.html" title="The SynetFloatBinaryOperation class is a C++ wrapper of FP32/BF16/FP16 element-wise binary operations...">Simd::SynetFloatBinaryOperation</a>.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramdir">[in]</td><td class="paramname">op</td><td>- a binary operation type. It can be Add, Mul, Sub or Div. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">operation</td><td>- a binary operation type. It can be Add, Mul, Sub or Div. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">aShape</td><td>- a pointer to the shape of input A. It can be NULL when <em>aCount</em> is zero. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">aCount</td><td>- a number of dimensions of input A. Zero means a scalar. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">aType</td><td>- a type of input A. It can be FP32, BF16 or FP16. </td></tr>
@@ -191,11 +191,11 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Performs an element-wise binary operation on two FP32, BF16 or FP16 tensors. </p>
-<p >The function applies the operation selected in <a class="el" href="group__synet__float__binary.html#ga33e61f3ef9eb9c08b05b5ab337e58bb2" title="Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.">SimdSynetFloatBinaryOperationInit</a>. Input shapes, data types and the output type are stored in the context. BF16 and FP16 inputs are converted to FP32 before the operation, and BF16 or FP16 outputs are converted from FP32 afterwards. Broadcast dimensions reuse the corresponding source element.</p>
+<p >The function applies the operation selected in <a class="el" href="group__synet__float__binary.html#ga0150cb645da87f85b96623b245718ca2" title="Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.">SimdSynetFloatBinaryOperationInit</a>. Input shapes, data types and the output type are stored in the context. BF16 and FP16 inputs are converted to FP32 before the operation, and BF16 or FP16 outputs are converted from FP32 afterwards. Broadcast dimensions reuse the corresponding source element.</p>
 <dl class="section note"><dt>Note</dt><dd>This function has a C++ wrapper: <a class="el" href="class_simd_1_1_synet_float_binary_operation.html" title="The SynetFloatBinaryOperation class is a C++ wrapper of FP32/BF16/FP16 element-wise binary operations...">Simd::SynetFloatBinaryOperation</a>.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramdir">[in]</td><td class="paramname">context</td><td>- a binary operation context created by <a class="el" href="group__synet__float__binary.html#ga33e61f3ef9eb9c08b05b5ab337e58bb2" title="Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.">SimdSynetFloatBinaryOperationInit</a> and released by <a class="el" href="group__memory.html#ga4e38dedd9f946265c9762858a71aa4cf" title="Destroys an opaque context object created by the Simd Library API.">SimdRelease</a>. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">context</td><td>- a binary operation context created by <a class="el" href="group__synet__float__binary.html#ga0150cb645da87f85b96623b245718ca2" title="Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.">SimdSynetFloatBinaryOperationInit</a> and released by <a class="el" href="group__memory.html#ga4e38dedd9f946265c9762858a71aa4cf" title="Destroys an opaque context object created by the Simd Library API.">SimdRelease</a>. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">a</td><td>- a pointer to input A. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">b</td><td>- a pointer to input B. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">dst</td><td>- a pointer to the output tensor. Its element count is the product of the broadcast shape dimensions. </td></tr>

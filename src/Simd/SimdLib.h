@@ -6393,7 +6393,7 @@ extern "C"
 
     /*! @ingroup synet_float_binary
 
-        \fn void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
+        \fn void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType operation, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
 
         \short Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.
 
@@ -6425,7 +6425,7 @@ extern "C"
 
         \note This function has a C++ wrapper: Simd::SynetFloatBinaryOperation.
 
-        \param [in] op - a binary operation type. It can be Add, Mul, Sub or Div.
+        \param [in] operation - a binary operation type. It can be Add, Mul, Sub or Div.
         \param [in] aShape - a pointer to the shape of input A. It can be NULL when \a aCount is zero.
         \param [in] aCount - a number of dimensions of input A. Zero means a scalar.
         \param [in] aType - a type of input A. It can be FP32, BF16 or FP16.
@@ -6436,7 +6436,7 @@ extern "C"
         \return a pointer to the binary operation context. On error it returns NULL. This pointer must be released
             with ::SimdRelease. It is used by ::SimdSynetFloatBinaryOperationForward.
     */
-    SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
+    SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType operation, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
 
     /*! @ingroup synet_float_binary
 
