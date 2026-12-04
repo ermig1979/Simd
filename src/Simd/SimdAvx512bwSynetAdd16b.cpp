@@ -91,7 +91,7 @@ namespace Simd
             return BFloat16ToFloat32(_mm512_cvtepu16_epi32(_mm256_maskz_loadu_epi16(tail, src)));
         }
 
-        template<> SIMD_INLINE __m512 LoadAdd16b(const Float16* src, __mmask16 tail)
+        template<> SIMD_INLINE __m512 LoadAdd16b(const int16_t* src, __mmask16 tail)
         {
             return _mm512_cvtph_ps(_mm256_maskz_loadu_epi16(tail, (const uint16_t*)src));
         }
@@ -109,7 +109,7 @@ namespace Simd
             _mm256_mask_storeu_epi16(dst, tail, _mm512_castsi512_si256(_mm512_permutexvar_epi16(K16_ADD16B_PERM, packed)));
         }
 
-        template<> SIMD_INLINE void StoreAdd16b(Float16* dst, __mmask16 tail, __m512 value)
+        template<> SIMD_INLINE void StoreAdd16b(int16_t* dst, __mmask16 tail, __m512 value)
         {
             _mm256_mask_storeu_epi16((uint16_t*)dst, tail, _mm512_cvtps_ph(value, 0));
         }
@@ -162,7 +162,7 @@ namespace Simd
             {
             case SimdTensorData32f: return Add16bUniform<A, B, float>;
             case SimdTensorData16b: return Add16bUniform<A, B, uint16_t>;
-            case SimdTensorData16f: return Add16bUniform<A, B, Float16>;
+            case SimdTensorData16f: return Add16bUniform<A, B, int16_t>;
             default:
                 return NULL;
             }
@@ -174,7 +174,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetAdd16bUniform<A, float>(dType);
             case SimdTensorData16b: return GetAdd16bUniform<A, uint16_t>(dType);
-            case SimdTensorData16f: return GetAdd16bUniform<A, Float16>(dType);
+            case SimdTensorData16f: return GetAdd16bUniform<A, int16_t>(dType);
             default:
                 return NULL;
             }
@@ -186,7 +186,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetAdd16bUniform<float>(bType, dType);
             case SimdTensorData16b: return GetAdd16bUniform<uint16_t>(bType, dType);
-            case SimdTensorData16f: return GetAdd16bUniform<Float16>(bType, dType);
+            case SimdTensorData16f: return GetAdd16bUniform<int16_t>(bType, dType);
             default:
                 return NULL;
             }

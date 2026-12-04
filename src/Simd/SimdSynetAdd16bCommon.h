@@ -24,70 +24,35 @@
 #ifndef __SimdSynetAdd16bCommon_h__
 #define __SimdSynetAdd16bCommon_h__
 
-#include "Simd/SimdBFloat16.h"
-#include "Simd/SimdFloat16.h"
+#include "Simd/SimdSynetConvertFloat.h"
 
 namespace Simd
 {
-    struct Float16
-    {
-        uint16_t value;
-    };
-
     namespace Base
     {
-        template <class S, class D> SIMD_INLINE D Convert16b(const S& src)
-        {
-            return (D)src;
-        }
-
-        template <> SIMD_INLINE float Convert16b(const uint16_t& src)
-        {
-            return BFloat16ToFloat32(src);
-        }
-
-        template <> SIMD_INLINE uint16_t Convert16b(const float& src)
-        {
-            return Float32ToBFloat16(src);
-        }
-
-        template <> SIMD_INLINE float Convert16b(const Float16& src)
-        {
-            return Float16ToFloat32(src.value);
-        }
-
-        template <> SIMD_INLINE Float16 Convert16b(const float& src)
-        {
-            Float16 dst;
-            dst.value = Float32ToFloat16(src);
-            return dst;
-        }
-
-        //-------------------------------------------------------------------------------------------------
-
         template <typename A, typename B, typename D> void Add16b(const A& a, const B& b, D& dst)
         {
-            float _a = Convert16b<A, float>(a);
-            float _b = Convert16b<B, float>(b);
-            dst = Convert16b<float, D>(_a + _b);
+            float _a = ConvertFloat<A, float>(a);
+            float _b = ConvertFloat<B, float>(b);
+            dst = ConvertFloat<float, D>(_a + _b);
         }
 
         template <typename S, typename D> void NormBias16b(const S& src, float norm, float bias, D& dst)
         {
-            float _src = Convert16b<S, float>(src);
-            dst = Convert16b<float, D>(_src * norm + bias);
+            float _src = ConvertFloat<S, float>(src);
+            dst = ConvertFloat<float, D>(_src * norm + bias);
         }
 
         template <typename S, typename D> void Norm16b(const S& src, float norm, D& dst)
         {
-            float _src = Convert16b<S, float>(src);
-            dst = Convert16b<float, D>(_src * norm);
+            float _src = ConvertFloat<S, float>(src);
+            dst = ConvertFloat<float, D>(_src * norm);
         }
 
         template <typename S, typename D> void Bias16b(const S& src, float bias, D& dst)
         {
-            float _src = Convert16b<S, float>(src);
-            dst = Convert16b<float, D>(_src + bias);
+            float _src = ConvertFloat<S, float>(src);
+            dst = ConvertFloat<float, D>(_src + bias);
         }
     }
 }

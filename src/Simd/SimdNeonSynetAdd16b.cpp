@@ -151,7 +151,7 @@ namespace Simd
             d1 = BFloat16ToFloat32(vget_high_u16(v));
         }
 
-        template<> SIMD_INLINE void LoadAdd16b(float32x4_t& d0, float32x4_t& d1, const Float16* src)
+        template<> SIMD_INLINE void LoadAdd16b(float32x4_t& d0, float32x4_t& d1, const int16_t* src)
         {
             uint16x8_t v = vld1q_u16((const uint16_t*)src);
             d0 = Float16ToFloat32(vget_low_u16(v));
@@ -171,7 +171,7 @@ namespace Simd
             vst1q_u16(dst, Float32ToBFloat16(d0, d1));
         }
 
-        template<> SIMD_INLINE void StoreAdd16b(Float16* dst, float32x4_t d0, float32x4_t d1)
+        template<> SIMD_INLINE void StoreAdd16b(int16_t* dst, float32x4_t d0, float32x4_t d1)
         {
             vst1q_u16((uint16_t*)dst, Float32ToFloat16(d0, d1));
         }
@@ -203,7 +203,7 @@ namespace Simd
             {
             case SimdTensorData32f: return Add16bUniform<A, B, float>;
             case SimdTensorData16b: return Add16bUniform<A, B, uint16_t>;
-            case SimdTensorData16f: return Add16bUniform<A, B, Float16>;
+            case SimdTensorData16f: return Add16bUniform<A, B, int16_t>;
             default:
                 return NULL;
             }
@@ -215,7 +215,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetAdd16bUniform<A, float>(dType);
             case SimdTensorData16b: return GetAdd16bUniform<A, uint16_t>(dType);
-            case SimdTensorData16f: return GetAdd16bUniform<A, Float16>(dType);
+            case SimdTensorData16f: return GetAdd16bUniform<A, int16_t>(dType);
             default:
                 return NULL;
             }
@@ -227,7 +227,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetAdd16bUniform<float>(bType, dType);
             case SimdTensorData16b: return GetAdd16bUniform<uint16_t>(bType, dType);
-            case SimdTensorData16f: return GetAdd16bUniform<Float16>(bType, dType);
+            case SimdTensorData16f: return GetAdd16bUniform<int16_t>(bType, dType);
             default:
                 return NULL;
             }

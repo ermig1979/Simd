@@ -51,7 +51,7 @@ namespace Simd
             {
             case SimdTensorData32f: return Add16bUniform<A, B, float>;
             case SimdTensorData16b: return Add16bUniform<A, B, uint16_t>;
-            case SimdTensorData16f: return Add16bUniform<A, B, Float16>;
+            case SimdTensorData16f: return Add16bUniform<A, B, int16_t>;
             default:
                 return NULL;
             }
@@ -63,7 +63,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetAdd16bUniform<A, float>(dType);
             case SimdTensorData16b: return GetAdd16bUniform<A, uint16_t>(dType);
-            case SimdTensorData16f: return GetAdd16bUniform<A, Float16>(dType);
+            case SimdTensorData16f: return GetAdd16bUniform<A, int16_t>(dType);
             default:
                 return NULL;
             }
@@ -75,7 +75,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetAdd16bUniform<float>(bType, dType);
             case SimdTensorData16b: return GetAdd16bUniform<uint16_t>(bType, dType);
-            case SimdTensorData16f: return GetAdd16bUniform<Float16>(bType, dType);
+            case SimdTensorData16f: return GetAdd16bUniform<int16_t>(bType, dType);
             default:
                 return NULL;
             }
