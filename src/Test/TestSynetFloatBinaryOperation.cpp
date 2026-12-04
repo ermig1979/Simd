@@ -202,6 +202,11 @@ namespace Test
         if (TestBase(options))
             result = result && SynetFloatBinaryOperationAutoTest(FUNC_FBO(Simd::Base::SynetFloatBinaryOperationInit), FUNC_FBO(SimdSynetFloatBinaryOperationInit));
 
+#ifdef SIMD_SSE41_ENABLE
+        if (Simd::Sse41::Enable && TestSse41(options))
+            result = result && SynetFloatBinaryOperationAutoTest(FUNC_FBO(Simd::Sse41::SynetFloatBinaryOperationInit), FUNC_FBO(SimdSynetFloatBinaryOperationInit));
+#endif
+
         return result;
     }
 #endif
