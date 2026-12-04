@@ -106,6 +106,7 @@
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetDynamicQuantizedInnerProduct32fGemmV0.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetMath.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetAdd16b.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdNeonSynetFloatBinaryOperation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetNormalize16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetScale16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetSoftmax16b.cpp" />

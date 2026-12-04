@@ -481,6 +481,9 @@
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetAdd16b.cpp">
       <Filter>Neon\Synet\Math</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Simd\SimdNeonSynetFloatBinaryOperation.cpp">
+      <Filter>Neon\Synet\Other</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Neon">
