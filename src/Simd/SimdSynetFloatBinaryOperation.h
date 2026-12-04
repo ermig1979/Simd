@@ -119,6 +119,21 @@ namespace Simd
     }
 #endif
 
+#ifdef SIMD_SVE2_ENABLE
+    namespace Sve2
+    {
+        class SynetFloatBinaryOperationUniversal : public Base::SynetFloatBinaryOperationUniversal
+        {
+        public:
+            SynetFloatBinaryOperationUniversal(const FloatBinaryOperationParam& p);
+        };
+
+        //-------------------------------------------------------------------------------------------------
+
+        void* SynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType op, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
+    }
+#endif
+
 #ifdef SIMD_SSE41_ENABLE
     namespace Sse41
     {
