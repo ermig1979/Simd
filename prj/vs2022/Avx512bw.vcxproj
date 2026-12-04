@@ -110,6 +110,7 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetDeconvolution16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetDeconvolution16bNhwcGemm.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetDeconvolution32f.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetFloatBinaryOperation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetInnerProduct16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetInnerProduct16bGemmNN.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetInnerProduct32f.cpp" />

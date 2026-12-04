@@ -212,6 +212,11 @@ namespace Test
             result = result && SynetFloatBinaryOperationAutoTest(FUNC_FBO(Simd::Avx2::SynetFloatBinaryOperationInit), FUNC_FBO(SimdSynetFloatBinaryOperationInit));
 #endif
 
+#ifdef SIMD_AVX512BW_ENABLE
+        if (Simd::Avx512bw::Enable && TestAvx512bw(options))
+            result = result && SynetFloatBinaryOperationAutoTest(FUNC_FBO(Simd::Avx512bw::SynetFloatBinaryOperationInit), FUNC_FBO(SimdSynetFloatBinaryOperationInit));
+#endif
+
         return result;
     }
 #endif

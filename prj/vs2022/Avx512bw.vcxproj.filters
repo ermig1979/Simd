@@ -166,6 +166,9 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetAdd16b.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetFloatBinaryOperation.cpp">
+      <Filter>Avx512bw\Synet\Other</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetConversion.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>
