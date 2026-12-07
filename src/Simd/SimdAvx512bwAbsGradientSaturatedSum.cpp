@@ -48,7 +48,11 @@ namespace Simd
         {
             size_t alignedWidth = AlignLo(width, A);
             __mmask64 tailMask = __mmask64(-1) >> (A + alignedWidth - width);
+            if (height == 0)
+                return;
             memset(dst, 0, width);
+            if (height == 1)
+                return;
             src += srcStride;
             dst += dstStride;
             for (size_t row = 2; row < height; ++row)

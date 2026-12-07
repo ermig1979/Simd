@@ -39,7 +39,11 @@ namespace Simd
         template<bool align> void AbsGradientSaturatedSum(const uint8_t * src, size_t srcStride, size_t width, size_t height, uint8_t * dst, size_t dstStride)
         {
             size_t alignedWidth = AlignLo(width, A);
+            if (height == 0)
+                return;
             memset(dst, 0, width);
+            if (height == 1)
+                return;
             src += srcStride;
             dst += dstStride;
             for (size_t row = 2; row < height; ++row)

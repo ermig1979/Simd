@@ -738,12 +738,41 @@ namespace
         return result;
     }
 
+    bool GrayFilterBoundsAutoTest(View::Format format, const FuncG & f)
+    {
+        bool result = true;
+
+        TEST_LOG_SS(Info, "Test " << f.description << " bounds for a single row image.");
+
+        const int border = 16;
+
+        View s(W, 1, View::Gray8, NULL, TEST_ALIGN(W));
+        FillRandom(s);
+
+        View image(W + 2 * border, 1 + 2 * border, format, NULL, TEST_ALIGN(W + 2 * border));
+        Simd::Fill(image, 0);
+        View d = image.Region(border, border, border + W, border + 1);
+
+        f.func(s.data, s.stride, s.width, s.height, d.data, d.stride);
+        Simd::Fill(d, 0);
+
+        View control(image.width, image.height, format, NULL, TEST_ALIGN(W + 2 * border));
+        Simd::Fill(control, 0);
+        result = result && Compare(image, control, 0, true, 64);
+
+        return result;
+    }
+
     bool AbsGradientSaturatedSumAutoTest(const Options & options)
     {
         bool result = true;
 
         if (TestBase(options))
+        {
             result = result && GrayFilterAutoTest(View::Gray8, FUNC_G(Simd::Base::AbsGradientSaturatedSum), FUNC_G(SimdAbsGradientSaturatedSum));
+            result = result && GrayFilterBoundsAutoTest(View::Gray8, FUNC_G(Simd::Base::AbsGradientSaturatedSum));
+            result = result && GrayFilterBoundsAutoTest(View::Gray8, FUNC_G(SimdAbsGradientSaturatedSum));
+        }
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options) && W - 1 >= Simd::Sse41::A)
@@ -778,7 +807,11 @@ namespace
         bool result = true;
 
         if (TestBase(options))
+        {
             result = result && GrayFilterAutoTest(View::Gray8, FUNC_G(Simd::Base::LbpEstimate), FUNC_G(SimdLbpEstimate));
+            result = result && GrayFilterBoundsAutoTest(View::Gray8, FUNC_G(Simd::Base::LbpEstimate));
+            result = result && GrayFilterBoundsAutoTest(View::Gray8, FUNC_G(SimdLbpEstimate));
+        }
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options) && W - 2 >= Simd::Sse41::A)

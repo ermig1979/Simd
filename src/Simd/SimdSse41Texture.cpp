@@ -65,8 +65,12 @@ namespace Simd
             __m128i _saturation = _mm_set1_epi16(saturation);
             __m128i _boost = _mm_set1_epi16(boost);
 
+            if (height == 0)
+                return;
             memset(dx, 0, width);
             memset(dy, 0, width);
+            if (height == 1)
+                return;
             src += srcStride;
             dx += dxStride;
             dy += dyStride;
