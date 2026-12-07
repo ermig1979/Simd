@@ -43,46 +43,29 @@
 <h5>New features</h5>
 <ul>
  <li>API of SynetFloatBinaryOperation framework.</li>
- <li>Base implementation of class SynetFloatBinaryOperation (element-wise Add, Mul, Sub and Div of FP32, BF16 and FP16 tensors with arbitrary compatible shapes).</li>
+ <li>Base implementation, SSE4.1, AVX2, AVX-512BW, AVX-512FP16, NEON, SVE2 optimizations of class SynetFloatBinaryOperationUniversal.</li>
  <li>C++ wrapper Simd::SynetFloatBinaryOperation.</li>
 </ul>
 <h5>Improving</h5>
 <ul>
  <li>AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV4 (preprocessing zeroes only padding and supports source channel count not multiple of 32).</li>
- <li>SynetFloatBinaryOperation API (the tensor format parameter is removed; the operation uses contiguous elements in shape order).</li>
- <li>SSE4.1 optimizations of class SynetFloatBinaryOperationUniversal.</li>
- <li>AVX2 optimizations of class SynetFloatBinaryOperationUniversal.</li>
- <li>AVX-512BW optimizations of class SynetFloatBinaryOperationUniversal.</li>
- <li>NEON optimizations of class SynetFloatBinaryOperationUniversal.</li>
- <li>SVE2 optimizations of class SynetFloatBinaryOperationUniversal.</li>
- <li>AVX-512FP16 optimizations of class SynetFloatBinaryOperationUniversal (case FP16, FP16, FP16).</li>
 </ul>
+
 <h4>Infrastructure</h4>
 <h5>Improving</h5>
 <ul>
  <li>Macro SIMD_ALIGN is defined as SIMD_SVE2_VECTOR_SIZE_MAX for SVE2 and 64 otherwise.</li>
  <li>Using of macro SIMD_ALIGN instead of variable Simd::ALIGNMENT and function Simd::Alignment().</li>
 </ul>
-<h5>Removing</h5>
+<h5>Bug fixing</h5>
 <ul>
- <li>File SimdAlignment.h.</li>
+ <li>Error in Debug AMX build inside a 16GB runner.</li>
 </ul>
 
 <h4>Test framework</h4>
 <h5>New features</h5>
 <ul>
  <li>Tests for verifying functionality of SynetFloatBinaryOperation framework.</li>
-</ul>
-
-<h4>Documentation</h4>
-<h5>New features</h5>
-<ul>
- <li>Description of functions SimdSynetFloatBinaryOperationInit and SimdSynetFloatBinaryOperationForward.</li>
- <li>Description of class Simd::SynetFloatBinaryOperation.</li>
-</ul>
-<h5>Improving</h5>
-<ul>
- <li>Description of function SimdAlignment.</li>
 </ul>
 
 <a href="#HOME">Home</a> 
