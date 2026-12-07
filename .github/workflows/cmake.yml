@@ -166,7 +166,14 @@ jobs:
       run: cmake ./prj/cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{matrix.build_type}} -DSIMD_TOOLCHAIN="g++-${{matrix.gcc_version}}" -DSIMD_TARGET="" -DSIMD_AVX512VNNI=ON -DSIMD_AVX512BF16=ON -DSIMD_AMXBF16=ON -DSIMD_TEST_FLAGS="-march=native" -DSIMD_SHARED=ON
 
     - name: Build
-      run: cmake --build ${{github.workspace}}/build --config ${{matrix.build_type}} --parallel$(nproc)
+      # Debug AMX-BF16 TUs use several GB each under GCC -O0. A 16GB runner
+      # is shut down if more than one of them is compiled at once.
+      run: |
+        jobs=$(nproc)
+        if [ "${{matrix.build_type}}" = "Debug" ]; then
+          jobs=1
+        fi
+        cmake --build ${{github.workspace}}/build --config ${{matrix.build_type}} --parallel${jobs}
 
     - name: Test C++
       working-directory: ${{github.workspace}}/build
