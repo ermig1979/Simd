@@ -6774,8 +6774,8 @@ extern "C"
         \short Initializes an FP32 deconvolution context.
 
         The function validates deconvolution parameters and chooses a suitable implementation (GEMM-based or
-        NHWC direct 2x2 when available). It supports FP32 source and destination tensors with matching NCHW format,
-        or matching NHWC format when group is 1. The destination spatial size must match deconvolution parameters:
+        NHWC direct 2x2 when available). It supports FP32 source and destination tensors with matching NCHW or
+        NHWC format. The destination spatial size must match deconvolution parameters:
         \verbatim
         dstH = strideY*(srcH - 1) + dilationY*(kernelY - 1) + 1 - padY - padH
         dstW = strideX*(srcW - 1) + dilationX*(kernelX - 1) + 1 - padX - padW

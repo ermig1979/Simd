@@ -47,19 +47,18 @@ namespace Simd
             : SynetDeconvolution32f(p)
         {
             _is1x1 = p.Is1x1();
+            assert(p.group >= 1 && p.srcC % p.group == 0 && p.dstC % p.group == 0);
             if (p.trans)
             {
-                assert(p.group == 1);
-
                 _M = p.srcH * p.srcW;
-                _N = p.kernelY * p.kernelX * p.dstC;
-                _K = p.srcC;
-                _ldS = _K;
+                _N = p.kernelY * p.kernelX * p.dstC / p.group;
+                _K = p.srcC / p.group;
+                _ldS = _K * p.group;
                 _ldW = _N;
-                _ldD = _N;
-                _grW = 0;
-                _grS = 0;
-                _grD = 0;
+                _ldD = _is1x1 ? p.dstC : _N;
+                _grW = _K * _N;
+                _grS = _K;
+                _grD = _is1x1 ? p.dstC / p.group : _M * _N;
             }
             else
             {
@@ -234,21 +233,25 @@ namespace Simd
         void SynetDeconvolution32fGemmNN::RowToImg(const float * src, float * dst)
         {
             const DeconvParam & p = _param;
-            assert(p.trans && p.group == 1);
-            if (p.IsPad(0) && p.IsDilation(1) && p.kernelY == p.strideX && p.kernelX == p.strideX)
+            assert(p.trans);
+            const size_t dstC = p.dstC / p.group;
+            if (p.IsPad(0) && p.IsDilation(1) && p.kernelY == p.strideY && p.kernelX == p.strideX)
             {
-                for (size_t sy = 0; sy < p.srcH; ++sy)
+                for (size_t g = 0; g < p.group; ++g)
                 {
-                    for (size_t sx = 0; sx < p.srcW; ++sx)
+                    for (size_t sy = 0; sy < p.srcH; ++sy)
                     {
-                        size_t dy = sy * p.strideY;
-                        for (size_t ky = 0; ky < p.kernelY; ky++, dy += 1)
+                        for (size_t sx = 0; sx < p.srcW; ++sx)
                         {
-                            size_t dx = sx * p.strideX;
-                            for (size_t kx = 0; kx < p.kernelX; kx++, dx += 1)
+                            size_t dy = sy * p.strideY;
+                            for (size_t ky = 0; ky < p.kernelY; ky++, dy += 1)
                             {
-                                memcpy(dst + (dy * p.dstW + dx)*p.dstC, src, p.dstC * sizeof(float));
-                                src += p.dstC;
+                                size_t dx = sx * p.strideX;
+                                for (size_t kx = 0; kx < p.kernelX; kx++, dx += 1)
+                                {
+                                    memcpy(dst + (dy * p.dstW + dx) * p.dstC + g * dstC, src, dstC * sizeof(float));
+                                    src += dstC;
+                                }
                             }
                         }
                     }
@@ -258,30 +261,33 @@ namespace Simd
             {
                 for (size_t dy = 0; dy < p.dstH; ++dy)
                     for (size_t dx = 0; dx < p.dstW; ++dx)
-                        memset(dst + (dy*p.dstW + dx)*p.dstC, 0, p.dstC * sizeof(float));
-                for (size_t sy = 0; sy < p.srcH; ++sy)
+                        memset(dst + (dy * p.dstW + dx) * p.dstC, 0, p.dstC * sizeof(float));
+                for (size_t g = 0; g < p.group; ++g)
                 {
-                    for (size_t sx = 0; sx < p.srcW; ++sx)
+                    for (size_t sy = 0; sy < p.srcH; ++sy)
                     {
-                        size_t dy = sy * p.strideY - p.padY;
-                        for (size_t ky = 0; ky < p.kernelY; ky++, dy += p.dilationY)
+                        for (size_t sx = 0; sx < p.srcW; ++sx)
                         {
-                            if (dy < p.dstH)
+                            size_t dy = sy * p.strideY - p.padY;
+                            for (size_t ky = 0; ky < p.kernelY; ky++, dy += p.dilationY)
                             {
-                                size_t dx = sx * p.strideX - p.padX;
-                                for (size_t kx = 0; kx < p.kernelX; kx++, dx += p.dilationX)
+                                if (dy < p.dstH)
                                 {
-                                    if (dx < p.dstW)
+                                    size_t dx = sx * p.strideX - p.padX;
+                                    for (size_t kx = 0; kx < p.kernelX; kx++, dx += p.dilationX)
                                     {
-                                        float * d = dst + (dy * p.dstW + dx)*p.dstC;
-                                        for (size_t dc = 0; dc < p.dstC; ++dc)
-                                            d[dc] += src[dc];
+                                        if (dx < p.dstW)
+                                        {
+                                            float * d = dst + (dy * p.dstW + dx) * p.dstC + g * dstC;
+                                            for (size_t dc = 0; dc < dstC; ++dc)
+                                                d[dc] += src[dc];
+                                        }
+                                        src += dstC;
                                     }
-                                    src += p.dstC;
                                 }
+                                else
+                                    src += p.kernelX * dstC;
                             }
-                            else
-                                src += p.kernelX * p.dstC;
                         }
                     }
                 }
