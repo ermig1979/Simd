@@ -108,7 +108,6 @@
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetDynamicQuantizedInnerProduct32f.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetDynamicQuantizedInnerProduct32fGemmV0.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetMath.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdSve2SynetAdd16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetFloatBinaryOperation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetActivation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetConvolution16b.cpp" />
@@ -250,7 +249,6 @@
     <ClInclude Include="..\..\src\Simd\SimdSve2.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynet.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetActivation.h" />
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetConvertFloat.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetConvolution16b.h" />

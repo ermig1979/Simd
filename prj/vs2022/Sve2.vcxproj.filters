@@ -252,9 +252,6 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetActivation.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h">
-      <Filter>Inc</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h">
       <Filter>Inc</Filter>
     </ClInclude>
@@ -741,9 +738,6 @@
       <Filter>Sve2\Synet\Math</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetMath.cpp">
-      <Filter>Sve2\Synet\Math</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdSve2SynetAdd16b.cpp">
       <Filter>Sve2\Synet\Math</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetFloatBinaryOperation.cpp">
