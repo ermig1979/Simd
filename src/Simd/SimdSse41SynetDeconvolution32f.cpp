@@ -60,8 +60,8 @@ namespace Simd
         void SynetDeconvolution32fGemmNN::RowToImg(const float* src, float* dst)
         {
             const DeconvParam& p = _param;
-            assert(p.trans && p.group == 1);
-            if ((p.IsPad(0) && p.IsDilation(1) && p.kernelY == p.strideX && p.kernelX == p.strideX) || p.dstC < F)
+            assert(p.trans);
+            if (p.group != 1 || (p.IsPad(0) && p.IsDilation(1) && p.kernelY == p.strideY && p.kernelX == p.strideX) || p.dstC < F)
             {
                 Base::SynetDeconvolution32fGemmNN::RowToImg(src, dst);
                 return;

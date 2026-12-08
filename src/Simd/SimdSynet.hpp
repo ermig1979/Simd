@@ -2795,7 +2795,7 @@ namespace Simd
         \endverbatim
 
         The exact offsets depend on tensor format, padding, dilation, stride and group. The current implementation
-        supports FP32 source and destination tensors with matching NCHW format, or matching NHWC format when group is 1.
+        supports FP32 source and destination tensors with matching NCHW or NHWC format.
         The destination spatial size must match deconvolution parameters:
         \verbatim
         dstH = strideY*(srcH - 1) + dilationY*(kernelY - 1) + 1 - padY - padH

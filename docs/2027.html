@@ -49,6 +49,7 @@
 <h5>Improving</h5>
 <ul>
  <li>AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV4 (preprocessing zeroes only padding and supports source channel count not multiple of 32).</li>
+ <li>NHWC format support in class SynetDeconvolution32fGemmNN for group not equal to 1.</li>
 </ul>
 <h5>Removing</h5>
 <ul>
@@ -66,12 +67,14 @@
 <h5>Bug fixing</h5>
 <ul>
  <li>Error in Debug AMX build inside a 16GB runner.</li>
+ <li>Error in fast path of SynetDeconvolution32fGemmNN::RowToImg (non-overlapping copy requires the kernel to be equal to both strides).</li>
 </ul>
 
 <h4>Test framework</h4>
 <h5>New features</h5>
 <ul>
  <li>Tests for verifying functionality of SynetFloatBinaryOperation framework.</li>
+ <li>Tests for NHWC grouped case of SynetDeconvolution32f framework.</li>
 </ul>
 <h5>Removing</h5>
 <ul>
