@@ -30,13 +30,6 @@ namespace Simd
 {
     namespace Base
     {
-        template <typename A, typename B, typename D> void Add16b(const A& a, const B& b, D& dst)
-        {
-            float _a = ConvertFloat<A, float>(a);
-            float _b = ConvertFloat<B, float>(b);
-            dst = ConvertFloat<float, D>(_a + _b);
-        }
-
         template <typename S, typename D> void NormBias16b(const S& src, float norm, float bias, D& dst)
         {
             float _src = ConvertFloat<S, float>(src);

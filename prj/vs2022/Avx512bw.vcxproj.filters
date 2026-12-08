@@ -163,9 +163,6 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetMath.cpp">
       <Filter>Avx512bw\Synet\Math</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetAdd16b.cpp">
-      <Filter>Avx512bw\Synet\Other</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetFloatBinaryOperation.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>
@@ -819,9 +816,6 @@
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetActivation.h">
-      <Filter>Inc</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h">

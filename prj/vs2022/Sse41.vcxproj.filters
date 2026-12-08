@@ -430,9 +430,6 @@
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetMath.cpp">
       <Filter>Sse41\Synet\Math</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdSse41SynetAdd16b.cpp">
-      <Filter>Sse41\Synet\Other</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetConversion.cpp">
       <Filter>Sse41\Synet\Other</Filter>
     </ClCompile>
@@ -816,9 +813,6 @@
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetMergedConvolution16b.h">
-      <Filter>Inc</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h">

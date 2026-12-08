@@ -214,9 +214,6 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetMergedConvolution16b.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h">
-      <Filter>Inc</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetFloatBinaryOperation.h">
       <Filter>Inc</Filter>
     </ClInclude>

@@ -50,6 +50,12 @@
 <ul>
  <li>AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV4 (preprocessing zeroes only padding and supports source channel count not multiple of 32).</li>
 </ul>
+<h5>Removing</h5>
+<ul>
+ <li>Function SimdSynetAdd16bInit.</li>
+ <li>Function SimdSynetAdd16bForward.</li>
+ <li>C++ wrapper Simd::SynetAdd16b.</li>
+</ul>
 
 <h4>Infrastructure</h4>
 <h5>Improving</h5>
@@ -66,6 +72,11 @@
 <h5>New features</h5>
 <ul>
  <li>Tests for verifying functionality of SynetFloatBinaryOperation framework.</li>
+</ul>
+<h5>Removing</h5>
+<ul>
+ <li>Tests for verifying functionality of SynetAdd16b framework.</li>
+ <li>Tests for verifying functionality of C++ wrapper Simd::SynetAdd16b.</li>
 </ul>
 
 <a href="#HOME">Home</a> 

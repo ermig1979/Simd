@@ -207,32 +207,6 @@ namespace Test
 #endif
 
 #if defined(SIMD_SYNET_ENABLE)
-    static void TestSynetAdd16b()
-    {
-        const size_t n = 64;
-        std::vector<float> a(n, 1.0f), b(n, 2.0f), dst1(n, 0.0f), dst2(n, 0.0f);
-        Simd::Shape dims = Simd::Shape({ n });
-
-        Simd::SynetAdd16b add;
-        add.Init(dims, SimdTensorData32f, dims, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc);
-        if (add.Enable())
-            add.Forward((const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst1.data());
-
-        void* context = SimdSynetAdd16bInit(dims.data(), dims.size(), SimdTensorData32f, 
-            dims.data(), dims.size(), SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc);
-        if (context)
-        {
-            SimdSynetAdd16bForward(context, (const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst2.data());
-            SimdRelease(context);
-        }
-
-        for (size_t i = 0; i < n; ++i)
-        {
-            if (dst1[i] != dst2[i])
-                std::cout << "TestSynetAdd16b is failed at " << i << " : " << dst1[i] << " != " << dst2[i] << std::endl;
-        }
-    }
-
     static void TestSynetFloatBinaryOperation()
     {
         std::vector<float> a(3), b(2), dst1(6, 0.0f), dst2(6, 0.0f);
@@ -1345,7 +1319,6 @@ namespace Test
 #endif
 
 #if defined(SIMD_SYNET_ENABLE)
-        TestSynetAdd16b();
         TestSynetFloatBinaryOperation();
         TestSynetQuantizedAdd();
         TestSynetQuantizedMul();
