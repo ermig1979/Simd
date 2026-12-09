@@ -6653,7 +6653,7 @@ SIMD_API void* SimdSynetFloatScaleInit(size_t channels, size_t spatial, SimdTens
     SIMD_EMPTY();
 #if defined(SIMD_SYNET_ENABLE)
     typedef void* (*SimdSynetFloatScaleInitPtr) (size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
-    const static SimdSynetFloatScaleInitPtr simdSynetFloatScaleInit = SIMD_FUNC5(SynetFloatScaleInit, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
+    const static SimdSynetFloatScaleInitPtr simdSynetFloatScaleInit = SIMD_FUNC6(SynetFloatScaleInit, SIMD_AMXBF16_FUNC, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
 
     return simdSynetFloatScaleInit(channels, spatial, srcType, dstType, format, norm, bias);
 #else

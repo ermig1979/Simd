@@ -1285,6 +1285,11 @@ namespace Test
             if (dst1[i] != dst2[i])
                 std::cout << "TestSynetFloatScale is failed at " << i << " : " << dst1[i] << " != " << dst2[i] << std::endl;
         }
+
+        Simd::SynetFloatScale fp16;
+        fp16.Init(channels, spatial, SimdTensorData16f, SimdTensorData16f, SimdTensorFormatNchw, SimdTrue, SimdFalse);
+        if (!fp16.Enable())
+            std::cout << "TestSynetFloatScale is failed : FP16 context was not created." << std::endl;
     }
 #endif
 

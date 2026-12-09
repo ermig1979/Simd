@@ -29,7 +29,64 @@ namespace Simd
 #if defined(SIMD_AVX512BW_ENABLE) && defined(SIMD_SYNET_ENABLE) 
     namespace Avx512bw
     {
-        template <typename S, typename D> void NormBias16bDF(const S* src, const float * norm,  const float * bias, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1);
+        template<class T> SIMD_INLINE void LoadDF(const T* src, __m512& d0, __m512& d1, __mmask16 tail0, __mmask16 tail1, __mmask32 tail);
+
+        template<> SIMD_INLINE void LoadDF(const float* src, __m512& d0, __m512& d1, __mmask16 tail0, __mmask16 tail1, __mmask32 tail)
+        {
+            (void)tail;
+            d0 = _mm512_maskz_loadu_ps(tail0, src + 0);
+            d1 = _mm512_maskz_loadu_ps(tail1, src + F);
+        }
+
+        template<> SIMD_INLINE void LoadDF(const uint16_t* src, __m512& d0, __m512& d1, __mmask16 tail0, __mmask16 tail1, __mmask32 tail)
+        {
+            (void)tail0; (void)tail1;
+            __m512i v = _mm512_maskz_loadu_epi16(tail, src);
+            d0 = BFloat16ToFloat32<0>(v);
+            d1 = BFloat16ToFloat32<1>(v);
+        }
+
+        template<> SIMD_INLINE void LoadDF(const int16_t* src, __m512& d0, __m512& d1, __mmask16 tail0, __mmask16 tail1, __mmask32 tail)
+        {
+            (void)tail0; (void)tail1;
+            __m512i v = _mm512_maskz_loadu_epi16(tail, src);
+            d0 = _mm512_cvtph_ps(_mm512_extracti64x4_epi64(v, 0));
+            d1 = _mm512_cvtph_ps(_mm512_extracti64x4_epi64(v, 1));
+        }
+
+        template<class T> SIMD_INLINE void StoreDF(T* dst, __m512 d0, __m512 d1, __mmask16 tail0, __mmask16 tail1, __mmask32 tail);
+
+        template<> SIMD_INLINE void StoreDF(float* dst, __m512 d0, __m512 d1, __mmask16 tail0, __mmask16 tail1, __mmask32 tail)
+        {
+            (void)tail;
+            _mm512_mask_storeu_ps(dst + 0, tail0, d0);
+            _mm512_mask_storeu_ps(dst + F, tail1, d1);
+        }
+
+        template<> SIMD_INLINE void StoreDF(uint16_t* dst, __m512 d0, __m512 d1, __mmask16 tail0, __mmask16 tail1, __mmask32 tail)
+        {
+            (void)tail0; (void)tail1;
+            _mm512_mask_storeu_epi16(dst, tail, Float32ToBFloat16(d0, d1));
+        }
+
+        template<> SIMD_INLINE void StoreDF(int16_t* dst, __m512 d0, __m512 d1, __mmask16 tail0, __mmask16 tail1, __mmask32 tail)
+        {
+            (void)tail0; (void)tail1;
+            __m256i lo = _mm512_cvtps_ph(d0, 0);
+            __m256i hi = _mm512_cvtps_ph(d1, 0);
+            _mm512_mask_storeu_epi16((uint16_t*)dst, tail, _mm512_inserti64x4(_mm512_castsi256_si512(lo), hi, 1));
+        }
+
+        //-------------------------------------------------------------------------------------------------
+
+        template <typename S, typename D> SIMD_INLINE void NormBias16bDF(const S* src, const float* norm, const float* bias, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
+        {
+            __m512 s0, s1, n0, n1, b0, b1;
+            LoadDF(src, s0, s1, tail0, tail1, tail);
+            LoadDF(norm, n0, n1, tail0, tail1, tail);
+            LoadDF(bias, b0, b1, tail0, tail1, tail);
+            StoreDF(dst, _mm512_fmadd_ps(s0, n0, b0), _mm512_fmadd_ps(s1, n1, b1), tail0, tail1, tail);
+        }
 
         template <> SIMD_INLINE void NormBias16bDF(const float* src, const float* norm, const float* bias, float* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
         {
@@ -59,7 +116,12 @@ namespace Simd
             _mm512_mask_storeu_epi16(dst, tail, Float32ToBFloat16(dst0, dst1));
         }
 
-        template <typename S, typename D> void NormBias16bDF(const S* src, __m512 norm, __m512 bias, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1);
+        template <typename S, typename D> SIMD_INLINE void NormBias16bDF(const S* src, __m512 norm, __m512 bias, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
+        {
+            __m512 s0, s1;
+            LoadDF(src, s0, s1, tail0, tail1, tail);
+            StoreDF(dst, _mm512_fmadd_ps(s0, norm, bias), _mm512_fmadd_ps(s1, norm, bias), tail0, tail1, tail);
+        }
 
         template <> SIMD_INLINE void NormBias16bDF(const float* src, __m512 norm, __m512 bias, float* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
         {
@@ -89,7 +151,12 @@ namespace Simd
             _mm512_mask_storeu_epi16(dst, tail, Float32ToBFloat16Interlived(dstE, dstO));
         }
 
-        template <typename S, typename D> void NormBias16bDF(const S* src, const __m512& norm0, const __m512& bias0, const __m512& norm1, const __m512& bias1, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1);
+        template <typename S, typename D> SIMD_INLINE void NormBias16bDF(const S* src, const __m512& norm0, const __m512& bias0, const __m512& norm1, const __m512& bias1, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
+        {
+            __m512 s0, s1;
+            LoadDF(src, s0, s1, tail0, tail1, tail);
+            StoreDF(dst, _mm512_fmadd_ps(s0, norm0, bias0), _mm512_fmadd_ps(s1, norm1, bias1), tail0, tail1, tail);
+        }
 
         template <> SIMD_INLINE void NormBias16bDF(const float* src, const __m512& norm0, const __m512& bias0, const __m512& norm1, const __m512& bias1, float* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
         {
@@ -225,7 +292,13 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        template <typename S, typename D> void Norm16bDF(const S* src, const float* norm, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1);
+        template <typename S, typename D> SIMD_INLINE void Norm16bDF(const S* src, const float* norm, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
+        {
+            __m512 s0, s1, n0, n1;
+            LoadDF(src, s0, s1, tail0, tail1, tail);
+            LoadDF(norm, n0, n1, tail0, tail1, tail);
+            StoreDF(dst, _mm512_mul_ps(s0, n0), _mm512_mul_ps(s1, n1), tail0, tail1, tail);
+        }
 
         template <> SIMD_INLINE void Norm16bDF(const float* src, const float* norm, float* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
         {
@@ -255,7 +328,12 @@ namespace Simd
             _mm512_mask_storeu_epi16(dst, tail, Float32ToBFloat16(dst0, dst1));
         }
 
-        template <typename S, typename D> void Norm16bDF(const S* src, __m512 norm, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1);
+        template <typename S, typename D> SIMD_INLINE void Norm16bDF(const S* src, __m512 norm, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
+        {
+            __m512 s0, s1;
+            LoadDF(src, s0, s1, tail0, tail1, tail);
+            StoreDF(dst, _mm512_mul_ps(s0, norm), _mm512_mul_ps(s1, norm), tail0, tail1, tail);
+        }
 
         template <> SIMD_INLINE void Norm16bDF(const float* src, __m512 norm, float* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
         {
@@ -328,7 +406,13 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        template <typename S, typename D> void Bias16bDF(const S* src, const float* bias, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1);
+        template <typename S, typename D> SIMD_INLINE void Bias16bDF(const S* src, const float* bias, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
+        {
+            __m512 s0, s1, b0, b1;
+            LoadDF(src, s0, s1, tail0, tail1, tail);
+            LoadDF(bias, b0, b1, tail0, tail1, tail);
+            StoreDF(dst, _mm512_add_ps(s0, b0), _mm512_add_ps(s1, b1), tail0, tail1, tail);
+        }
 
         template <> SIMD_INLINE void Bias16bDF(const float* src, const float* bias, float* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
         {
@@ -358,7 +442,12 @@ namespace Simd
             _mm512_mask_storeu_epi16(dst, tail, Float32ToBFloat16(dst0, dst1));
         }
 
-        template <typename S, typename D> void Bias16bDF(const S* src, __m512 bias, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1);
+        template <typename S, typename D> SIMD_INLINE void Bias16bDF(const S* src, __m512 bias, D* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
+        {
+            __m512 s0, s1;
+            LoadDF(src, s0, s1, tail0, tail1, tail);
+            StoreDF(dst, _mm512_add_ps(s0, bias), _mm512_add_ps(s1, bias), tail0, tail1, tail);
+        }
 
         template <> SIMD_INLINE void Bias16bDF(const float* src, __m512 bias, float* dst, __mmask32 tail, __mmask16 tail0, __mmask16 tail1)
         {
@@ -445,6 +534,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetFloatScaleWorker<S, float>(norm, bias);
             case SimdTensorData16b: return GetFloatScaleWorker<S, uint16_t>(norm, bias);
+            case SimdTensorData16f: return GetFloatScaleWorker<S, int16_t>(norm, bias);
             default:
                 return NULL;
             }
@@ -456,6 +546,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetFloatScaleWorker<float>(dType, norm, bias);
             case SimdTensorData16b: return GetFloatScaleWorker<uint16_t>(dType, norm, bias);
+            case SimdTensorData16f: return GetFloatScaleWorker<int16_t>(dType, norm, bias);
             default:
                 return NULL;
             }
