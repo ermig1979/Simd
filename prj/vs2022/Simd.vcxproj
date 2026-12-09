@@ -109,7 +109,7 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedInnerProduct.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedMergedConvolution.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedMul.h" />
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h" />
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h" />
     <ClInclude Include="..\..\src\Simd\SimdTile.h" />
     <ClInclude Include="..\..\src\Simd\SimdTime.h" />
     <ClInclude Include="..\..\src\Simd\SimdUnpack.h" />

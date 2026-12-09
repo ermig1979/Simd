@@ -175,7 +175,7 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetScale.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetScale16b.cpp">
+    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetFloatScale.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetUnaryOperation.cpp">
@@ -830,7 +830,7 @@
     <ClInclude Include="..\..\src\Simd\SimdBgrToLab.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedConvolution.h">

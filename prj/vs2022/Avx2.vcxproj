@@ -153,7 +153,7 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetQuantizedShuffle.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetQuantizeLinear.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetScale.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdAvx2SynetScale16b.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdAvx2SynetFloatScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetSoftmax16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetSoftmax32f.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetUnaryOperation.cpp" />
@@ -268,7 +268,7 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedMergedConvolution.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedMul.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizeLinear.h" />
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h" />
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h" />
     <ClInclude Include="..\..\src\Simd\SimdTime.h" />
     <ClInclude Include="..\..\src\Simd\SimdTransform.h" />
     <ClInclude Include="..\..\src\Simd\SimdTrigonometric.h" />

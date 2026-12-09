@@ -9256,7 +9256,7 @@ extern "C"
 
     /*! @ingroup synet_scale
 
-        \fn void* SimdSynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
+        \fn void* SimdSynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
 
         \short Initializes FP32/BF16 scale and bias algorithm.
 
@@ -9271,13 +9271,13 @@ extern "C"
         \param [in] norm - a flag of presence of per-channel multiplication by norm.
         \param [in] bias - a flag of presence of per-channel addition of bias.
         \return a pointer to scale context. On error it returns NULL. It must be released with using of function ::SimdRelease.
-            This pointer is used in function ::SimdSynetScale16bForward.
+            This pointer is used in function ::SimdSynetFloatScaleForward.
     */
-    SIMD_API void* SimdSynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
+    SIMD_API void* SimdSynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
 
     /*! @ingroup synet_scale
 
-        \fn void SimdSynetScale16bForward(void* context, const uint8_t* src, const float *norm, const float * bias, uint8_t* dst);
+        \fn void SimdSynetFloatScaleForward(void* context, const uint8_t* src, const float *norm, const float * bias, uint8_t* dst);
 
         \short Performs forward propagation of FP32/BF16 scale and bias algorithm.
 
@@ -9289,13 +9289,13 @@ extern "C"
         dst = ConvertFromFloat(value);
         \endverbatim
 
-        \param [in] context - a pointer to scale context. It must be created by function ::SimdSynetScale16bInit and released by function ::SimdRelease.
-        \param [in] src - a pointer to input tensor data. Its type is defined by parameter srcType of ::SimdSynetScale16bInit.
+        \param [in] context - a pointer to scale context. It must be created by function ::SimdSynetFloatScaleInit and released by function ::SimdRelease.
+        \param [in] src - a pointer to input tensor data. Its type is defined by parameter srcType of ::SimdSynetFloatScaleInit.
         \param [in] norm - a pointer to FP32 array with per-channel scale coefficients. Can be NULL if norm flag is ::SimdFalse.
         \param [in] bias - a pointer to FP32 array with per-channel bias coefficients. Can be NULL if bias flag is ::SimdFalse.
-        \param [out] dst - a pointer to output tensor data. Its type is defined by parameter dstType of ::SimdSynetScale16bInit.
+        \param [out] dst - a pointer to output tensor data. Its type is defined by parameter dstType of ::SimdSynetFloatScaleInit.
     */
-    SIMD_API void SimdSynetScale16bForward(void* context, const uint8_t* src, const float *norm, const float * bias, uint8_t* dst);
+    SIMD_API void SimdSynetFloatScaleForward(void* context, const uint8_t* src, const float *norm, const float * bias, uint8_t* dst);
 
     /*! @ingroup synet_scale
 

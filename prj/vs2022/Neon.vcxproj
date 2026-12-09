@@ -107,7 +107,7 @@
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetMath.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetFloatBinaryOperation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetNormalize16b.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdNeonSynetScale16b.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdNeonSynetFloatScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetSoftmax16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetConversion.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetConvolution32f.cpp" />
@@ -271,7 +271,7 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedMergedConvolution.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedMul.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizeLinear.h" />
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h" />
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h" />
     <ClInclude Include="..\..\src\Simd\SimdTime.h" />
     <ClInclude Include="..\..\src\Simd\SimdTransform.h" />
     <ClInclude Include="..\..\src\Simd\SimdTranspose.h" />

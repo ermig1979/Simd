@@ -472,7 +472,7 @@
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetDeconvolution32f.cpp">
       <Filter>Neon\Synet\Deconvolution</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdNeonSynetScale16b.cpp">
+    <ClCompile Include="..\..\src\Simd\SimdNeonSynetFloatScale.cpp">
       <Filter>Neon\Synet\Scale</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetAdd.cpp">
@@ -836,7 +836,7 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedMul.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdWarpAffine.h">

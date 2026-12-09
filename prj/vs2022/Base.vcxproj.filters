@@ -451,7 +451,7 @@
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetScale.cpp">
       <Filter>Base\Synet\Scale</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdBaseSynetScale16b.cpp">
+    <ClCompile Include="..\..\src\Simd\SimdBaseSynetFloatScale.cpp">
       <Filter>Base\Synet\Scale</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetConvolution16bNhwcSpecV3.cpp">
@@ -747,7 +747,7 @@
     <ClInclude Include="..\..\src\Simd\SimdBgrToLab.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedConvolution.h">
