@@ -200,7 +200,10 @@ namespace Test
         FillRandom(norm32f.Data(), norm32f.Size(), -1.0, 1.0f);
         FillRandom(bias32f.Data(), bias32f.Size(), -1.0, 1.0f);
 
-        SimdFloat32ToBFloat16(src32f.Data(), src32f.Size(), src16b.Data());
+        if (srcType == SimdTensorData16b)
+            SimdFloat32ToBFloat16(src32f.Data(), src32f.Size(), src16b.Data());
+        else if (srcType == SimdTensorData16f)
+            SimdFloat32ToFloat16(src32f.Data(), src32f.Size(), src16b.Data());
 
         Fill(dst32f1, 1.0f);
         Fill(dst32f2, 2.0f);
@@ -236,6 +239,12 @@ namespace Test
             SimdBFloat16ToFloat32(dst16b1.Data(), dst16b1.Size(), dst32f1.Data());
             SimdBFloat16ToFloat32(dst16b2.Data(), dst16b2.Size(), dst32f2.Data());
         }
+        else if (dstType == SimdTensorData16f)
+        {
+            eps = eps * 4.0f;
+            SimdFloat16ToFloat32(dst16b1.Data(), dst16b1.Size(), dst32f1.Data());
+            SimdFloat16ToFloat32(dst16b2.Data(), dst16b2.Size(), dst32f2.Data());
+        }
         result = result && Compare(dst32f1, dst32f2, eps, true, 64, DifferenceBoth);
 
         return result;
@@ -246,7 +255,7 @@ namespace Test
         bool result = true;
 
         const SimdTensorFormatType nchw = SimdTensorFormatNchw, nhwc = SimdTensorFormatNhwc;
-        const SimdTensorDataType f32 = SimdTensorData32f, b16 = SimdTensorData16b;
+        const SimdTensorDataType f32 = SimdTensorData32f, b16 = SimdTensorData16b, h16 = SimdTensorData16f;
         const SimdBool t = SimdTrue, f = SimdFalse;
 
 #if 1
@@ -271,6 +280,18 @@ namespace Test
         result = result && SynetFloatScaleAutoTest(17, 29 * 23, f32, b16, nhwc, f, t, f1, f2);
         result = result && SynetFloatScaleAutoTest(17, 29 * 23, b16, f32, nchw, t, f, f1, f2);
         result = result && SynetFloatScaleAutoTest(17, 29 * 23, f32, b16, nchw, f, t, f1, f2);
+
+        result = result && SynetFloatScaleAutoTest(16, 28 * 24, h16, h16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(16, 28 * 24, f32, h16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(16, 28 * 24, h16, f32, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(16, 28 * 24, h16, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(16, 28 * 24, b16, h16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(3, 112 * 96, h16, h16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(3, 111 * 95, h16, h16, nhwc, t, f, f1, f2);
+        result = result && SynetFloatScaleAutoTest(8, 56 * 48, h16, h16, nhwc, f, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(16, 56 * 48, f32, h16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(17, 29 * 23, h16, h16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(17, 29 * 23, h16, f32, nchw, f, t, f1, f2);
 
 #endif
 
@@ -316,6 +337,11 @@ namespace Test
 #ifdef SIMD_AVX512BW_ENABLE
         if (Simd::Avx512bw::Enable && TestAvx512bw(options))
             result = result && SynetFloatScaleAutoTest(FUNC_FS(Simd::Avx512bw::SynetFloatScaleInit), FUNC_FS(SimdSynetFloatScaleInit));
+#endif
+
+#if defined(SIMD_AMXBF16_ENABLE) || (defined(SIMD_AVX512BW_ENABLE) && defined(SIMD_AMX_EMULATE))
+        if (Simd::AmxBf16::Enable && TestAmxBf16(options))
+            result = result && SynetFloatScaleAutoTest(FUNC_FS(Simd::AmxBf16::SynetFloatScaleInit), FUNC_FS(SimdSynetFloatScaleInit));
 #endif
 
 #ifdef SIMD_NEON_ENABLE

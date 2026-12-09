@@ -51,8 +51,8 @@ namespace Simd
             return
                 (channels > 0 && spatial > 0) && (norm || bias) &&
                 (format == SimdTensorFormatNhwc || format == SimdTensorFormatNchw) &&
-                (sType == SimdTensorData32f || sType == SimdTensorData16b) &&
-                (dType == SimdTensorData32f || dType == SimdTensorData16b);
+                (sType == SimdTensorData32f || sType == SimdTensorData16b || sType == SimdTensorData16f) &&
+                (dType == SimdTensorData32f || dType == SimdTensorData16b || dType == SimdTensorData16f);
         }
     };
 
@@ -146,6 +146,21 @@ namespace Simd
     namespace Sve2
     {
         class SynetFloatScale : public Base::SynetFloatScale
+        {
+        public:
+            SynetFloatScale(const FloatScaleParam& p);
+        };
+
+        //-------------------------------------------------------------------------------------------------
+
+        void* SynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
+    }
+#endif
+
+#if defined(SIMD_AMXBF16_ENABLE) || (defined(SIMD_AVX512BW_ENABLE) && defined(SIMD_AMX_EMULATE))
+    namespace AmxBf16
+    {
+        class SynetFloatScale : public Avx512bw::SynetFloatScale
         {
         public:
             SynetFloatScale(const FloatScaleParam& p);

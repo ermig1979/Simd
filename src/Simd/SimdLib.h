@@ -9258,15 +9258,16 @@ extern "C"
 
         \fn void* SimdSynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
 
-        \short Initializes FP32/BF16 scale and bias algorithm.
+        \short Initializes FP32/BF16/FP16 scale and bias algorithm.
 
         The context applies per-channel operation dst = src*norm + bias, dst = src*norm or dst = src + bias
-        depending on norm and bias flags. Source and destination tensors can be FP32 or BF16.
+        depending on norm and bias flags. Source and destination tensors can be FP32, BF16 or FP16.
+        FP16 and BF16 values are converted to FP32 before the operation and converted back afterwards.
 
         \param [in] channels - a number of channels in the (input/output) image tensor.
         \param [in] spatial - a spatial size (height*width) of (input/output) image tensor.
-        \param [in] srcType - a type of input tensor. It can be ::SimdTensorData32f or ::SimdTensorData16b.
-        \param [in] dstType - a type of output tensor. It can be ::SimdTensorData32f or ::SimdTensorData16b.
+        \param [in] srcType - a type of input tensor. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
+        \param [in] dstType - a type of output tensor. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
         \param [in] format - a format of input/output tensors. It can be ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc.
         \param [in] norm - a flag of presence of per-channel multiplication by norm.
         \param [in] bias - a flag of presence of per-channel addition of bias.
@@ -9279,7 +9280,7 @@ extern "C"
 
         \fn void SimdSynetFloatScaleForward(void* context, const uint8_t* src, const float *norm, const float * bias, uint8_t* dst);
 
-        \short Performs forward propagation of FP32/BF16 scale and bias algorithm.
+        \short Performs forward propagation of FP32/BF16/FP16 scale and bias algorithm.
 
         Algorithm's details:
         \verbatim

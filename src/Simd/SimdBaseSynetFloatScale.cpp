@@ -133,6 +133,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetFloatScaleWorker<S, float>(norm, bias);
             case SimdTensorData16b: return GetFloatScaleWorker<S, uint16_t>(norm, bias);
+            case SimdTensorData16f: return GetFloatScaleWorker<S, int16_t>(norm, bias);
             default:
                 return NULL;
             }
@@ -144,6 +145,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetFloatScaleWorker<float>(dType, norm, bias);
             case SimdTensorData16b: return GetFloatScaleWorker<uint16_t>(dType, norm, bias);
+            case SimdTensorData16f: return GetFloatScaleWorker<int16_t>(dType, norm, bias);
             default:
                 return NULL;
             }

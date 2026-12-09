@@ -4214,12 +4214,12 @@ namespace Simd
 
     /*! @ingroup cpp_synet
 
-        \short The SynetFloatScale class is a C++ wrapper of FP32/BF16 scale and bias.
+        \short The SynetFloatScale class is a C++ wrapper of FP32/BF16/FP16 scale and bias.
 
         The class wraps C API functions ::SimdSynetFloatScaleInit and ::SimdSynetFloatScaleForward.
-        It applies a per-channel affine transformation of FP32 or BF16 tensors. BF16 values are
+        It applies a per-channel affine transformation of FP32, BF16 or FP16 tensors. BF16 and FP16 values are
         converted to FP32 before the operation and converted back after it when the corresponding
-        tensor type is ::SimdTensorData16b. The context applies dst = src*norm + bias, dst = src*norm
+        tensor type is ::SimdTensorData16b or ::SimdTensorData16f. The context applies dst = src*norm + bias, dst = src*norm
         or dst = src + bias depending on the norm and bias flags:
         \verbatim
         value = ConvertToFloat(src);
@@ -4239,7 +4239,7 @@ namespace Simd
             }
         \endverbatim
 
-        The current implementation creates a context for FP32 or BF16 input and output tensor types
+        The current implementation creates a context for FP32, BF16 or FP16 input and output tensor types
         and ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc tensor format. At least one of the
         norm and bias flags must be enabled. Call Init() before Forward(). Use Enable() to check
         that a context was created. The context is released by Clear() or by the destructor.
@@ -4290,7 +4290,7 @@ namespace Simd
         }
 
         /*!
-            Initializes (or re-initializes) an FP32/BF16 scale and bias context.
+            Initializes (or re-initializes) an FP32/BF16/FP16 scale and bias context.
 
             Creates an internal context with using of function ::SimdSynetFloatScaleInit.
             The context is recreated only if channel count, spatial size, tensor types,
@@ -4300,8 +4300,8 @@ namespace Simd
 
             \param [in] channels - a number of channels in input and output tensors.
             \param [in] spatial - a spatial size (height*width) of input and output tensors.
-            \param [in] srcType - an input data type. It can be ::SimdTensorData32f or ::SimdTensorData16b.
-            \param [in] dstType - an output data type. It can be ::SimdTensorData32f or ::SimdTensorData16b.
+            \param [in] srcType - an input data type. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
+            \param [in] dstType - an output data type. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
             \param [in] format - a format of input and output tensors. It can be ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc.
             \param [in] norm - a flag of presence of per-channel multiplication by norm.
             \param [in] bias - a flag of presence of per-channel addition of bias.
@@ -4335,10 +4335,10 @@ namespace Simd
         }
 
         /*!
-            Performs forward propagation of FP32/BF16 scale and bias algorithm.
+            Performs forward propagation of FP32/BF16/FP16 scale and bias algorithm.
 
             The function applies per-channel scale and/or bias according to the flags stored
-            in the context created by Init() and converts between FP32 and BF16 according
+            in the context created by Init() and converts between FP32, BF16 and FP16 according
             to the types stored in that context.
 
             \note This function is a C++ wrapper for function ::SimdSynetFloatScaleForward.

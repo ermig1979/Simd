@@ -57,6 +57,21 @@ namespace Simd
             return BFloat16ToFloat32(vld1_u16(src));
         }
 
+        template<> SIMD_INLINE float32x4_t Load16b(const int16_t* src)
+        {
+#if defined(SIMD_NEON_FP16_ENABLE)
+            return vcvt_f32_f16(vreinterpret_f16_u16(vld1_u16((const uint16_t*)src)));
+#else
+            uint16x4_t value = vld1_u16((const uint16_t*)src);
+            float d[4];
+            d[0] = Base::Float16ToFloat32(vget_lane_u16(value, 0));
+            d[1] = Base::Float16ToFloat32(vget_lane_u16(value, 1));
+            d[2] = Base::Float16ToFloat32(vget_lane_u16(value, 2));
+            d[3] = Base::Float16ToFloat32(vget_lane_u16(value, 3));
+            return vld1q_f32(d);
+#endif
+        }
+
         template<class D> SIMD_INLINE void Store16b(float32x4_t value, D* dst);
 
         template<> SIMD_INLINE void Store16b(float32x4_t value, float* dst)
@@ -67,6 +82,22 @@ namespace Simd
         template<> SIMD_INLINE void Store16b(float32x4_t value, uint16_t* dst)
         {
             vst1_u16(dst, vmovn_u32(Float32ToBFloat16(value)));
+        }
+
+        template<> SIMD_INLINE void Store16b(float32x4_t value, int16_t* dst)
+        {
+#if defined(SIMD_NEON_FP16_ENABLE)
+            vst1_u16((uint16_t*)dst, vreinterpret_u16_f16(vcvt_f16_f32(value)));
+#else
+            float s[4];
+            uint16_t d[4];
+            vst1q_f32(s, value);
+            d[0] = Base::Float32ToFloat16(s[0]);
+            d[1] = Base::Float32ToFloat16(s[1]);
+            d[2] = Base::Float32ToFloat16(s[2]);
+            d[3] = Base::Float32ToFloat16(s[3]);
+            vst1_u16((uint16_t*)dst, vld1_u16(d));
+#endif
         }
 
         //-------------------------------------------------------------------------------------------------
@@ -262,6 +293,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetFloatScaleWorker<S, float>(norm, bias);
             case SimdTensorData16b: return GetFloatScaleWorker<S, uint16_t>(norm, bias);
+            case SimdTensorData16f: return GetFloatScaleWorker<S, int16_t>(norm, bias);
             default:
                 return NULL;
             }
@@ -273,6 +305,7 @@ namespace Simd
             {
             case SimdTensorData32f: return GetFloatScaleWorker<float>(dType, norm, bias);
             case SimdTensorData16b: return GetFloatScaleWorker<uint16_t>(dType, norm, bias);
+            case SimdTensorData16f: return GetFloatScaleWorker<int16_t>(dType, norm, bias);
             default:
                 return NULL;
             }
