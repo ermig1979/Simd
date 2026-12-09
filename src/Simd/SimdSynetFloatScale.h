@@ -21,21 +21,21 @@
 * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 * SOFTWARE.
 */
-#ifndef __SimdSynetSynet16b_h__
-#define __SimdSynetSynet16b_h__
+#ifndef __SimdSynetFloatScale_h__
+#define __SimdSynetFloatScale_h__
 
 #include "Simd/SimdMemory.h"
 
 namespace Simd
 {
-    struct Scale16bParam
+    struct FloatScaleParam
     {
         size_t channels, spatial;
         SimdTensorDataType sType, dType;
         SimdTensorFormatType format;
         SimdBool norm, bias;
 
-        Scale16bParam(size_t c, size_t s, SimdTensorDataType st, SimdTensorDataType dt, SimdTensorFormatType f, SimdBool n, SimdBool b)
+        FloatScaleParam(size_t c, size_t s, SimdTensorDataType st, SimdTensorDataType dt, SimdTensorFormatType f, SimdBool n, SimdBool b)
             : channels(c)
             , spatial(s)
             , sType(st) 
@@ -60,69 +60,69 @@ namespace Simd
 
     namespace Base
     {
-        class SynetScale16b : public Deletable
+        class SynetFloatScale : public Deletable
         {
         public:
-            SynetScale16b(const Scale16bParam& p);
+            SynetFloatScale(const FloatScaleParam& p);
 
-            static bool Preferable(const Scale16bParam& p);
+            static bool Preferable(const FloatScaleParam& p);
 
             virtual void Forward(const uint8_t* src, const float* norm, const float * bias, uint8_t* dst);
 
             typedef void (*WorkerPtr)(const uint8_t* src8, size_t channels, size_t spatial, SimdTensorFormatType format, const float* norm, const float* bias, uint8_t* dst8);
 
         protected:
-            Scale16bParam _param;
+            FloatScaleParam _param;
             WorkerPtr _worker;
         };
 
         //-------------------------------------------------------------------------------------------------
 
-        void* SynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
+        void* SynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
     }
 
 #ifdef SIMD_SSE41_ENABLE    
     namespace Sse41
     {
-        class SynetScale16b : public Base::SynetScale16b
+        class SynetFloatScale : public Base::SynetFloatScale
         {
         public:
-            SynetScale16b(const Scale16bParam& p);
+            SynetFloatScale(const FloatScaleParam& p);
         };
 
         //-------------------------------------------------------------------------------------------------
 
-        void* SynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
+        void* SynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
     }
 #endif
 
 #ifdef SIMD_AVX2_ENABLE    
     namespace Avx2
     {
-        class SynetScale16b : public Sse41::SynetScale16b
+        class SynetFloatScale : public Sse41::SynetFloatScale
         {
         public:
-            SynetScale16b(const Scale16bParam& p);
+            SynetFloatScale(const FloatScaleParam& p);
         };
 
         //-------------------------------------------------------------------------------------------------
 
-        void* SynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
+        void* SynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
     }
 #endif
 
 #ifdef SIMD_AVX512BW_ENABLE    
     namespace Avx512bw
     {
-        class SynetScale16b : public Avx2::SynetScale16b
+        class SynetFloatScale : public Avx2::SynetFloatScale
         {
         public:
-            SynetScale16b(const Scale16bParam& p);
+            SynetFloatScale(const FloatScaleParam& p);
         };
 
         //-------------------------------------------------------------------------------------------------
 
-        void* SynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
+        void* SynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
 
     }
 #endif
@@ -130,30 +130,30 @@ namespace Simd
 #ifdef SIMD_NEON_ENABLE
     namespace Neon
     {
-        class SynetScale16b : public Base::SynetScale16b
+        class SynetFloatScale : public Base::SynetFloatScale
         {
         public:
-            SynetScale16b(const Scale16bParam& p);
+            SynetFloatScale(const FloatScaleParam& p);
         };
 
         //-------------------------------------------------------------------------------------------------
 
-        void* SynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
+        void* SynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
     }
 #endif
 
 #ifdef SIMD_SVE2_ENABLE
     namespace Sve2
     {
-        class SynetScale16b : public Base::SynetScale16b
+        class SynetFloatScale : public Base::SynetFloatScale
         {
         public:
-            SynetScale16b(const Scale16bParam& p);
+            SynetFloatScale(const FloatScaleParam& p);
         };
 
         //-------------------------------------------------------------------------------------------------
 
-        void* SynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
+        void* SynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
     }
 #endif
 }

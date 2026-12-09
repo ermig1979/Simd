@@ -336,7 +336,7 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizeLinear.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdTime.h">
@@ -860,7 +860,7 @@
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetScale.cpp">
       <Filter>Sve2\Synet\Scale</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdSve2SynetScale16b.cpp">
+    <ClCompile Include="..\..\src\Simd\SimdSve2SynetFloatScale.cpp">
       <Filter>Sve2\Synet\Scale</Filter>
     </ClCompile>
   </ItemGroup>

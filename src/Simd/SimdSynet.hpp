@@ -4214,9 +4214,9 @@ namespace Simd
 
     /*! @ingroup cpp_synet
 
-        \short The SynetScale16b class is a C++ wrapper of FP32/BF16 scale and bias.
+        \short The SynetFloatScale class is a C++ wrapper of FP32/BF16 scale and bias.
 
-        The class wraps C API functions ::SimdSynetScale16bInit and ::SimdSynetScale16bForward.
+        The class wraps C API functions ::SimdSynetFloatScaleInit and ::SimdSynetFloatScaleForward.
         It applies a per-channel affine transformation of FP32 or BF16 tensors. BF16 values are
         converted to FP32 before the operation and converted back after it when the corresponding
         tensor type is ::SimdTensorData16b. The context applies dst = src*norm + bias, dst = src*norm
@@ -4254,22 +4254,22 @@ namespace Simd
             std::vector<float> src(channels * spatial, 1.0f), dst(channels * spatial, 0.0f);
             std::vector<float> norm(channels, 0.5f), bias(channels, 0.1f);
 
-            Simd::SynetScale16b scale16b;
-            scale16b.Init(channels, spatial, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc, SimdTrue, SimdTrue);
-            if (scale16b.Enable())
-                scale16b.Forward((const uint8_t*)src.data(), norm.data(), bias.data(), (uint8_t*)dst.data());
+            Simd::SynetFloatScale floatScale;
+            floatScale.Init(channels, spatial, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc, SimdTrue, SimdTrue);
+            if (floatScale.Enable())
+                floatScale.Forward((const uint8_t*)src.data(), norm.data(), bias.data(), (uint8_t*)dst.data());
 
             return 0;
         }
         \endverbatim
     */
-    class SynetScale16b
+    class SynetFloatScale
     {
     public:
         /*!
-            Creates a new empty SynetScale16b class.
+            Creates a new empty SynetFloatScale class.
         */
-        SynetScale16b()
+        SynetFloatScale()
             : _context(NULL)
             , _channels(0)
             , _spatial(0)
@@ -4282,9 +4282,9 @@ namespace Simd
         }
 
         /*!
-            SynetScale16b class destructor. Releases internal context.
+            SynetFloatScale class destructor. Releases internal context.
         */
-        virtual ~SynetScale16b()
+        virtual ~SynetFloatScale()
         {
             Clear();
         }
@@ -4292,11 +4292,11 @@ namespace Simd
         /*!
             Initializes (or re-initializes) an FP32/BF16 scale and bias context.
 
-            Creates an internal context with using of function ::SimdSynetScale16bInit.
+            Creates an internal context with using of function ::SimdSynetFloatScaleInit.
             The context is recreated only if channel count, spatial size, tensor types,
             tensor format or norm/bias flags were changed.
 
-            \note This function is a C++ wrapper for function ::SimdSynetScale16bInit.
+            \note This function is a C++ wrapper for function ::SimdSynetFloatScaleInit.
 
             \param [in] channels - a number of channels in input and output tensors.
             \param [in] spatial - a spatial size (height*width) of input and output tensors.
@@ -4320,7 +4320,7 @@ namespace Simd
                 _format = format;
                 _norm = norm;
                 _bias = bias;
-                _context = SimdSynetScale16bInit(_channels, _spatial, _srcType, _dstType, _format, _norm, _bias);
+                _context = SimdSynetFloatScaleInit(_channels, _spatial, _srcType, _dstType, _format, _norm, _bias);
             }
         }
 
@@ -4341,7 +4341,7 @@ namespace Simd
             in the context created by Init() and converts between FP32 and BF16 according
             to the types stored in that context.
 
-            \note This function is a C++ wrapper for function ::SimdSynetScale16bForward.
+            \note This function is a C++ wrapper for function ::SimdSynetFloatScaleForward.
 
             \param [in] src - a pointer to input tensor data. Its type is defined by parameter srcType of Init().
             \param [in] norm - a pointer to FP32 array with per-channel scale coefficients. Can be NULL if norm flag is ::SimdFalse.
@@ -4351,7 +4351,7 @@ namespace Simd
         SIMD_INLINE void Forward(const uint8_t * src, const float * norm, const float * bias, uint8_t * dst)
         {
             if (_context)
-                SimdSynetScale16bForward(_context, src, norm, bias, dst);
+                SimdSynetFloatScaleForward(_context, src, norm, bias, dst);
         }
 
         /*!

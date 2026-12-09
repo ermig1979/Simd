@@ -1254,7 +1254,7 @@ namespace Test
         }
     }
 
-    static void TestSynetScale16b()
+    static void TestSynetFloatScale()
     {
         const size_t channels = 4, spatial = 16;
         const size_t size = channels * spatial;
@@ -1268,22 +1268,22 @@ namespace Test
             bias[i] = 0.1f * float(i);
         }
 
-        Simd::SynetScale16b scale16b;
-        scale16b.Init(channels, spatial, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc, SimdTrue, SimdTrue);
-        if (scale16b.Enable())
-            scale16b.Forward((const uint8_t*)src.data(), norm.data(), bias.data(), (uint8_t*)dst1.data());
+        Simd::SynetFloatScale floatScale;
+        floatScale.Init(channels, spatial, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc, SimdTrue, SimdTrue);
+        if (floatScale.Enable())
+            floatScale.Forward((const uint8_t*)src.data(), norm.data(), bias.data(), (uint8_t*)dst1.data());
 
-        void* context = SimdSynetScale16bInit(channels, spatial, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc, SimdTrue, SimdTrue);
+        void* context = SimdSynetFloatScaleInit(channels, spatial, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc, SimdTrue, SimdTrue);
         if (context)
         {
-            SimdSynetScale16bForward(context, (const uint8_t*)src.data(), norm.data(), bias.data(), (uint8_t*)dst2.data());
+            SimdSynetFloatScaleForward(context, (const uint8_t*)src.data(), norm.data(), bias.data(), (uint8_t*)dst2.data());
             SimdRelease(context);
         }
 
         for (size_t i = 0; i < dst1.size(); ++i)
         {
             if (dst1[i] != dst2[i])
-                std::cout << "TestSynetScale16b is failed at " << i << " : " << dst1[i] << " != " << dst2[i] << std::endl;
+                std::cout << "TestSynetFloatScale is failed at " << i << " : " << dst1[i] << " != " << dst2[i] << std::endl;
         }
     }
 #endif
@@ -1337,7 +1337,7 @@ namespace Test
         TestSynetMergedConvolution32f();
         TestSynetMergedConvolution16b();
         TestSynetQuantizedMergedConvolution();
-        TestSynetScale16b();
+        TestSynetFloatScale();
 #endif
     }
 }

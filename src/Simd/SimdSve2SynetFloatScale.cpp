@@ -21,7 +21,7 @@
 * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 * SOFTWARE.
 */
-#include "Simd/SimdSynetScale16b.h"
+#include "Simd/SimdSynetFloatScale.h"
 #include "Simd/SimdBFloat16.h"
 
 namespace Simd
@@ -41,26 +41,26 @@ namespace Simd
             return svreinterpret_f32_u32(svlsl_n_u32_x(mask, value, Base::Bf16::SHIFT));
         }
 
-        template<class S> SIMD_INLINE svfloat32_t LoadScale16b(const S* src, const svbool_t& mask);
+        template<class S> SIMD_INLINE svfloat32_t LoadFloatScale(const S* src, const svbool_t& mask);
 
-        template<> SIMD_INLINE svfloat32_t LoadScale16b(const float* src, const svbool_t& mask)
+        template<> SIMD_INLINE svfloat32_t LoadFloatScale(const float* src, const svbool_t& mask)
         {
             return svld1_f32(mask, src);
         }
 
-        template<> SIMD_INLINE svfloat32_t LoadScale16b(const uint16_t* src, const svbool_t& mask)
+        template<> SIMD_INLINE svfloat32_t LoadFloatScale(const uint16_t* src, const svbool_t& mask)
         {
             return BFloat16ToFloat32(svld1uh_u32(mask, src), mask);
         }
 
-        template<class D> SIMD_INLINE void StoreScale16b(svfloat32_t value, D* dst, const svbool_t& mask);
+        template<class D> SIMD_INLINE void StoreFloatScale(svfloat32_t value, D* dst, const svbool_t& mask);
 
-        template<> SIMD_INLINE void StoreScale16b(svfloat32_t value, float* dst, const svbool_t& mask)
+        template<> SIMD_INLINE void StoreFloatScale(svfloat32_t value, float* dst, const svbool_t& mask)
         {
             svst1_f32(mask, dst, value);
         }
 
-        template<> SIMD_INLINE void StoreScale16b(svfloat32_t value, uint16_t* dst, const svbool_t& mask)
+        template<> SIMD_INLINE void StoreFloatScale(svfloat32_t value, uint16_t* dst, const svbool_t& mask)
         {
             svst1h_u32(mask, dst, Float32ToBFloat16(value, mask));
         }
@@ -69,12 +69,12 @@ namespace Simd
 
         template<class S, class D> SIMD_INLINE void NormBias16bF(const S* src, const float* norm, const float* bias, D* dst, const svbool_t& mask)
         {
-            StoreScale16b(svmla_f32_x(mask, svld1_f32(mask, bias), LoadScale16b(src, mask), svld1_f32(mask, norm)), dst, mask);
+            StoreFloatScale(svmla_f32_x(mask, svld1_f32(mask, bias), LoadFloatScale(src, mask), svld1_f32(mask, norm)), dst, mask);
         }
 
         template<class S, class D> SIMD_INLINE void NormBias16bF(const S* src, svfloat32_t norm, svfloat32_t bias, D* dst, const svbool_t& mask)
         {
-            StoreScale16b(svmla_f32_x(mask, bias, LoadScale16b(src, mask), norm), dst, mask);
+            StoreFloatScale(svmla_f32_x(mask, bias, LoadFloatScale(src, mask), norm), dst, mask);
         }
 
         template<class S, class D> void SynetNormBias16b(const uint8_t* src8, size_t channels, size_t spatial, SimdTensorFormatType format, const float* norm, const float* bias, uint8_t* dst8)
@@ -112,12 +112,12 @@ namespace Simd
 
         template<class S, class D> SIMD_INLINE void Norm16bF(const S* src, const float* norm, D* dst, const svbool_t& mask)
         {
-            StoreScale16b(svmul_f32_x(mask, LoadScale16b(src, mask), svld1_f32(mask, norm)), dst, mask);
+            StoreFloatScale(svmul_f32_x(mask, LoadFloatScale(src, mask), svld1_f32(mask, norm)), dst, mask);
         }
 
         template<class S, class D> SIMD_INLINE void Norm16bF(const S* src, svfloat32_t norm, D* dst, const svbool_t& mask)
         {
-            StoreScale16b(svmul_f32_x(mask, LoadScale16b(src, mask), norm), dst, mask);
+            StoreFloatScale(svmul_f32_x(mask, LoadFloatScale(src, mask), norm), dst, mask);
         }
 
         template<class S, class D> void SynetNorm16b(const uint8_t* src8, size_t channels, size_t spatial, SimdTensorFormatType format, const float* norm, const float* bias, uint8_t* dst8)
@@ -154,12 +154,12 @@ namespace Simd
 
         template<class S, class D> SIMD_INLINE void Bias16bF(const S* src, const float* bias, D* dst, const svbool_t& mask)
         {
-            StoreScale16b(svadd_f32_x(mask, LoadScale16b(src, mask), svld1_f32(mask, bias)), dst, mask);
+            StoreFloatScale(svadd_f32_x(mask, LoadFloatScale(src, mask), svld1_f32(mask, bias)), dst, mask);
         }
 
         template<class S, class D> SIMD_INLINE void Bias16bF(const S* src, svfloat32_t bias, D* dst, const svbool_t& mask)
         {
-            StoreScale16b(svadd_f32_x(mask, LoadScale16b(src, mask), bias), dst, mask);
+            StoreFloatScale(svadd_f32_x(mask, LoadFloatScale(src, mask), bias), dst, mask);
         }
 
         template<class S, class D> void SynetBias16b(const uint8_t* src8, size_t channels, size_t spatial, SimdTensorFormatType format, const float* norm, const float* bias, uint8_t* dst8)
@@ -194,7 +194,7 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        template<class S, class D> static SynetScale16b::WorkerPtr GetScale16bWorker(SimdBool norm, SimdBool bias)
+        template<class S, class D> static SynetFloatScale::WorkerPtr GetFloatScaleWorker(SimdBool norm, SimdBool bias)
         {
             if (norm)
                 return bias ? SynetNormBias16b<S, D> : SynetNorm16b<S, D>;
@@ -202,23 +202,23 @@ namespace Simd
                 return bias ? SynetBias16b<S, D> : NULL;
         }
 
-        template<class S> static SynetScale16b::WorkerPtr GetScale16bWorker(SimdTensorDataType dType, SimdBool norm, SimdBool bias)
+        template<class S> static SynetFloatScale::WorkerPtr GetFloatScaleWorker(SimdTensorDataType dType, SimdBool norm, SimdBool bias)
         {
             switch (dType)
             {
-            case SimdTensorData32f: return GetScale16bWorker<S, float>(norm, bias);
-            case SimdTensorData16b: return GetScale16bWorker<S, uint16_t>(norm, bias);
+            case SimdTensorData32f: return GetFloatScaleWorker<S, float>(norm, bias);
+            case SimdTensorData16b: return GetFloatScaleWorker<S, uint16_t>(norm, bias);
             default:
                 return NULL;
             }
         }
 
-        static SynetScale16b::WorkerPtr GetScale16bWorker(SimdTensorDataType sType, SimdTensorDataType dType, SimdBool norm, SimdBool bias)
+        static SynetFloatScale::WorkerPtr GetFloatScaleWorker(SimdTensorDataType sType, SimdTensorDataType dType, SimdBool norm, SimdBool bias)
         {
             switch (sType)
             {
-            case SimdTensorData32f: return GetScale16bWorker<float>(dType, norm, bias);
-            case SimdTensorData16b: return GetScale16bWorker<uint16_t>(dType, norm, bias);
+            case SimdTensorData32f: return GetFloatScaleWorker<float>(dType, norm, bias);
+            case SimdTensorData16b: return GetFloatScaleWorker<uint16_t>(dType, norm, bias);
             default:
                 return NULL;
             }
@@ -226,21 +226,21 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        SynetScale16b::SynetScale16b(const Scale16bParam& p)
-            : Base::SynetScale16b(p)
+        SynetFloatScale::SynetFloatScale(const FloatScaleParam& p)
+            : Base::SynetFloatScale(p)
         {
-            _worker = GetScale16bWorker(p.sType, p.dType, p.norm, p.bias);
+            _worker = GetFloatScaleWorker(p.sType, p.dType, p.norm, p.bias);
         }
 
         //-------------------------------------------------------------------------------------------------
 
-        void* SynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias)
+        void* SynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias)
         {
-            Scale16bParam param(channels, spatial, srcType, dstType, format, norm, bias);
+            FloatScaleParam param(channels, spatial, srcType, dstType, format, norm, bias);
             if (!param.Valid())
                 return NULL;
-            if (SynetScale16b::Preferable(param))
-                return new SynetScale16b(param);
+            if (SynetFloatScale::Preferable(param))
+                return new SynetFloatScale(param);
             return NULL;
         }
     }

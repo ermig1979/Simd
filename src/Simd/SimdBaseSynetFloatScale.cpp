@@ -21,7 +21,7 @@
 * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 * SOFTWARE.
 */
-#include "Simd/SimdSynetScale16b.h"
+#include "Simd/SimdSynetFloatScale.h"
 #include "Simd/SimdSynetAdd16bCommon.h"
 
 namespace Simd
@@ -119,7 +119,7 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        template<class S, class D> static SynetScale16b::WorkerPtr GetScale16bWorker(SimdBool norm, SimdBool bias)
+        template<class S, class D> static SynetFloatScale::WorkerPtr GetFloatScaleWorker(SimdBool norm, SimdBool bias)
         {
             if (norm)
                 return bias ? SynetNormBias16b<S, D> : SynetNorm16b<S, D>;
@@ -127,23 +127,23 @@ namespace Simd
                 return bias ? SynetBias16b<S, D> : NULL;
         }
 
-        template<class S> static SynetScale16b::WorkerPtr GetScale16bWorker(SimdTensorDataType dType, SimdBool norm, SimdBool bias)
+        template<class S> static SynetFloatScale::WorkerPtr GetFloatScaleWorker(SimdTensorDataType dType, SimdBool norm, SimdBool bias)
         {
             switch (dType)
             {
-            case SimdTensorData32f: return GetScale16bWorker<S, float>(norm, bias);
-            case SimdTensorData16b: return GetScale16bWorker<S, uint16_t>(norm, bias);
+            case SimdTensorData32f: return GetFloatScaleWorker<S, float>(norm, bias);
+            case SimdTensorData16b: return GetFloatScaleWorker<S, uint16_t>(norm, bias);
             default:
                 return NULL;
             }
         }
 
-        static SynetScale16b::WorkerPtr GetScale16bWorker(SimdTensorDataType sType, SimdTensorDataType dType, SimdBool norm, SimdBool bias)
+        static SynetFloatScale::WorkerPtr GetFloatScaleWorker(SimdTensorDataType sType, SimdTensorDataType dType, SimdBool norm, SimdBool bias)
         {
             switch (sType)
             {
-            case SimdTensorData32f: return GetScale16bWorker<float>(dType, norm, bias);
-            case SimdTensorData16b: return GetScale16bWorker<uint16_t>(dType, norm, bias);
+            case SimdTensorData32f: return GetFloatScaleWorker<float>(dType, norm, bias);
+            case SimdTensorData16b: return GetFloatScaleWorker<uint16_t>(dType, norm, bias);
             default:
                 return NULL;
             }
@@ -151,32 +151,32 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        SynetScale16b::SynetScale16b(const Scale16bParam& p)
+        SynetFloatScale::SynetFloatScale(const FloatScaleParam& p)
             : _param(p)
             , _worker(NULL)
         {
-            _worker = GetScale16bWorker(p.sType, p.dType, p.norm, p.bias);
+            _worker = GetFloatScaleWorker(p.sType, p.dType, p.norm, p.bias);
         }
 
-        bool SynetScale16b::Preferable(const Scale16bParam& p)
+        bool SynetFloatScale::Preferable(const FloatScaleParam& p)
         {
             return true;
         }
 
-        void SynetScale16b::Forward(const uint8_t* src, const float* norm, const float* bias, uint8_t* dst)
+        void SynetFloatScale::Forward(const uint8_t* src, const float* norm, const float* bias, uint8_t* dst)
         {
             _worker(src, _param.channels, _param.spatial, _param.format, norm, bias, dst);
         }
 
         //-------------------------------------------------------------------------------------------------
 
-        void* SynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias)
+        void* SynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias)
         {
-            Scale16bParam param(channels, spatial, srcType, dstType, format, norm, bias);
+            FloatScaleParam param(channels, spatial, srcType, dstType, format, norm, bias);
             if (!param.Valid())
                 return NULL;
-            if (SynetScale16b::Preferable(param))
-                return new SynetScale16b(param);
+            if (SynetFloatScale::Preferable(param))
+                return new SynetFloatScale(param);
             return NULL;
         }
     }

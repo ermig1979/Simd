@@ -29,7 +29,7 @@
 #include "Test/TestRandom.h"
 #include "Test/TestOptions.h"
 
-#include "Simd/SimdSynetScale16b.h"
+#include "Simd/SimdSynetFloatScale.h"
 #include "Simd/SimdSynet.h"
 #include "Simd/SimdSve2.h"
 
@@ -157,14 +157,14 @@ namespace Test
 
     namespace
     {
-        struct FuncS16b
+        struct FuncFs
         {
             typedef void* (*FuncPtr)(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
 
             FuncPtr func;
             String desc;
 
-            FuncS16b(const FuncPtr& f, const String& d) : func(f), desc(d) {}
+            FuncFs(const FuncPtr& f, const String& d) : func(f), desc(d) {}
 
             void Update(size_t c, size_t s, SimdTensorDataType st, SimdTensorDataType dt, SimdTensorFormatType f, SimdBool n, SimdBool b)
             {
@@ -175,14 +175,14 @@ namespace Test
             void Call(void* context, const uint8_t* src, const float * norm, const float* bias, uint8_t* dst) const
             {
                 TEST_PERFORMANCE_TEST(desc);
-                ::SimdSynetScale16bForward(context, src, norm, bias, dst);
+                ::SimdSynetFloatScaleForward(context, src, norm, bias, dst);
             }
         };
     }
 
-#define FUNC_S16B(function) FuncS16b(function, #function)
+#define FUNC_FS(function) FuncFs(function, #function)
 
-    bool SynetScale16bAutoTest(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias, FuncS16b f1, FuncS16b f2)
+    bool SynetFloatScaleAutoTest(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias, FuncFs f1, FuncFs f2)
     {
         bool result = true;
 
@@ -241,7 +241,7 @@ namespace Test
         return result;
     }
 
-    bool SynetScale16bAutoTest(const FuncS16b& f1, const FuncS16b& f2)
+    bool SynetFloatScaleAutoTest(const FuncFs& f1, const FuncFs& f2)
     {
         bool result = true;
 
@@ -250,82 +250,82 @@ namespace Test
         const SimdBool t = SimdTrue, f = SimdFalse;
 
 #if 1
-        result = result && SynetScale16bAutoTest(16, 28 * 24, b16, b16, nhwc, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(16, 28 * 24, f32, b16, nhwc, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(16, 28 * 24, b16, b16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(16, 28 * 24, b16, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(16, 28 * 24, f32, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(16, 28 * 24, b16, b16, nchw, t, t, f1, f2);
 
-        result = result && SynetScale16bAutoTest(3, 112 * 96, b16, b16, nhwc, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(3, 112 * 96, b16, b16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(3, 112 * 96, b16, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(3, 112 * 96, b16, b16, nchw, t, t, f1, f2);
 
-        result = result && SynetScale16bAutoTest(3, 112 * 96, f32, b16, nhwc, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(8, 112 * 96, b16, b16, nhwc, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(8, 56 * 48, b16, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(3, 112 * 96, f32, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(8, 112 * 96, b16, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(8, 56 * 48, b16, b16, nhwc, t, t, f1, f2);
 
-        result = result && SynetScale16bAutoTest(3, 111 * 95, f32, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(3, 111 * 95, f32, b16, nhwc, t, t, f1, f2);
 
-        result = result && SynetScale16bAutoTest(3, 112 * 96, f32, b16, nchw, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(8, 112 * 96, b16, b16, nchw, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(8, 56 * 48, b16, b16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(3, 112 * 96, f32, b16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(8, 112 * 96, b16, b16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(8, 56 * 48, b16, b16, nchw, t, t, f1, f2);
 
-        result = result && SynetScale16bAutoTest(17, 29 * 23, b16, f32, nhwc, t, f, f1, f2);
-        result = result && SynetScale16bAutoTest(17, 29 * 23, f32, b16, nhwc, f, t, f1, f2);
-        result = result && SynetScale16bAutoTest(17, 29 * 23, b16, f32, nchw, t, f, f1, f2);
-        result = result && SynetScale16bAutoTest(17, 29 * 23, f32, b16, nchw, f, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(17, 29 * 23, b16, f32, nhwc, t, f, f1, f2);
+        result = result && SynetFloatScaleAutoTest(17, 29 * 23, f32, b16, nhwc, f, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(17, 29 * 23, b16, f32, nchw, t, f, f1, f2);
+        result = result && SynetFloatScaleAutoTest(17, 29 * 23, f32, b16, nchw, f, t, f1, f2);
 
 #endif
 
 #if 0
-        result = result && SynetScale16bAutoTest(224, 144, f32, f32, nhwc, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(224, 144, f32, b16, nhwc, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(224, 144, b16, f32, nhwc, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(224, 144, b16, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(224, 144, f32, f32, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(224, 144, f32, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(224, 144, b16, f32, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(224, 144, b16, b16, nhwc, t, t, f1, f2);
 
-        result = result && SynetScale16bAutoTest(224, 144, f32, f32, nchw, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(224, 144, f32, b16, nchw, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(224, 144, b16, f32, nchw, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(224, 144, b16, b16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(224, 144, f32, f32, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(224, 144, f32, b16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(224, 144, b16, f32, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(224, 144, b16, b16, nchw, t, t, f1, f2);
 
-        result = result && SynetScale16bAutoTest(333, 555, b16, b16, nhwc, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(333, 443, f32, b16, nchw, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(333, 443, b16, b16, nchw, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(333, 443, f32, b16, nhwc, t, t, f1, f2);
-        result = result && SynetScale16bAutoTest(333, 225, b16, f32, nhwc, t, f, f1, f2);
-        result = result && SynetScale16bAutoTest(333, 225, b16, f32, nhwc, f, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(333, 555, b16, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(333, 443, f32, b16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(333, 443, b16, b16, nchw, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(333, 443, f32, b16, nhwc, t, t, f1, f2);
+        result = result && SynetFloatScaleAutoTest(333, 225, b16, f32, nhwc, t, f, f1, f2);
+        result = result && SynetFloatScaleAutoTest(333, 225, b16, f32, nhwc, f, t, f1, f2);
 #endif
 
         return result;
     }
 
-    bool SynetScale16bAutoTest(const Options & options)
+    bool SynetFloatScaleAutoTest(const Options & options)
     {
         bool result = true;
 
         if (TestBase(options))
-            result = result && SynetScale16bAutoTest(FUNC_S16B(Simd::Base::SynetScale16bInit), FUNC_S16B(SimdSynetScale16bInit));
+            result = result && SynetFloatScaleAutoTest(FUNC_FS(Simd::Base::SynetFloatScaleInit), FUNC_FS(SimdSynetFloatScaleInit));
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options))
-            result = result && SynetScale16bAutoTest(FUNC_S16B(Simd::Sse41::SynetScale16bInit), FUNC_S16B(SimdSynetScale16bInit));
+            result = result && SynetFloatScaleAutoTest(FUNC_FS(Simd::Sse41::SynetFloatScaleInit), FUNC_FS(SimdSynetFloatScaleInit));
 #endif 
 
 #ifdef SIMD_AVX2_ENABLE
         if (Simd::Avx2::Enable && TestAvx2(options))
-            result = result && SynetScale16bAutoTest(FUNC_S16B(Simd::Avx2::SynetScale16bInit), FUNC_S16B(SimdSynetScale16bInit));
+            result = result && SynetFloatScaleAutoTest(FUNC_FS(Simd::Avx2::SynetFloatScaleInit), FUNC_FS(SimdSynetFloatScaleInit));
 #endif 
 
 #ifdef SIMD_AVX512BW_ENABLE
         if (Simd::Avx512bw::Enable && TestAvx512bw(options))
-            result = result && SynetScale16bAutoTest(FUNC_S16B(Simd::Avx512bw::SynetScale16bInit), FUNC_S16B(SimdSynetScale16bInit));
+            result = result && SynetFloatScaleAutoTest(FUNC_FS(Simd::Avx512bw::SynetFloatScaleInit), FUNC_FS(SimdSynetFloatScaleInit));
 #endif
 
 #ifdef SIMD_NEON_ENABLE
         if (Simd::Neon::Enable && TestNeon(options))
-            result = result && SynetScale16bAutoTest(FUNC_S16B(Simd::Neon::SynetScale16bInit), FUNC_S16B(SimdSynetScale16bInit));
+            result = result && SynetFloatScaleAutoTest(FUNC_FS(Simd::Neon::SynetFloatScaleInit), FUNC_FS(SimdSynetFloatScaleInit));
 #endif
 
 #ifdef SIMD_SVE2_ENABLE
         if (Simd::Sve2::Enable && TestSve2(options))
-            result = result && SynetScale16bAutoTest(FUNC_S16B(Simd::Sve2::SynetScale16bInit), FUNC_S16B(SimdSynetScale16bInit));
+            result = result && SynetFloatScaleAutoTest(FUNC_FS(Simd::Sve2::SynetFloatScaleInit), FUNC_FS(SimdSynetFloatScaleInit));
 #endif
 
         return result;
