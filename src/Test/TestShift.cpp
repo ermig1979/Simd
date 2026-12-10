@@ -92,6 +92,8 @@ namespace Test
         for (int i = 0; i < 4; ++i)
             result = result && ShiftAutoTest(format, width, height, x0 + i * dx, y0 + i * dy, i * 3, f1, f2);
 
+        result = result && ShiftAutoTest(format, width, height, -double(width) - 0.5, -double(height) - 0.5, 0, f1, f2);
+
         return result;
     }
 
