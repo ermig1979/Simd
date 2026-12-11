@@ -355,9 +355,6 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetActivation.cpp">
       <Filter>Avx2\Synet\Other</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx2SynetAdd.cpp">
-      <Filter>Avx2\Synet\Other</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetMath.cpp">
       <Filter>Avx2\Synet\Math</Filter>
     </ClCompile>

@@ -475,9 +475,6 @@
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetFloatScale.cpp">
       <Filter>Neon\Synet\Scale</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdNeonSynetAdd.cpp">
-      <Filter>Neon\Synet\Math</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetFloatBinaryOperation.cpp">
       <Filter>Neon\Synet\Other</Filter>
     </ClCompile>

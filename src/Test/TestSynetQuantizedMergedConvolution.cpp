@@ -131,7 +131,8 @@ namespace Test
             if (p.add)
             {
                 io[4].Clone(io[3]);
-                SimdSynetAddBias(io[0].Data(), io[0].Size(), 1, io[4].Data(), SimdTensorFormatNhwc);
+                for (size_t i = 0; i < io[0].Size(); ++i)
+                    io[4].Data()[i] += io[0].Data()[i];
             }
             return true;
         }

@@ -23,6 +23,7 @@
 */
 #include "Simd/SimdSynetConvolution32f.h"
 #include "Simd/SimdExtract.h"
+#include "Simd/SimdMemory.h"
 #include "Simd/SimdStore.h"
 #include "Simd/SimdSynet.h"
 #include "Simd/SimdNeon.h"
@@ -35,13 +36,106 @@ namespace Simd
 #if defined(SIMD_NEON_ENABLE) && defined(SIMD_SYNET_ENABLE)   
     namespace Neon
     {
+        template <bool align> static SIMD_INLINE void AddBias(const float * bias, float * dst)
+        {
+            Store<align>(dst, vaddq_f32(Load<align>(dst), Load<align>(bias)));
+        }
+
+        template <bool align> static SIMD_INLINE void AddBias(float32x4_t bias, float * dst)
+        {
+            Store<align>(dst, vaddq_f32(Load<align>(dst), bias));
+        }
+
+        template <bool align> static void AddBiasNchw(const float * bias, size_t channels, size_t spatial, float * dst)
+        {
+            if (align)
+                assert(Aligned(spatial, F) && Aligned(dst));
+
+            size_t aligned = AlignLo(spatial, QF);
+            size_t partial = AlignLo(spatial, F);
+            for (size_t c = 0; c < channels; ++c)
+            {
+                size_t s = 0;
+                if (partial)
+                {
+                    float32x4_t _bias = vdupq_n_f32(bias[c]);
+                    for (; s < aligned; s += QF)
+                    {
+                        AddBias<align>(_bias, dst + s + F * 0);
+                        AddBias<align>(_bias, dst + s + F * 1);
+                        AddBias<align>(_bias, dst + s + F * 2);
+                        AddBias<align>(_bias, dst + s + F * 3);
+                    }
+                    for (; s < partial; s += F)
+                        AddBias<align>(_bias, dst + s);
+                }
+                for (; s < spatial; ++s)
+                    dst[s] += bias[c];
+                dst += spatial;
+            }
+        }
+
+        static SIMD_INLINE void AddBiasNchw(const float * bias, size_t channels, size_t spatial, float * dst)
+        {
+            if (Aligned(spatial, F) && Aligned(dst))
+                AddBiasNchw<true>(bias, channels, spatial, dst);
+            else
+                AddBiasNchw<false>(bias, channels, spatial, dst);
+        }
+
+        template <bool align> static void AddBiasNhwc(const float * bias, size_t channels, size_t spatial, float * dst)
+        {
+            if (align)
+                assert(Aligned(channels, F) && Aligned(bias) && Aligned(dst));
+
+            size_t aligned = AlignLo(channels, QF);
+            size_t partial = AlignLo(channels, F);
+            for (size_t s = 0; s < spatial; ++s)
+            {
+                size_t c = 0;
+                if (partial)
+                {
+                    for (; c < aligned; c += QF)
+                    {
+                        AddBias<align>(bias + c + F * 0, dst + c + F * 0);
+                        AddBias<align>(bias + c + F * 1, dst + c + F * 1);
+                        AddBias<align>(bias + c + F * 2, dst + c + F * 2);
+                        AddBias<align>(bias + c + F * 3, dst + c + F * 3);
+                    }
+                    for (; c < partial; c += F)
+                        AddBias<align>(bias + c, dst + c);
+                }
+                for (; c < channels; ++c)
+                    dst[c] += bias[c];
+                dst += channels;
+            }
+        }
+
+        static SIMD_INLINE void AddBiasNhwc(const float * bias, size_t channels, size_t spatial, float * dst)
+        {
+            if (Aligned(bias) && Aligned(channels, F) && Aligned(dst))
+                AddBiasNhwc<true>(bias, channels, spatial, dst);
+            else
+                AddBiasNhwc<false>(bias, channels, spatial, dst);
+        }
+
+        static void AddBias(const float * bias, size_t channels, size_t spatial, float * dst, SimdTensorFormatType format)
+        {
+            if (Base::NchwCompatible(channels, spatial, format))
+                AddBiasNchw(bias, channels, spatial, dst);
+            else if (Base::NhwcCompatible(channels, spatial, format))
+                AddBiasNhwc(bias, channels, spatial, dst);
+            else
+                assert(0);
+        }
+
         void ConvolutionBiasAndActivation(const float * bias, size_t count, size_t size, ::SimdConvolutionActivationType activation, const float * params, ::SimdBool trans, float * dst)
         {
             size_t aligned = trans ? AlignLo(count, F) : AlignLo(size, F);
             if (activation == ::SimdConvolutionActivationIdentity)
             {
                 if (bias)
-                    Neon::SynetAddBias(bias, count, size, dst, (SimdTensorFormatType)trans);
+                    AddBias(bias, count, size, dst, (SimdTensorFormatType)trans);
             }
             else if (activation == ::SimdConvolutionActivationRelu)
             {

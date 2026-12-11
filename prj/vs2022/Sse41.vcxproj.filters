@@ -424,9 +424,6 @@
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetActivation.cpp">
       <Filter>Sse41\Synet\Other</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdSse41SynetAdd.cpp">
-      <Filter>Sse41\Synet\Other</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetMath.cpp">
       <Filter>Sse41\Synet\Math</Filter>
     </ClCompile>

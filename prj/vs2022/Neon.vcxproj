@@ -99,7 +99,6 @@
     <ClCompile Include="..\..\src\Simd\SimdNeonStretchGray2x2.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynet.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetActivation.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdNeonSynetAdd.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetDynamicQuantizedInnerProduct16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetDynamicQuantizedInnerProduct16bGemmV0.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonSynetDynamicQuantizedInnerProduct32f.cpp" />
