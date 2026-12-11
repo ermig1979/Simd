@@ -105,7 +105,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Initializes an FP32 deconvolution context. </p>
-<p >The function validates deconvolution parameters and chooses a suitable implementation (GEMM-based or NHWC direct 2x2 when available). It supports FP32 source and destination tensors with matching NCHW format, or matching NHWC format. The destination spatial size must match deconvolution parameters: </p><pre class="fragment">dstH = strideY*(srcH - 1) + dilationY*(kernelY - 1) + 1 - padY - padH
+<p >The function validates deconvolution parameters and chooses a suitable implementation (GEMM-based or NHWC direct 2x2 when available). It supports FP32 source and destination tensors with matching NCHW or NHWC format. The destination spatial size must match deconvolution parameters: </p><pre class="fragment">dstH = strideY*(srcH - 1) + dilationY*(kernelY - 1) + 1 - padY - padH
 dstW = strideX*(srcW - 1) + dilationX*(kernelX - 1) + 1 - padX - padW
 </pre><p >A created context stores tensor shape, format, deconvolution geometry, group count, activation type and compatibility flags. Weights, bias and activation parameters are attached later by <a class="el" href="group__synet__deconvolution__fp32.html#ga84c49be88db5c6ca7a556e21096b6ca6" title="Sets weights, bias and activation parameters for FP32 deconvolution.">SimdSynetDeconvolution32fSetParams</a>.</p>
 <dl class="section note"><dt>Note</dt><dd>This function has a C++ wrapper: <a class="el" href="class_simd_1_1_synet_deconvolution32f.html" title="The SynetDeconvolution32f class is a C++ wrapper of FP32 deconvolution (transposed convolution).">Simd::SynetDeconvolution32f</a>.</dd></dl>
