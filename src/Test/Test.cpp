@@ -300,7 +300,6 @@ namespace Test
     TEST_ADD_GROUP_A0(StretchGray2x2);
 
 #if defined(SIMD_SYNET_ENABLE)
-    TEST_ADD_GROUP_A0(SynetAddBias);
     TEST_ADD_GROUP_A0(SynetAddVectorMultipliedByValue);
     TEST_ADD_GROUP_A0(SynetFloatBinaryOperation);
 

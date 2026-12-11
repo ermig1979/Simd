@@ -36,13 +36,84 @@ namespace Simd
 #if defined(SIMD_AVX2_ENABLE) && defined(SIMD_SYNET_ENABLE)  
     namespace Avx2
     {
+        static SIMD_INLINE void AddBias(const float * bias, float * dst)
+        {
+            _mm256_storeu_ps(dst, _mm256_add_ps(_mm256_loadu_ps(dst), _mm256_loadu_ps(bias)));
+        }
+
+        static SIMD_INLINE void AddBias(__m256 bias, float * dst)
+        {
+            _mm256_storeu_ps(dst, _mm256_add_ps(_mm256_loadu_ps(dst), bias));
+        }
+
+        static void AddBiasNchw(const float * bias, size_t channels, size_t spatial, float * dst)
+        {
+            size_t aligned = AlignLo(spatial, QF);
+            size_t partial = AlignLo(spatial, F);
+            for (size_t c = 0; c < channels; ++c)
+            {
+                size_t s = 0;
+                if (partial)
+                {
+                    __m256 _bias = _mm256_set1_ps(bias[c]);
+                    for (; s < aligned; s += QF)
+                    {
+                        AddBias(_bias, dst + s + F * 0);
+                        AddBias(_bias, dst + s + F * 1);
+                        AddBias(_bias, dst + s + F * 2);
+                        AddBias(_bias, dst + s + F * 3);
+                    }
+                    for (; s < partial; s += F)
+                        AddBias(_bias, dst + s);
+                }
+                for (; s < spatial; ++s)
+                    dst[s] += bias[c];
+                dst += spatial;
+            }
+        }
+
+        static void AddBiasNhwc(const float * bias, size_t channels, size_t spatial, float * dst)
+        {
+            size_t aligned = AlignLo(channels, QF);
+            size_t partial = AlignLo(channels, F);
+            for (size_t s = 0; s < spatial; ++s)
+            {
+                size_t c = 0;
+                if (partial)
+                {
+                    for (; c < aligned; c += QF)
+                    {
+                        AddBias(bias + c + F * 0, dst + c + F * 0);
+                        AddBias(bias + c + F * 1, dst + c + F * 1);
+                        AddBias(bias + c + F * 2, dst + c + F * 2);
+                        AddBias(bias + c + F * 3, dst + c + F * 3);
+                    }
+                    for (; c < partial; c += F)
+                        AddBias(bias + c, dst + c);
+                }
+                for (; c < channels; ++c)
+                    dst[c] += bias[c];
+                dst += channels;
+            }
+        }
+
+        static void AddBias(const float * bias, size_t channels, size_t spatial, float * dst, SimdTensorFormatType format)
+        {
+            if (Base::NchwCompatible(channels, spatial, format))
+                AddBiasNchw(bias, channels, spatial, dst);
+            else if (Base::NhwcCompatible(channels, spatial, format))
+                AddBiasNhwc(bias, channels, spatial, dst);
+            else
+                assert(0);
+        }
+
         void ConvolutionBiasAndActivation(const float * bias, size_t count, size_t size, ::SimdConvolutionActivationType activation, const float * params, ::SimdBool trans, float * dst)
         {
             size_t aligned = trans ? AlignLo(count, F) : AlignLo(size, F);
             if (activation == ::SimdConvolutionActivationIdentity)
             {
                 if (bias)
-                    SynetAddBias(bias, count, size, dst, (SimdTensorFormatType)trans);
+                    AddBias(bias, count, size, dst, (SimdTensorFormatType)trans);
             }
             else if (activation == ::SimdConvolutionActivationRelu)
             {

@@ -361,9 +361,6 @@
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetActivation.cpp">
       <Filter>Base\Synet\Other</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdBaseSynetAdd.cpp">
-      <Filter>Base\Synet\Other</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetMath.cpp">
       <Filter>Base\Synet\Math</Filter>
     </ClCompile>
