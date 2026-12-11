@@ -56,9 +56,6 @@ Functions</h2></td></tr>
 <tr class="memitem:gac6798e20ecf41fd078b0b2ed6f6b9c4d"><td class="memItemLeft" align="right" valign="top">SIMD_API void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__synet__scale.html#gac6798e20ecf41fd078b0b2ed6f6b9c4d">SimdSynetFloatScaleForward</a> (void *context, const uint8_t *src, const float *norm, const float *bias, uint8_t *dst)</td></tr>
 <tr class="memdesc:gac6798e20ecf41fd078b0b2ed6f6b9c4d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs forward propagation of FP32/BF16/FP16 scale and bias algorithm.  <a href="group__synet__scale.html#gac6798e20ecf41fd078b0b2ed6f6b9c4d">More...</a><br /></td></tr>
 <tr class="separator:gac6798e20ecf41fd078b0b2ed6f6b9c4d"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:gabc8343dd3ac8df5b53706258b062b1af"><td class="memItemLeft" align="right" valign="top">SIMD_API void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__synet__scale.html#gabc8343dd3ac8df5b53706258b062b1af">SimdSynetScaleLayerForward</a> (const float *src, const float *scale, const float *bias, size_t channels, size_t height, size_t width, float *dst, <a class="el" href="group__synet__types.html#ga9d571aa9489cf536d4df8eef93aebc6f">SimdTensorFormatType</a> format, <a class="el" href="group__synet__types.html#ga3c885cc5d2f09e6d18834f67d91f168d">SimdSynetCompatibilityType</a> compatibility)</td></tr>
-<tr class="memdesc:gabc8343dd3ac8df5b53706258b062b1af"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs forward propagation of FP32 ScaleLayer.  <a href="group__synet__scale.html#gabc8343dd3ac8df5b53706258b062b1af">More...</a><br /></td></tr>
-<tr class="separator:gabc8343dd3ac8df5b53706258b062b1af"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <p >Functions to accelerate layer scale in <a href="http://github.com/ermig1979/Synet">Synet Framework</a>. </p>
@@ -193,97 +190,6 @@ dst = ConvertFromFloat(value);
     <tr><td class="paramdir">[in]</td><td class="paramname">norm</td><td>- a pointer to FP32 array with per-channel scale coefficients. Can be NULL if norm flag is <a class="el" href="group__c__types.html#gga128437633efebd89ca4bde565dcf5627a2b00d0a530b75b6ff7c3a2483e56164c">SimdFalse</a>. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">bias</td><td>- a pointer to FP32 array with per-channel bias coefficients. Can be NULL if bias flag is <a class="el" href="group__c__types.html#gga128437633efebd89ca4bde565dcf5627a2b00d0a530b75b6ff7c3a2483e56164c">SimdFalse</a>. </td></tr>
     <tr><td class="paramdir">[out]</td><td class="paramname">dst</td><td>- a pointer to output tensor data. Its type is defined by parameter dstType of <a class="el" href="group__synet__scale.html#gaad8bf67c38cecd92750c614ec8761e3f" title="Initializes FP32/BF16/FP16 scale and bias algorithm.">SimdSynetFloatScaleInit</a>. </td></tr>
-  </table>
-  </dd>
-</dl>
-
-</div>
-</div>
-<a id="gabc8343dd3ac8df5b53706258b062b1af" name="gabc8343dd3ac8df5b53706258b062b1af"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#gabc8343dd3ac8df5b53706258b062b1af">&#9670;&#160;</a></span>SimdSynetScaleLayerForward()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">void SimdSynetScaleLayerForward </td>
-          <td>(</td>
-          <td class="paramtype">const float *&#160;</td>
-          <td class="paramname"><em>src</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const float *&#160;</td>
-          <td class="paramname"><em>scale</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const float *&#160;</td>
-          <td class="paramname"><em>bias</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t&#160;</td>
-          <td class="paramname"><em>channels</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t&#160;</td>
-          <td class="paramname"><em>height</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t&#160;</td>
-          <td class="paramname"><em>width</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">float *&#160;</td>
-          <td class="paramname"><em>dst</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype"><a class="el" href="group__synet__types.html#ga9d571aa9489cf536d4df8eef93aebc6f">SimdTensorFormatType</a>&#160;</td>
-          <td class="paramname"><em>format</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype"><a class="el" href="group__synet__types.html#ga3c885cc5d2f09e6d18834f67d91f168d">SimdSynetCompatibilityType</a>&#160;</td>
-          <td class="paramname"><em>compatibility</em>&#160;</td>
-        </tr>
-        <tr>
-          <td></td>
-          <td>)</td>
-          <td></td><td></td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>Performs forward propagation of FP32 ScaleLayer. </p>
-<p >Algorithm's details (example for NCHW tensor format): </p><pre class="fragment">for(c = 0; c &lt; channels; ++c)
-    for(h = 0; h &lt; height; ++h)
-        for(w = 0; w &lt; width; ++w)
-            dst[(c*height + h)*width + w] = src[(c*height + h)*width + w]*scale[c] + (bias ? bias[c] : 0);
-</pre><dl class="section note"><dt>Note</dt><dd>This function is used in <a href="http://github.com/ermig1979/Synet">Synet Framework</a>.</dd></dl>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramdir">[in]</td><td class="paramname">src</td><td>- a pointer to the 32-bit float array with input image tensor. The size of the array is equal to channels*height*width. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">scale</td><td>- a pointer to the 32-bit float array with scale coefficients. The size of the array is equal to channels. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">bias</td><td>- a pointer to the 32-bit float array with bias coefficients. The size of the array is equal to channels. Can be NULL. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">channels</td><td>- a number of channels in the (input/output) image tensor. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">height</td><td>- a height of (input/output) image tensor. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">width</td><td>- a width of (input/output) image tensor. </td></tr>
-    <tr><td class="paramdir">[out]</td><td class="paramname">dst</td><td>- a pointer to the 32-bit float array with output image tensor. The size of the array is equal to channels*height*width. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">format</td><td>- a format of input and output image tensors. It can be <a class="el" href="group__synet__types.html#gga9d571aa9489cf536d4df8eef93aebc6faaeeae755f5e809ea4fd78ef46b40a59c">SimdTensorFormatNchw</a> or <a class="el" href="group__synet__types.html#gga9d571aa9489cf536d4df8eef93aebc6fafe947d77906acfc903ad6a513d6055fd">SimdTensorFormatNhwc</a>. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">compatibility</td><td>- reserved compatibility flags. Current implementation does not use this parameter. </td></tr>
   </table>
   </dd>
 </dl>

@@ -460,9 +460,6 @@
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetGridSample2d32fBlZ.cpp">
       <Filter>Sse41\Synet\GridSample</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdSse41SynetScale.cpp">
-      <Filter>Sse41\Synet\Scale</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetFloatScale.cpp">
       <Filter>Sse41\Synet\Scale</Filter>
     </ClCompile>

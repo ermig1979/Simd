@@ -153,7 +153,6 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetQuantizedScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetQuantizedShuffle.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetQuantizeLinear.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetFloatScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetSoftmax16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetSoftmax32f.cpp" />
