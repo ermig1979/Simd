@@ -169,9 +169,6 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetPermute.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetScale.cpp">
-      <Filter>Avx512bw\Synet\Other</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetFloatScale.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>

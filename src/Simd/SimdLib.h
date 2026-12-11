@@ -590,9 +590,9 @@ typedef enum
     quantized multiplication/range policy, and the BF16/FP16 fields request use of reduced-precision
     formats. Masks are provided to extract each field.
 
-    This type is used in functions such as ::SimdSynetScaleLayerForward,
-    ::SimdSynetConvert32fTo8u, ::SimdSynetConvert8uTo32f,
-    ::SimdSynetConvolution16bInit and ::SimdSynetMergedConvolution16bInit.
+    This type is used in functions such as ::SimdSynetConvert32fTo8u,
+    ::SimdSynetConvert8uTo32f, ::SimdSynetConvolution16bInit and
+    ::SimdSynetMergedConvolution16bInit.
 */
 typedef enum
 {
@@ -9268,34 +9268,6 @@ extern "C"
         \param [out] dst - a pointer to output tensor data. Its type is defined by parameter dstType of ::SimdSynetFloatScaleInit.
     */
     SIMD_API void SimdSynetFloatScaleForward(void* context, const uint8_t* src, const float *norm, const float * bias, uint8_t* dst);
-
-    /*! @ingroup synet_scale
-
-        \fn void SimdSynetScaleLayerForward(const float * src, const float * scale, const float * bias, size_t channels, size_t height, size_t width, float * dst, SimdTensorFormatType format, SimdSynetCompatibilityType compatibility);
-
-        \short Performs forward propagation of FP32 ScaleLayer.
-
-        Algorithm's details (example for NCHW tensor format):
-        \verbatim
-        for(c = 0; c < channels; ++c)
-            for(h = 0; h < height; ++h)
-                for(w = 0; w < width; ++w)
-                    dst[(c*height + h)*width + w] = src[(c*height + h)*width + w]*scale[c] + (bias ? bias[c] : 0);
-        \endverbatim
-
-        \note This function is used in <a href="http://github.com/ermig1979/Synet">Synet Framework</a>.
-
-        \param [in] src - a pointer to the 32-bit float array with input image tensor. The size of the array is equal to channels*height*width.
-        \param [in] scale - a pointer to the 32-bit float array with scale coefficients. The size of the array is equal to channels.
-        \param [in] bias - a pointer to the 32-bit float array with bias coefficients. The size of the array is equal to channels. Can be NULL.
-        \param [in] channels - a number of channels in the (input/output) image tensor.
-        \param [in] height - a height of (input/output) image tensor.
-        \param [in] width - a width of (input/output) image tensor.
-        \param [out] dst - a pointer to the 32-bit float array with output image tensor. The size of the array is equal to channels*height*width.
-        \param [in] format - a format of input and output image tensors. It can be ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc.
-        \param [in] compatibility - reserved compatibility flags. Current implementation does not use this parameter.
-    */
-    SIMD_API void SimdSynetScaleLayerForward(const float * src, const float * scale, const float * bias, size_t channels, size_t height, size_t width, float * dst, SimdTensorFormatType format, SimdSynetCompatibilityType compatibility);
 
     /*! @ingroup synet_conversion
 

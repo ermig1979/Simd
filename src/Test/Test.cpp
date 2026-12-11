@@ -391,7 +391,6 @@ namespace Test
     TEST_ADD_GROUP_A0(SynetDequantizeLinear);
     TEST_ADD_GROUP_A0(SynetQuantizeLinear);
 
-    TEST_ADD_GROUP_A0(SynetScaleLayerForward);
     TEST_ADD_GROUP_A0(SynetFloatScale);
 
     TEST_ADD_GROUP_A0(SynetSoftmax32f);

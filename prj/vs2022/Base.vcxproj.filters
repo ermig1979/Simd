@@ -445,9 +445,6 @@
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetConvolution16bNhwcGemmV2.cpp">
       <Filter>Base\Synet\Convolution</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdBaseSynetScale.cpp">
-      <Filter>Base\Synet\Scale</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetFloatScale.cpp">
       <Filter>Base\Synet\Scale</Filter>
     </ClCompile>

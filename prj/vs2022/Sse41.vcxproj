@@ -154,7 +154,6 @@
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetQuantizedScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetQuantizedShuffle.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetQuantizeLinear.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdSse41SynetScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetFloatScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetSoftmax16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSse41SynetSoftmax32f.cpp" />
