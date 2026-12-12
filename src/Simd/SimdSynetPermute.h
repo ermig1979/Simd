@@ -57,10 +57,12 @@ namespace Simd
                 if (count < 2 || count > CountMax)
                     return false;
                 int permute = 0;
+                size_t used = 0;
                 for (size_t i = 0; i < count; ++i)
                 {
-                    if (order[i] >= count || shape[i] == 0)
+                    if (order[i] >= count || shape[i] == 0 || (used & (size_t(1) << order[i])))
                         return false;
+                    used |= size_t(1) << order[i];
                     if (order[i] != i && shape[order[i]] != 1)
                         permute++;
                 }
