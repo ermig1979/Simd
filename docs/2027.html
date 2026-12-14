@@ -87,6 +87,10 @@
  <li>Tests for NHWC grouped case of SynetDeconvolution32f framework.</li>
  <li>FP16 tests of SynetFloatScale framework.</li>
 </ul>
+<h5>Bug fixing</h5>
+<ul>
+ <li>Help message of the test application: parameter -de (bit 32 is AVX-512BF16, bit 64 is AMX-BF16, bit 4 also disables SVE2), parameter -wt (the thread count is at least 1 and at most the hardware thread count), and parameter -ts (a minimum execution time in seconds; 0 prints nothing).</li>
+</ul>
 <h5>Removing</h5>
 <ul>
  <li>Tests for verifying functionality of SynetAdd16b framework.</li>
@@ -104,6 +108,11 @@
 <h5>Improving</h5>
 <ul>
  <li>Rules and best practices in AGENTS.md (SIMD dispatch and unaligned paths, tails, FP16 and BF16, kernel selection, SVE2, image bounds, tests, and release notes), drawn from library changes of June-December 2026.</li>
+ <li>Overview in README.md and Doxygen (wording, folder list, CMake options SIMD_FUZZ and SIMD_AMX_EMULATE, AMX-BF16 also enabling AVX-512FP16 and AVX-512BF16, dependencies between the AVX-512 options, SIMD_HIDE ignored when tests are built, Python wrapper, fuzzing-target build, and vcpkg).</li>
+</ul>
+<h5>Bug fixing</h5>
+<ul>
+ <li>Test command line in README.md and the Doxygen overview: the include filter is -fi, -wt does not treat -1 as every core, -de bit 32 is AVX-512BF16 and bit 64 is AMX-BF16, and -ts is a minimum execution time in seconds.</li>
 </ul>
 
 <a href="#HOME">Home</a> 
