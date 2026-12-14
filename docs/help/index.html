@@ -44,116 +44,135 @@ $(function() {
 <div class="contents">
 <div class="textblock"><h1><a class="anchor" id="s0"></a>
 Introduction</h1>
-<p >The <b>Simd Library</b> is a free open source image processing library and machine learning, designed for C and C++ programmers. It provides many useful high performance algorithms for image processing and machine learning such as: pixel format conversion, image scaling and filtration, extraction of statistic information from images, motion detection, neural network.</p>
-<p >The algorithms are optimized with using of different SIMD CPU extensions. In particular the library supports following CPU extensions: SSE, AVX, AVX-512 and AMX for x86/x64, NEON, SVE, SVE2 for ARM.</p>
-<p >The Simd Library has C API and also contains useful C++ classes and functions to facilitate access to C API. The library supports dynamic and static linking, 32-bit and 64-bit Windows and Linux, MSVS, G++ and Clang compilers, MSVS project and CMake build systems.</p>
+<p >The <b>Simd Library</b> is a free open source image processing and machine learning library for C and C++ programmers. It provides high-performance algorithms for pixel format conversion, image scaling and filtration, image statistics, motion detection, and neural network inference.</p>
+<p >The algorithms are optimized with SIMD CPU extensions. In particular, the library supports SSE, AVX, AVX-512, and AMX on x86/x64, and NEON, SVE, and SVE2 on ARM.</p>
+<p >The Simd Library has a C API and C++ classes and functions that wrap it. It supports dynamic and static linking, 32-bit and 64-bit Windows and Linux, Microsoft Visual Studio, G++, and Clang, and both Visual Studio projects and CMake.</p>
 <h1><a class="anchor" id="s1"></a>
-Library folder's structure</h1>
-<p >The Simd Library has next folder's structure:</p><ul>
-<li><code>simd/src/Simd/</code> - contains source codes of the library.</li>
-<li><code>simd/src/Test/</code> - contains test framework of the library.</li>
-<li><code>simd/src/Use/</code> - contains the use examples of the library.</li>
-<li><code>simd/py/SimdPy/</code> - contains Python wrapper of the library.</li>
-<li><code>simd/prj/vs2022/</code> - contains project files of Microsoft Visual Studio 2022.</li>
-<li><code>simd/prj/cmd/</code> - contains additional scripts needed for building of the library in Windows.</li>
-<li><code>simd/prj/cmake/</code> - contains files of CMake build systems.</li>
-<li><code>simd/prj/sh/</code> - contains additional scripts needed for building of the library in Linux.</li>
-<li><code>simd/prj/txt/</code> - contains text files needed for building of the library.</li>
-<li><code>simd/data/image/</code> - contains image samples.</li>
-<li><code>simd/docs/</code> - contains documentation of the library.</li>
+Library folder structure</h1>
+<p >The Simd Library has the following folder structure:</p><ul>
+<li><code>simd/src/Simd/</code> - source code of the library.</li>
+<li><code>simd/src/Test/</code> - test framework of the library.</li>
+<li><code>simd/src/Fuzz/</code> - fuzzing targets.</li>
+<li><code>simd/src/Use/</code> - examples of using the library.</li>
+<li><code>simd/py/SimdPy/</code> - Python wrapper of the library.</li>
+<li><code>simd/prj/vs2022/</code> - Microsoft Visual Studio 2022 project files.</li>
+<li><code>simd/prj/cmd/</code> - scripts used to build the library on Windows.</li>
+<li><code>simd/prj/cmake/</code> - CMake build files.</li>
+<li><code>simd/prj/sh/</code> - scripts used to build the library on Linux.</li>
+<li><code>simd/prj/txt/</code> - text files used to build the library.</li>
+<li><code>simd/data/image/</code> - image samples.</li>
+<li><code>simd/docs/</code> - documentation of the library.</li>
 </ul>
 <h1><a class="anchor" id="s2"></a>
 The library building for Windows</h1>
-<p >To build the library and test application for Windows 32/64 you can use Microsoft Visual Studio 2022. These project files are in the directory: <br  />
+<p >To build the library and the test application for 32-bit or 64-bit Windows, use Microsoft Visual Studio 2022. The project files are in the directory: <br  />
 <code>simd/prj/vs2022/.</code> <br  />
- For Microsoft Visual Studio by default the library is built as a DLL (Dynamic Linked Library) instead of the rest cases when default type is STATIC library. To build it as STATIC you must change appropriate property (Configuration Type) of <b><a class="el" href="namespace_simd.html">Simd</a></b> project and also uncomment <code>#define SIMD_STATIC</code> in file: <br  />
+ Visual Studio builds a DLL by default. CMake builds a static library unless <code>-DSIMD_SHARED=ON</code>. To build a static library from Visual Studio, set the Configuration Type of the <b><a class="el" href="namespace_simd.html">Simd</a></b> project to Static Library and uncomment <code>#define SIMD_STATIC</code> in: <br  />
 <code>simd/src/Simd/SimdConfig.h.</code></p>
-<p >Also in order to build the library you can use CMake and MinGW: </p><div class="fragment"><div class="line">mkdir build</div>
+<p >The same tree can be built with CMake and MinGW: </p><div class="fragment"><div class="line">mkdir build</div>
 <div class="line">cd build</div>
 <div class="line">cmake ..\prj\cmake -DSIMD_TOOLCHAIN=<span class="stringliteral">&quot;your_toolchain\bin\g++&quot;</span> -DSIMD_TARGET=<span class="stringliteral">&quot;x86_64&quot;</span> -DCMAKE_BUILD_TYPE=<span class="stringliteral">&quot;Release&quot;</span> -G <span class="stringliteral">&quot;MinGW Makefiles&quot;</span></div>
 <div class="line">mingw32-make</div>
 </div><!-- fragment --><h1><a class="anchor" id="s3"></a>
 The library building for Linux</h1>
-<p >To build the library and test application for Linux 32/64 you need to use CMake build systems. Files of CMake build systems are placed in the directory: <code>simd/prj/cmake/.</code> The library can be built for x86/x64, and ARM(32/64) platforms with using of G++ or Clang compilers. With using of native compiler (g++) for current platform it is simple: </p><div class="fragment"><div class="line">mkdir build</div>
+<p >To build the library and the test application for 32-bit or 64-bit Linux, use CMake. The CMake files are in the directory: <code>simd/prj/cmake/.</code> The library can be built for x86/x64 and ARM (32/64) with G++ or Clang. A native build with the current <code>g++</code> is: </p><div class="fragment"><div class="line">mkdir build</div>
 <div class="line">cd build</div>
 <div class="line">cmake ../prj/cmake -DSIMD_TOOLCHAIN=<span class="stringliteral">&quot;&quot;</span> -DSIMD_TARGET=<span class="stringliteral">&quot;&quot;</span></div>
 <div class="line">make</div>
-</div><!-- fragment --><p> To build the library for ARM(32/64) platform you can also use toolchain for cross compilation. There is an example of using for ARM (32 bit): </p><div class="fragment"><div class="line">mkdir build</div>
+</div><!-- fragment --><p> Cross-compilation uses <code>SIMD_TOOLCHAIN</code> and <code>SIMD_TARGET</code>. For 32-bit ARM: </p><div class="fragment"><div class="line">mkdir build</div>
 <div class="line">cd build</div>
 <div class="line">cmake ../prj/cmake -DSIMD_TOOLCHAIN=<span class="stringliteral">&quot;/your_toolchain/usr/bin/arm-linux-gnueabihf-g++&quot;</span> -DSIMD_TARGET=<span class="stringliteral">&quot;arm&quot;</span> -DCMAKE_BUILD_TYPE=<span class="stringliteral">&quot;Release&quot;</span></div>
 <div class="line">make</div>
-</div><!-- fragment --><p> And for ARM (64 bit): </p><div class="fragment"><div class="line">mkdir build</div>
+</div><!-- fragment --><p> For 64-bit ARM: </p><div class="fragment"><div class="line">mkdir build</div>
 <div class="line">cd build</div>
 <div class="line">cmake ../prj/cmake -DSIMD_TOOLCHAIN=<span class="stringliteral">&quot;/your_toolchain/usr/bin/aarch64-linux-gnu-g++&quot;</span> -DSIMD_TARGET=<span class="stringliteral">&quot;aarch64&quot;</span> -DCMAKE_BUILD_TYPE=<span class="stringliteral">&quot;Release&quot;</span></div>
 <div class="line">make</div>
-</div><!-- fragment --><p> As result the library and the test application will be built in the current directory.</p>
-<p >There are additional build parameters:</p>
-<ul>
-<li><code>SIMD_AVX512</code> - Enable of AVX-512 (AVX-512F, AVX-512CD, AVX-512VL, AVX-512DQ, AVX-512BW) CPU extensions. It is switched on by default.</li>
-<li><code>SIMD_AVX512VNNI</code> - Enable of AVX-512-VNNI CPU extensions. It is switched on by default.</li>
-<li><code>SIMD_AVX512BF16</code> - Enable of AVX-512-BF16 CPU extensions. It is switched off by default.</li>
-<li><code>SIMD_AMXBF16</code> - Enable of AMX-BF16 and AMX-INT8 CPU extensions. It is switched off by default.</li>
-<li><code>SIMD_SVE2</code> - Enable of SVE/SVE2 CPU extension. It is switched off by default.</li>
-<li><code>SIMD_TEST</code> - Build test framework. It is switched on by default.</li>
-<li><code>SIMD_INFO</code> - Print build information. It is switched on by default.</li>
-<li><code>SIMD_PERF</code> - Enable of internal performance statistic. It is switched off by default.</li>
-<li><code>SIMD_SHARED</code> - Build as SHARED library. It is switched off by default.</li>
-<li><code>SIMD_GET_VERSION</code> - Call script to get Simd Library version. It is switched on by default.</li>
-<li><code>SIMD_SYNET</code> - Enable optimizations for Synet framework. It is switched on by default.</li>
-<li><code>SIMD_HIDE</code> - Hide internal functions of Simd Library. It is switched off by default.</li>
-<li><code>SIMD_RUNTIME</code> - Enable of runtime faster algorithm choice. It is switched on by default.</li>
-<li><code>SIMD_TEST_FLAGS</code> - Addition compiler flags to build test framework.</li>
-<li><code>SIMD_OPENCV</code> - Use OpenCV in test framework. It is switched off by default.</li>
-<li><code>SIMD_INSTALL</code> - Enabling of install target. It is switched on by default.</li>
-<li><code>SIMD_UNINSTALL</code> - Enabling of uninstall target. It is switched on by default.</li>
-<li><code>SIMD_PYTHON</code> - Enabling of <a class="el" href="namespace_simd.html">Simd</a> Python wrapper. It is switched on by default.</li>
+</div><!-- fragment --><p> The library and the test application are written to the current directory.</p>
+<p >Additional build parameters:</p><ul>
+<li><code>SIMD_AVX512</code> - Enables AVX-512F, AVX-512CD, AVX-512VL, AVX-512DQ, and AVX-512BW. On by default.</li>
+<li><code>SIMD_AVX512VNNI</code> - Enables AVX-512-VNNI. On by default. Also turns <code>SIMD_AVX512</code> on.</li>
+<li><code>SIMD_AVX512BF16</code> - Enables AVX-512-BF16. Off by default. Also turns <code>SIMD_AVX512VNNI</code> on. On Linux the sources are built with GCC 10 or newer and binutils 2.34 or newer.</li>
+<li><code>SIMD_AMXBF16</code> - Enables AMX-BF16, AMX-INT8, and AVX-512FP16. Off by default. Also turns <code>SIMD_AVX512BF16</code> on. On Linux the sources are built with GCC 13 or newer and binutils 2.34 or newer.</li>
+<li><code>SIMD_AMX_EMULATE</code> - Emulates AMX-BF16 algorithms with AVX-512BW. Off by default. On Linux this still compiles the AMX sources with GCC 13 or newer, without the binutils check used by <code>SIMD_AMXBF16</code>.</li>
+<li><code>SIMD_SVE2</code> - Enables SVE and SVE2. Off by default.</li>
+<li><code>SIMD_TEST</code> - Builds the test framework. On by default.</li>
+<li><code>SIMD_FUZZ</code> - Builds fuzzing targets. Off by default. Requires <code>LIB_FUZZING_ENGINE</code>.</li>
+<li><code>SIMD_INFO</code> - Prints build information. On by default.</li>
+<li><code>SIMD_PERF</code> - Enables internal performance statistics. Off by default.</li>
+<li><code>SIMD_SHARED</code> - Builds a shared library. Off by default. The Python wrapper loads <code>libSimd.so</code> or <code>Simd.dll</code>, so it needs this option.</li>
+<li><code>SIMD_GET_VERSION</code> - Runs the script that writes the Simd Library version. On by default.</li>
+<li><code>SIMD_SYNET</code> - Enables Synet optimizations. On by default.</li>
+<li><code>SIMD_HIDE</code> - Hides internal functions of the library. Off by default. Ignored when the test framework is built, because the tests call those functions.</li>
+<li><code>SIMD_RUNTIME</code> - Selects the fastest algorithm at run time. On by default.</li>
+<li><code>SIMD_TEST_FLAGS</code> - Extra compiler flags for the test framework.</li>
+<li><code>SIMD_OPENCV</code> - Uses OpenCV in the test framework. Off by default.</li>
+<li><code>SIMD_INSTALL</code> - Enables the install target. On by default.</li>
+<li><code>SIMD_UNINSTALL</code> - Enables the uninstall target. On by default.</li>
+<li><code>SIMD_PYTHON</code> - Enables the Python wrapper. On by default.</li>
 </ul>
+<h1><a class="anchor" id="s7"></a>
+Building fuzzing targets</h1>
+<p >The <code>simd_load_fuzzer</code> target loads an in-memory image through <code><a class="el" href="struct_simd_1_1_view.html#ad598aa205cbea4bf98500b13a3fffb91">Simd::View::Load</a></code> in Gray8, Bgr24, Bgra32, and Rgb24 formats. It exercises image decoding and the associated pixel format conversions. The harness is shared with OSS-Fuzz.</p>
+<p >To build locally on Linux with Clang and libFuzzer, run from the repository root: </p><div class="fragment"><div class="line">CC=clang CXX=clang++ CFLAGS=<span class="stringliteral">&quot;-fsanitize=fuzzer-no-link,address&quot;</span> CXXFLAGS=<span class="stringliteral">&quot;-fsanitize=fuzzer-no-link,address&quot;</span> cmake -S prj/cmake -B build-fuzz -DSIMD_FUZZ=ON -DSIMD_TEST=OFF -DLIB_FUZZING_ENGINE=<span class="stringliteral">&quot;-fsanitize=fuzzer&quot;</span></div>
+<div class="line">cmake --build build-fuzz --target simd_load_fuzzer --parallel 1</div>
+<div class="line">mkdir -p build-fuzz/corpus</div>
+<div class="line">./build-fuzz/simd_load_fuzzer build-fuzz/corpus data/image -max_total_time=60</div>
+</div><!-- fragment --><p ><code>LIB_FUZZING_ENGINE</code> accepts linker flags or an engine library, either as a CMake cache variable or as an environment variable. OSS-Fuzz supplies the compiler, instrumentation flags, and engine through its environment, so the same target can be built with libFuzzer, AFL, or Honggfuzz. Fuzzing does not require the test executable. Building with one job limits peak memory use.</p>
 <h1><a class="anchor" id="s4"></a>
 The library using</h1>
-<p >If you use the library from C code you must include: </p><div class="fragment"><div class="line"><span class="preprocessor">#include &quot;Simd/SimdLib.h&quot;</span></div>
-</div><!-- fragment --><p >And to use the library from C++ code you must include: </p><div class="fragment"><div class="line"><span class="preprocessor">#include &quot;Simd/SimdLib.hpp&quot;</span></div>
-</div><!-- fragment --><p >In order to use <a class="el" href="namespace_simd_1_1_motion.html" title="Contains a C++ framework for motion detection.">Simd::Motion</a> framework you must include: </p><div class="fragment"><div class="line"><span class="preprocessor">#include &quot;Simd/SimdMotion.hpp&quot;</span></div>
-</div><!-- fragment --><h1><a class="anchor" id="s5"></a>
+<p >From C, include: </p><div class="fragment"><div class="line"><span class="preprocessor">#include &quot;Simd/SimdLib.h&quot;</span></div>
+</div><!-- fragment --><p >From C++, include: </p><div class="fragment"><div class="line"><span class="preprocessor">#include &quot;Simd/SimdLib.hpp&quot;</span></div>
+</div><!-- fragment --><p >To use the <a class="el" href="namespace_simd_1_1_motion.html" title="Contains a C++ framework for motion detection.">Simd::Motion</a> framework, include: </p><div class="fragment"><div class="line"><span class="preprocessor">#include &quot;Simd/SimdMotion.hpp&quot;</span></div>
+</div><!-- fragment --><p >The Python wrapper is <code>py/SimdPy/Simd.py</code>. Build the shared library (<code>-DSIMD_SHARED=ON</code>); CMake then copies the wrapper into the build directory. Call <code><a class="el" href="class_simd_1_1_lib.html#a4f64f4c09c7a335104ecb50805b2acd0" title="Initializes Simd.Lib class (loads Simd Library binaries).">Simd.Lib.Init()</a></code> before any other API. The Python tests take <code>-i</code> and <code>-e</code> filters, not the C++ <code>-fi</code> and <code>-fe</code> filters: </p><div class="fragment"><div class="line">python3 ./Test.py -r=.. -i Sobel</div>
+</div><!-- fragment --><h1><a class="anchor" id="s8"></a>
+Package managers</h1>
+<p >You can download and install Simd with the <a href="https://github.com/Microsoft/vcpkg">vcpkg</a> dependency manager: </p><div class="fragment"><div class="line">git clone https://github.com/Microsoft/vcpkg.git</div>
+<div class="line">cd vcpkg</div>
+<div class="line">./bootstrap-vcpkg.sh</div>
+<div class="line">./vcpkg integrate install</div>
+<div class="line">./vcpkg install simd</div>
+</div><!-- fragment --><p> The simd port in vcpkg is kept up to date by Microsoft team members and community contributors. If the version is out of date, create an issue or pull request on the vcpkg repository.</p>
+<h1><a class="anchor" id="s5"></a>
 Interaction with OpenCV:</h1>
-<p >If you need use mutual conversion between Simd and OpenCV types you just have to define macro <code>SIMD_OPENCV_ENABLE</code> before including of Simd headers: </p><div class="fragment"><div class="line"><span class="preprocessor">#include &lt;opencv2/core/core.hpp&gt;</span></div>
+<p >To convert between Simd and OpenCV types, define <code>SIMD_OPENCV_ENABLE</code> before the Simd headers: </p><div class="fragment"><div class="line"><span class="preprocessor">#include &lt;opencv2/core/core.hpp&gt;</span></div>
 <div class="line"><span class="preprocessor">#define SIMD_OPENCV_ENABLE</span></div>
 <div class="line"><span class="preprocessor">#include &quot;Simd/SimdLib.hpp&quot;</span></div>
-</div><!-- fragment --><p> And you can convert next types:</p><ul>
-<li><code>cv::Point</code>, <code>cv::Size</code> &lt;--&gt; <a class="el" href="struct_simd_1_1_point.html" title="2D point (x, y) or size (width, height).">Simd::Point</a></li>
-<li><code>cv::Rect</code> &lt;--&gt; <a class="el" href="struct_simd_1_1_rectangle.html" title="Axis-aligned half-open rectangle [left, right) x [top, bottom).">Simd::Rectangle</a></li>
-<li><code>cv::Mat</code> &lt;--&gt; <a class="el" href="struct_simd_1_1_view.html" title="Image: pixel buffer, size, stride, format and ownership.">Simd::View</a></li>
+</div><!-- fragment --><p> The following types can be converted:</p><ul>
+<li><code>cv::Point</code>, <code>cv::Size</code> &lt;-&gt; <a class="el" href="struct_simd_1_1_point.html" title="2D point (x, y) or size (width, height).">Simd::Point</a></li>
+<li><code>cv::Rect</code> &lt;-&gt; <a class="el" href="struct_simd_1_1_rectangle.html" title="Axis-aligned half-open rectangle [left, right) x [top, bottom).">Simd::Rectangle</a></li>
+<li><code>cv::Mat</code> &lt;-&gt; <a class="el" href="struct_simd_1_1_view.html" title="Image: pixel buffer, size, stride, format and ownership.">Simd::View</a></li>
 </ul>
 <h1><a class="anchor" id="s6"></a>
 Test Framework</h1>
-<p >The test suite is needed for testing of correctness of work of the library and also for its performance testing. There is a set of tests for every function from API of the library. There is an example of test application using: </p><div class="fragment"><div class="line">./Test -m=a -tt=1 -f=Sobel -ot=log.txt</div>
-</div><!-- fragment --><p> Where next parameters were used:</p><ul>
-<li><code>-m=a</code> - a auto checking mode which includes performance testing (only for library built in Release mode). In this case different implementations of each functions will be compared between themselves (for example a scalar implementation and implementations with using of different SIMD instructions such as SSE4.1, AVX2, and other). Also it can be <code>-m=s</code> (running of special tests).</li>
-<li><code>-tt=1</code> - a number of test threads. There are special values: '-1' - using of all available threads for tests, '-2' - using of half of all available threads for tests.</li>
-<li><code>-fi=Sobel</code> - an include filter. In current case will be tested only functions which contain word <code>Sobel</code> in their names. If you miss this parameter then full testing will be performed. You can use several filters - function name has to satisfy at least one of them.</li>
-<li><code>-ot=log.txt</code> - a file name with test report (in TEXT file format). The test's report also will be output to console.</li>
+<p >The test suite checks that the library is correct and measures its performance. Every API function has a set of tests. Run the test application from the build directory: </p><div class="fragment"><div class="line">./Test -m=a -tt=1 -fi=Sobel -ot=log.txt</div>
+</div><!-- fragment --><p> The parameters in that example are:</p><ul>
+<li><code>-m=a</code> - automatic checking, including performance tests (Release builds only). Implementations of each function are compared with each other (a scalar implementation and implementations that use SIMD instructions such as SSE4.1, AVX2, and others). <code>-m=s</code> runs the special tests instead.</li>
+<li><code>-tt=1</code> - number of test threads. Use <code>-1</code> for every available thread and <code>-2</code> for half of them. A negative value divides the hardware thread count; a positive value is limited to that count. <code>0</code> runs the tests on the calling thread.</li>
+<li><code>-fi=Sobel</code> - include filter. Only functions whose names contain <code>Sobel</code> are tested. Omit this parameter to run the full suite. Several filters can be passed; a function is included when its name matches at least one of them.</li>
+<li><code>-ot=log.txt</code> - text report file. The report is also printed to the console.</li>
 </ul>
-<p >Also you can use parameters:</p><ul>
-<li><code>--help</code> or <code>-?</code> in order to print help message.</li>
-<li><code>-r=../..</code> to set project root directory.</li>
-<li><code>-pa=1</code> to print alignment statistics.</li>
-<li><code>-pi=1</code> to print internal statistics (Cmake parameter SIMD_PERF must be ON).</li>
-<li><code>-c=512</code> a number of channels in test image for performance testing.</li>
-<li><code>-h=1080</code> a height of test image for performance testing.</li>
-<li><code>-w=1920</code> a width of test image for performance testing.</li>
-<li><code>-oh=log.html</code> a file name with test report (in HTML file format).</li>
-<li><code>-s=sample.avi</code> a video source (<a class="el" href="namespace_simd_1_1_motion.html" title="Contains a C++ framework for motion detection.">Simd::Motion</a> test).</li>
-<li><code>-o=output.avi</code> an annotated video output (<a class="el" href="namespace_simd_1_1_motion.html" title="Contains a C++ framework for motion detection.">Simd::Motion</a> test).</li>
-<li><code>-wt=1</code> a thread number used to parallelize algorithms. Use -1 to set maximum parallelization.</li>
-<li><code>-fe=Abs</code> an exclude filter to exclude some tests.</li>
-<li><code>-mt=100</code> a minimal test execution time (in milliseconds).</li>
-<li><code>-lc=1</code> to litter CPU cache between test runs.</li>
-<li><code>-ri=city.jpg</code> a name of real image used in some tests. The image have to be placed in <code>./data/image</code> directory.</li>
-<li><code>-tr=2</code> a number of test execution repeats.</li>
-<li><code>-ts=1</code> to print statistics of time of tests execution.</li>
-<li><code>-cc=1</code> to check c++ API.</li>
-<li><code>-de=2</code> a flags of SIMD extensions which testing are disabled. Base - 1, 2 - SSE4.1/NEON, 4 - AVX2/SVE2, 8 - AVX-512BW, 16 - AVX-512VNNI, 32 - AMX-BF16, 64 - AVX-512BF16.</li>
-<li><code>-wu=100</code> a time to warm up CPU before testing (in milliseconds).</li>
-<li><code>-pt=1</code> a boolean flag to pin threads to cpu cores. </li>
+<p >Other parameters:</p><ul>
+<li><code>--help</code> or <code>-?</code> prints this help message.</li>
+<li><code>-r=../..</code> sets the project root. The default is <code>..</code> on Linux and <code>../..</code> with Microsoft Visual C++.</li>
+<li><code>-pa=1</code> prints alignment statistics.</li>
+<li><code>-pi=1</code> prints internal performance statistics. The CMake option <code>SIMD_PERF</code> must be ON.</li>
+<li><code>-c=512</code> is the number of channels in the performance-test image.</li>
+<li><code>-h=1080</code> is the height of the performance-test image.</li>
+<li><code>-w=1920</code> is the width of the performance-test image.</li>
+<li><code>-oh=log.html</code> is the HTML report file.</li>
+<li><code>-s=sample.avi</code> is the video source for the <a class="el" href="namespace_simd_1_1_motion.html" title="Contains a C++ framework for motion detection.">Simd::Motion</a> test.</li>
+<li><code>-o=output.avi</code> is the annotated video written by the <a class="el" href="namespace_simd_1_1_motion.html" title="Contains a C++ framework for motion detection.">Simd::Motion</a> test.</li>
+<li><code>-wt=1</code> is the number of threads used to parallelize algorithms. Values below 1 are raised to 1, and values above the hardware thread count are lowered to that count.</li>
+<li><code>-fe=Abs</code> is an exclude filter.</li>
+<li><code>-mt=100</code> is the minimum test execution time, in milliseconds.</li>
+<li><code>-lc=1</code> fills the CPU cache between test runs so a later run does not reuse cached data.</li>
+<li><code>-ri=city.jpg</code> is the name of a real image used by some tests. The file must be in the <code>data/image</code> directory under the project root.</li>
+<li><code>-tr=2</code> is the number of times to repeat each test.</li>
+<li><code>-ts=1</code> prints the execution time of each test that ran for at least this many seconds. <code>0</code> (the default) prints nothing.</li>
+<li><code>-cc=1</code> checks the C++ API.</li>
+<li><code>-de=2</code> disables SIMD extensions by bit flags: <code>1</code> - Base, <code>2</code> - SSE4.1/NEON, <code>4</code> - AVX2/SVE2, <code>8</code> - AVX-512BW, <code>16</code> - AVX-512VNNI, <code>32</code> - AVX-512BF16, <code>64</code> - AMX-BF16. Combine the bits to disable more than one extension.</li>
+<li><code>-wu=100</code> is the CPU warm-up time, in milliseconds.</li>
+<li><code>-pt=1</code> pins threads to CPU cores. </li>
 </ul>
 </div></div><!-- PageDoc -->
 </div><!-- contents -->
