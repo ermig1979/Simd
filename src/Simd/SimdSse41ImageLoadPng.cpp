@@ -65,7 +65,6 @@ namespace Simd
         }
 
         const __m128i K8_SHUF_RGB_TO_RGBA = SIMD_MM_SETR_EPI8(0, 1, 2, -1, 3, 4, 5, -1, 6, 7, 8, -1, 9, 10, 11, -1);
-        const __m128i K16_LOW4 = SIMD_MM_SETR_EPI16(255, 255, 255, 255, 0, 0, 0, 0);
         const __m128i K32_FFFF0000 = SIMD_MM_SET1_EPI32(0xFFFF0000);
 
         enum PngOp
@@ -183,77 +182,93 @@ namespace Simd
             return dst;
         }
 
-        template<int n, int shift, int step> struct RunPaeth;
-
-        template<int n, int step> struct RunPaeth<n, step, step>
+        // Byte predictor. Ties prefer a, then b, then c. pa = |b - c| does not depend on a.
+        SIMD_INLINE int PaethPred(int a, int b, int c)
         {
-            static SIMD_INLINE void Run(__m128i, __m128i, __m128i&, __m128i&, __m128i&)
+            int db = b - c;
+            int da = a - c;
+            int pa = db < 0 ? -db : db;
+            int pb = da < 0 ? -da : da;
+            int pc = db + da;
+            pc = pc < 0 ? -pc : pc;
+            int pred = a;
+            if (pb < pa)
             {
+                pa = pb;
+                pred = b;
             }
-        };
+            if (pc < pa)
+                pred = c;
+            return pred;
+        }
 
-        template<int n, int shift, int step> struct RunPaeth
+        // paddb wraps each byte. The carried predictor stays unpacked, so the 0x00FF mask is not on that chain.
+        SIMD_INLINE __m128i PaethAdd(__m128i b, __m128i d, __m128i& a, __m128i& c)
         {
-            static SIMD_INLINE void Run(__m128i curr, __m128i prev, __m128i& a, __m128i& c, __m128i& dst)
-            {
-                __m128i b = _mm_cvtepu8_epi16(_mm_srli_si128(prev, shift));
-                __m128i d = _mm_cvtepu8_epi16(_mm_srli_si128(curr, shift));
-                a = _mm_and_si128(_mm_add_epi16(d, Paeth16(a, b, c)), K16_00FF);
-                __m128i pix = _mm_and_si128(_mm_packus_epi16(a, K_ZERO), FirstN<n>());
-                dst = _mm_or_si128(dst, _mm_slli_si128(pix, shift));
-                c = b;
-                RunPaeth<n, shift + n, step>::Run(curr, prev, a, c, dst);
-            }
-        };
+            a = _mm_add_epi8(d, Paeth16(a, b, c));
+            c = b;
+            return a;
+        }
+
+        SIMD_INLINE __m128i PackPaeth4(__m128i s0, __m128i s1, __m128i s2, __m128i s3)
+        {
+            __m128i p0 = _mm_packus_epi16(s0, s0);
+            __m128i p1 = _mm_packus_epi16(s1, s1);
+            __m128i p2 = _mm_packus_epi16(s2, s2);
+            __m128i p3 = _mm_packus_epi16(s3, s3);
+            return _mm_unpacklo_epi64(_mm_unpacklo_epi32(p0, p1), _mm_unpacklo_epi32(p2, p3));
+        }
 
         SIMD_INLINE __m128i Paeth4(__m128i curr, __m128i prev, __m128i& a, __m128i& c)
         {
-            __m128i b, d, s0, s1, s2, s3;
-            b = _mm_cvtepu8_epi16(prev);
-            d = _mm_cvtepu8_epi16(curr);
-            a = _mm_and_si128(_mm_add_epi16(d, Paeth16(a, b, c)), K16_LOW4);
-            c = _mm_and_si128(b, K16_LOW4);
-            s0 = a;
+            __m128i b = _mm_cvtepu8_epi16(prev);
+            __m128i d = _mm_cvtepu8_epi16(curr);
+            __m128i s0 = PaethAdd(b, d, a, c);
             b = _mm_cvtepu8_epi16(_mm_srli_si128(prev, 4));
             d = _mm_cvtepu8_epi16(_mm_srli_si128(curr, 4));
-            a = _mm_and_si128(_mm_add_epi16(d, Paeth16(a, b, c)), K16_LOW4);
-            c = _mm_and_si128(b, K16_LOW4);
-            s1 = a;
+            __m128i s1 = PaethAdd(b, d, a, c);
             b = _mm_cvtepu8_epi16(_mm_srli_si128(prev, 8));
             d = _mm_cvtepu8_epi16(_mm_srli_si128(curr, 8));
-            a = _mm_and_si128(_mm_add_epi16(d, Paeth16(a, b, c)), K16_LOW4);
-            c = _mm_and_si128(b, K16_LOW4);
-            s2 = a;
+            __m128i s2 = PaethAdd(b, d, a, c);
             b = _mm_cvtepu8_epi16(_mm_srli_si128(prev, 12));
             d = _mm_cvtepu8_epi16(_mm_srli_si128(curr, 12));
-            a = _mm_and_si128(_mm_add_epi16(d, Paeth16(a, b, c)), K16_LOW4);
-            c = _mm_and_si128(b, K16_LOW4);
-            s3 = a;
-            __m128i p01 = _mm_packus_epi16(s0, s1);
-            __m128i p23 = _mm_packus_epi16(s2, s3);
-            __m128i a01 = _mm_unpacklo_epi32(p01, _mm_srli_si128(p01, 8));
-            __m128i a23 = _mm_unpacklo_epi32(p23, _mm_srli_si128(p23, 8));
-            return _mm_unpacklo_epi64(a01, a23);
+            __m128i s3 = PaethAdd(b, d, a, c);
+            return PackPaeth4(s0, s1, s2, s3);
         }
 
         SIMD_INLINE __m128i Paeth8(__m128i curr, __m128i prev, __m128i& a, __m128i& c)
         {
             __m128i b0 = _mm_cvtepu8_epi16(prev);
             __m128i d0 = _mm_cvtepu8_epi16(curr);
-            __m128i s0 = _mm_and_si128(_mm_add_epi16(d0, Paeth16(a, b0, c)), K16_00FF);
+            __m128i s0 = PaethAdd(b0, d0, a, c);
             __m128i b1 = _mm_cvtepu8_epi16(_mm_srli_si128(prev, 8));
             __m128i d1 = _mm_cvtepu8_epi16(_mm_srli_si128(curr, 8));
-            __m128i s1 = _mm_and_si128(_mm_add_epi16(d1, Paeth16(s0, b1, b0)), K16_00FF);
-            a = s1;
-            c = b1;
+            __m128i s1 = PaethAdd(b1, d1, a, c);
             return _mm_packus_epi16(s0, s1);
         }
 
-        template<int n> SIMD_INLINE __m128i PaethVector(__m128i curr, __m128i prev, __m128i& a, __m128i& c)
+        template<int n> SIMD_INLINE __m128i PaethVector(__m128i curr, __m128i prev, __m128i& a, __m128i& c);
+
+        template<int shift> SIMD_INLINE void Paeth2Step(__m128i curr, __m128i prev, __m128i& a, __m128i& c, __m128i& dst)
         {
-            enum { step = n * (16 / n) };
+            __m128i b = _mm_cvtepu8_epi16(_mm_srli_si128(prev, shift));
+            __m128i d = _mm_cvtepu8_epi16(_mm_srli_si128(curr, shift));
+            __m128i y = PaethAdd(b, d, a, c);
+            __m128i pix = _mm_and_si128(_mm_packus_epi16(y, y), FirstN<2>());
+            dst = _mm_or_si128(dst, _mm_slli_si128(pix, shift));
+        }
+
+        template<> SIMD_INLINE __m128i PaethVector<2>(__m128i curr, __m128i prev, __m128i& a, __m128i& c)
+        {
             __m128i dst = _mm_setzero_si128();
-            RunPaeth<n, 0, step>::Run(curr, prev, a, c, dst);
+            Paeth2Step<0>(curr, prev, a, c, dst);
+            Paeth2Step<2>(curr, prev, a, c, dst);
+            Paeth2Step<4>(curr, prev, a, c, dst);
+            Paeth2Step<6>(curr, prev, a, c, dst);
+            Paeth2Step<8>(curr, prev, a, c, dst);
+            Paeth2Step<10>(curr, prev, a, c, dst);
+            Paeth2Step<12>(curr, prev, a, c, dst);
+            Paeth2Step<14>(curr, prev, a, c, dst);
             return dst;
         }
 
@@ -309,6 +324,108 @@ namespace Simd
             }
         }
 
+        // 1-byte and 2-byte pixels stay scalar: the predictor chain is one byte long, and a whole register is slower.
+        void DecodePaeth1(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int a = 0, c = 0;
+            for (int i = 0; i < width; ++i)
+            {
+                int b = prev[i];
+                a = (uint8_t)(curr[i] + PaethPred(a, b, c));
+                dst[i] = (uint8_t)a;
+                c = b;
+            }
+        }
+
+        void DecodePaeth2(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int a0 = 0, a1 = 0, c0 = 0, c1 = 0;
+            for (int x = 0; x < width; ++x)
+            {
+                int i = x * 2;
+                int b0 = prev[i];
+                int b1 = prev[i + 1];
+                a0 = (uint8_t)(curr[i] + PaethPred(a0, b0, c0));
+                a1 = (uint8_t)(curr[i + 1] + PaethPred(a1, b1, c1));
+                dst[i] = (uint8_t)a0;
+                dst[i + 1] = (uint8_t)a1;
+                c0 = b0;
+                c1 = b1;
+            }
+        }
+
+        SIMD_INLINE __m128i Load3(const uint8_t* p)
+        {
+            uint32_t v = uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16);
+            return _mm_cvtepu8_epi16(_mm_cvtsi32_si128(v));
+        }
+
+        SIMD_INLINE void Store3(uint8_t* p, __m128i a)
+        {
+            uint32_t v = _mm_cvtsi128_si32(_mm_packus_epi16(a, a));
+            p[0] = (uint8_t)v;
+            p[1] = (uint8_t)(v >> 8);
+            p[2] = (uint8_t)(v >> 16);
+        }
+
+        void DecodePaeth3(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            __m128i a = _mm_setzero_si128();
+            __m128i c = _mm_setzero_si128();
+            for (int x = 0; x < width; ++x)
+            {
+                int i = x * 3;
+                __m128i b = Load3(prev + i);
+                __m128i d = Load3(curr + i);
+                a = PaethAdd(b, d, a, c);
+                Store3(dst + i, a);
+            }
+        }
+
+        SIMD_INLINE void Store6(uint8_t* p, __m128i a)
+        {
+            __m128i p8 = _mm_packus_epi16(a, a);
+            *(uint32_t*)p = _mm_cvtsi128_si32(p8);
+            *(uint16_t*)(p + 4) = (uint16_t)_mm_extract_epi16(p8, 2);
+        }
+
+        void DecodePaeth6(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int size = width * 6, i = 0;
+            __m128i a = _mm_setzero_si128();
+            __m128i c = _mm_setzero_si128();
+            for (; i + 16 <= size; i += 12)
+            {
+                __m128i cv = _mm_loadu_si128((__m128i*)(curr + i));
+                __m128i pv = _mm_loadu_si128((__m128i*)(prev + i));
+                a = PaethAdd(_mm_cvtepu8_epi16(pv), _mm_cvtepu8_epi16(cv), a, c);
+                Store6(dst + i, a);
+                a = PaethAdd(_mm_cvtepu8_epi16(_mm_srli_si128(pv, 6)), _mm_cvtepu8_epi16(_mm_srli_si128(cv, 6)), a, c);
+                Store6(dst + i + 6, a);
+            }
+            if (i == 0)
+            {
+                for (; i < 6 && i < size; ++i)
+                    dst[i] = (uint8_t)(curr[i] + PaethPred(0, prev[i], 0));
+            }
+            for (; i < size; ++i)
+                dst[i] = (uint8_t)(curr[i] + PaethPred(dst[i - 6], prev[i], prev[i - 6]));
+        }
+
+        // Gray expanded to gray+alpha. Alpha is not a filter input of the gray byte, so it is stored as 0xFF.
+        void DecodePaethExpand1to2(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int a = 0, c = 0;
+            for (int x = 0; x < width; ++x)
+            {
+                int b = prev[2 * x];
+                a = (uint8_t)(curr[x] + PaethPred(a, b, c));
+                dst[2 * x] = (uint8_t)a;
+                dst[2 * x + 1] = 0xFF;
+                c = b;
+            }
+        }
+
         template<int n> void DecodePaethRow(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
         {
             enum { step = n * (16 / n) };
@@ -324,10 +441,10 @@ namespace Simd
             if (i == 0)
             {
                 for (; i < n && i < size; ++i)
-                    dst[i] = curr[i] + Base::Paeth(0, prev[i], 0);
+                    dst[i] = (uint8_t)(curr[i] + PaethPred(0, prev[i], 0));
             }
             for (; i < size; ++i)
-                dst[i] = curr[i] + Base::Paeth(dst[i - n], prev[i], prev[i - n]);
+                dst[i] = (uint8_t)(curr[i] + PaethPred(dst[i - n], prev[i], prev[i - n]));
         }
 
         static void ScalarLine(int op, const uint8_t* curr, const uint8_t* prev, int x, int width, int srcN, int dstN, uint8_t* dst)
@@ -542,21 +659,22 @@ namespace Simd
             {
                 switch (srcN)
                 {
-                case 2: DecodePaethRow<2>(curr, prev, width, dst); break;
-                case 3: DecodePaethRow<3>(curr, prev, width, dst); break;
+                case 1: DecodePaeth1(curr, prev, width, dst); break;
+                case 2: DecodePaeth2(curr, prev, width, dst); break;
+                case 3: DecodePaeth3(curr, prev, width, dst); break;
                 case 4: DecodePaethRow<4>(curr, prev, width, dst); break;
-                case 6: DecodePaethRow<6>(curr, prev, width, dst); break;
+                case 6: DecodePaeth6(curr, prev, width, dst); break;
                 case 8: DecodePaethRow<8>(curr, prev, width, dst); break;
                 default:
                     for (int i = 0; i < srcN; ++i)
-                        dst[i] = curr[i] + Base::Paeth(0, prev[i], 0);
+                        dst[i] = (uint8_t)(curr[i] + PaethPred(0, prev[i], 0));
                     for (int i = srcN, n = srcN * width; i < n; ++i)
-                        dst[i] = curr[i] + Base::Paeth(dst[i - dstN], prev[i], prev[i - dstN]);
+                        dst[i] = (uint8_t)(curr[i] + PaethPred(dst[i - dstN], prev[i], prev[i - dstN]));
                     break;
                 }
             }
             else if (srcN == 1 && dstN == 2)
-                DecodeExpand<PngPaeth, 0>(curr, prev, width, dst);
+                DecodePaethExpand1to2(curr, prev, width, dst);
             else if (srcN == 3 && dstN == 4)
                 DecodeExpand<PngPaeth, 1>(curr, prev, width, dst);
             else if (srcN == 2 && dstN == 4)
