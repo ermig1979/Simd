@@ -280,6 +280,7 @@ namespace Test
     TEST_ADD_GROUP_A0(ShiftBilinear);
     TEST_ADD_GROUP_0S(ShiftDetectorRand);
     TEST_ADD_GROUP_0S(ShiftDetectorFile);
+    TEST_ADD_GROUP_A0(ShiftDetectorBounds);
 
     TEST_ADD_GROUP_A0(GetStatistic);
     TEST_ADD_GROUP_A0(GetMoments);
