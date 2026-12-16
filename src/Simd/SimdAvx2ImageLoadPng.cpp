@@ -33,12 +33,6 @@
 namespace Simd
 {
 #if defined(SIMD_AVX2_ENABLE)
-    namespace Sse41
-    {
-        void DecodeLine3(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst);
-        void DecodeLine5(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst);
-    }
-
     namespace Avx2
     {
         template<size_t pixelSize> SIMD_INLINE void Copy(const uint8_t* src, size_t width, size_t height, size_t srcStride, uint8_t* dst, size_t dstStride)
@@ -72,6 +66,8 @@ namespace Simd
         const __m128i K8_SHUF_RGB_TO_RGBA = SIMD_MM_SETR_EPI8(0, 1, 2, -1, 3, 4, 5, -1, 6, 7, 8, -1, 9, 10, 11, -1);
         const __m128i K8_PACK3 = SIMD_MM_SETR_EPI8(0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, -1, -1, -1, -1);
         const __m128i K16_MADD_3C = SIMD_MM_SET1_EPI16(0xFF03);
+        const __m128i K8_7F = SIMD_MM_SET1_EPI8(0x7F);
+        const __m128i K8_SHUF_RGB1 = SIMD_MM_SETR_EPI8(0, 1, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
         const __m128i K32_FF000000_128 = SIMD_MM_SET1_EPI32(0xFF000000);
         const __m128i K32_FFFF0000_128 = SIMD_MM_SET1_EPI32(0xFFFF0000);
         const __m256i K32_FFFF0000 = SIMD_MM256_SET1_EPI32(0xFFFF0000);
@@ -688,6 +684,239 @@ namespace Simd
                 ScalarLine(PngPaeth, curr, prev, 0, width, srcN, dstN, dst);
         }
 
+        // floor((left + above) / 2) + filt, per byte. The filtered-byte add overlaps the round-down
+        // correction, so the next pixel is three dependent ops away. Upper bytes are not part of the carry.
+        SIMD_INLINE __m128i AvgAdd(__m128i left, __m128i above, __m128i filt)
+        {
+            return _mm_sub_epi8(_mm_add_epi8(filt, _mm_avg_epu8(left, above)),
+                _mm_and_si128(_mm_xor_si128(left, above), Sse41::K8_01));
+        }
+
+        // First row of Average: above is zero, so the predictor is left >> 1. srli_epi16 pulls in the
+        // next byte's low bit; 0x7F in every byte drops it, which is a byte shift.
+        SIMD_INLINE __m128i HalfAdd(__m128i left, __m128i filt)
+        {
+            return _mm_add_epi8(filt, _mm_and_si128(_mm_srli_epi16(left, 1), K8_7F));
+        }
+
+        template<int n> SIMD_INLINE __m128i LoadPixel(const uint8_t* p);
+        template<int n> SIMD_INLINE void StorePixel(__m128i v, uint8_t* p);
+
+        template<> SIMD_INLINE __m128i LoadPixel<2>(const uint8_t* p)
+        {
+            return _mm_cvtsi32_si128(*(const uint16_t*)p);
+        }
+
+        template<> SIMD_INLINE void StorePixel<2>(__m128i v, uint8_t* p)
+        {
+            *(uint16_t*)p = (uint16_t)_mm_cvtsi128_si32(v);
+        }
+
+        template<> SIMD_INLINE __m128i LoadPixel<4>(const uint8_t* p)
+        {
+            return _mm_cvtsi32_si128(*(const uint32_t*)p);
+        }
+
+        template<> SIMD_INLINE void StorePixel<4>(__m128i v, uint8_t* p)
+        {
+            *(uint32_t*)p = (uint32_t)_mm_cvtsi128_si32(v);
+        }
+
+        template<> SIMD_INLINE __m128i LoadPixel<8>(const uint8_t* p)
+        {
+            return _mm_loadl_epi64((const __m128i*)p);
+        }
+
+        template<> SIMD_INLINE void StorePixel<8>(__m128i v, uint8_t* p)
+        {
+            _mm_storel_epi64((__m128i*)p, v);
+        }
+
+        // One pixel per step. Channels of a pixel are independent and fit in an xmm; the next pixel
+        // depends on this one, so a 256-bit register does not shorten the chain.
+        template<int n, bool usePrev> void DecodeAvgExact(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int size = width * n, i = 0;
+            __m128i left = _mm_setzero_si128();
+            for (; i < size; i += n)
+            {
+                __m128i filt = LoadPixel<n>(curr + i);
+                __m128i pix = usePrev ? AvgAdd(left, LoadPixel<n>(prev + i), filt) : HalfAdd(left, filt);
+                left = pix;
+                StorePixel<n>(pix, dst + i);
+            }
+        }
+
+        template<bool usePrev> void AvgTail(const uint8_t* curr, const uint8_t* prev, int n, int i, int size, uint8_t* dst)
+        {
+            if (i == 0)
+            {
+                for (; i < n && i < size; ++i)
+                    dst[i] = (uint8_t)(curr[i] + (usePrev ? (prev[i] >> 1) : 0));
+            }
+            for (; i < size; ++i)
+            {
+                int up = usePrev ? prev[i] : 0;
+                int pred = usePrev ? ((up + dst[i - n]) >> 1) : (dst[i - n] >> 1);
+                dst[i] = (uint8_t)(curr[i] + pred);
+            }
+        }
+
+        // 3-byte pixels. A 4-byte load is in range until the last pixel.
+        template<bool usePrev> void DecodeAvg3(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int size = width * 3, i = 0;
+            __m128i left = _mm_setzero_si128();
+            for (; i + 4 <= size; i += 3)
+            {
+                __m128i filt = _mm_cvtsi32_si128(*(const uint32_t*)(curr + i));
+                __m128i pix = usePrev ? AvgAdd(left, _mm_cvtsi32_si128(*(const uint32_t*)(prev + i)), filt) : HalfAdd(left, filt);
+                left = pix;
+                *(uint16_t*)(dst + i) = (uint16_t)_mm_cvtsi128_si32(pix);
+                dst[i + 2] = (uint8_t)_mm_extract_epi8(pix, 2);
+            }
+            AvgTail<usePrev>(curr, prev, 3, i, size, dst);
+        }
+
+        // 6-byte pixels. An 8-byte load is in range while two bytes remain past the pixel.
+        template<bool usePrev> void DecodeAvg6(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int size = width * 6, i = 0;
+            __m128i left = _mm_setzero_si128();
+            for (; i + 8 <= size; i += 6)
+            {
+                __m128i filt = _mm_loadl_epi64((const __m128i*)(curr + i));
+                __m128i pix = usePrev ? AvgAdd(left, _mm_loadl_epi64((const __m128i*)(prev + i)), filt) : HalfAdd(left, filt);
+                left = pix;
+                *(uint32_t*)(dst + i) = (uint32_t)_mm_cvtsi128_si32(pix);
+                *(uint16_t*)(dst + i + 4) = (uint16_t)_mm_extract_epi16(pix, 2);
+            }
+            AvgTail<usePrev>(curr, prev, 6, i, size, dst);
+        }
+
+        // Gray stays in a register. Reading the stored byte back adds a store-forward to every pixel.
+        template<bool usePrev> void DecodeAvg1(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int a = 0;
+            if (usePrev)
+            {
+                for (int i = 0; i < width; ++i)
+                {
+                    a = (uint8_t)(curr[i] + ((a + prev[i]) >> 1));
+                    dst[i] = (uint8_t)a;
+                }
+            }
+            else
+            {
+                for (int i = 0; i < width; ++i)
+                {
+                    a = (uint8_t)(curr[i] + (a >> 1));
+                    dst[i] = (uint8_t)a;
+                }
+            }
+        }
+
+        // 8-bit gray -> gray+alpha. The source byte is the low byte; the stored alpha is 0xFF.
+        template<bool usePrev> void DecodeAvgExpand1to2(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            __m128i left = _mm_setzero_si128();
+            for (int x = 0; x < width; ++x)
+            {
+                __m128i filt = _mm_cvtsi32_si128(curr[x]);
+                __m128i pix = usePrev ? AvgAdd(left, _mm_cvtsi32_si128(*(const uint16_t*)(prev + x * 2)), filt) : HalfAdd(left, filt);
+                left = pix;
+                *(uint16_t*)(dst + x * 2) = (uint16_t)(_mm_cvtsi128_si32(pix) | 0xFF00);
+            }
+        }
+
+        // 8-bit rgb -> rgba. Filtered alpha is zero; the stored alpha is 0xFF. The last pixel has no spare source byte.
+        template<bool usePrev> void DecodeAvgExpand3to4(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int x = 0;
+            __m128i left = _mm_setzero_si128();
+            for (; x + 1 < width; ++x)
+            {
+                __m128i filt = _mm_shuffle_epi8(_mm_cvtsi32_si128(*(const uint32_t*)(curr + x * 3)), K8_SHUF_RGB1);
+                __m128i pix = usePrev ? AvgAdd(left, _mm_cvtsi32_si128(*(const uint32_t*)(prev + x * 4)), filt) : HalfAdd(left, filt);
+                left = pix;
+                *(uint32_t*)(dst + x * 4) = (uint32_t)_mm_cvtsi128_si32(pix) | 0xFF000000;
+            }
+            ScalarLine(usePrev ? PngAvg : PngAvg0, curr + x * 3, usePrev ? prev + x * 4 : NULL, x, width, 3, 4, dst + x * 4);
+        }
+
+        // 16-bit gray -> gray+alpha. A 2-byte load zero-extends, which is the filtered alpha of zero.
+        template<bool usePrev> void DecodeAvgExpand2to4(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            __m128i left = _mm_setzero_si128();
+            for (int x = 0; x < width; ++x)
+            {
+                __m128i filt = _mm_cvtsi32_si128(*(const uint16_t*)(curr + x * 2));
+                __m128i pix = usePrev ? AvgAdd(left, _mm_cvtsi32_si128(*(const uint32_t*)(prev + x * 4)), filt) : HalfAdd(left, filt);
+                left = pix;
+                *(uint32_t*)(dst + x * 4) = (uint32_t)_mm_cvtsi128_si32(pix) | 0xFFFF0000;
+            }
+        }
+
+        void DecodeLine3(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst)
+        {
+            if (srcN == dstN)
+            {
+                switch (srcN)
+                {
+                case 1: DecodeAvg1<true>(curr, prev, width, dst); break;
+                case 2: DecodeAvgExact<2, true>(curr, prev, width, dst); break;
+                case 3: DecodeAvg3<true>(curr, prev, width, dst); break;
+                case 4: DecodeAvgExact<4, true>(curr, prev, width, dst); break;
+                case 6: DecodeAvg6<true>(curr, prev, width, dst); break;
+                case 8: DecodeAvgExact<8, true>(curr, prev, width, dst); break;
+                default:
+                    for (int i = 0; i < srcN; ++i)
+                        dst[i] = curr[i] + (prev[i] >> 1);
+                    for (int i = srcN, n = srcN * width; i < n; ++i)
+                        dst[i] = curr[i] + ((prev[i] + dst[i - dstN]) >> 1);
+                    break;
+                }
+            }
+            else if (srcN == 1 && dstN == 2)
+                DecodeAvgExpand1to2<true>(curr, prev, width, dst);
+            else if (srcN == 3 && dstN == 4)
+                DecodeAvgExpand3to4<true>(curr, prev, width, dst);
+            else if (srcN == 2 && dstN == 4)
+                DecodeAvgExpand2to4<true>(curr, prev, width, dst);
+            else
+                ScalarLine(PngAvg, curr, prev, 0, width, srcN, dstN, dst);
+        }
+
+        void DecodeLine5(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst)
+        {
+            if (srcN == dstN)
+            {
+                switch (srcN)
+                {
+                case 1: DecodeAvg1<false>(curr, prev, width, dst); break;
+                case 2: DecodeAvgExact<2, false>(curr, prev, width, dst); break;
+                case 3: DecodeAvg3<false>(curr, prev, width, dst); break;
+                case 4: DecodeAvgExact<4, false>(curr, prev, width, dst); break;
+                case 6: DecodeAvg6<false>(curr, prev, width, dst); break;
+                case 8: DecodeAvgExact<8, false>(curr, prev, width, dst); break;
+                default:
+                    for (int i = 0; i < srcN; ++i)
+                        dst[i] = curr[i];
+                    for (int i = srcN, n = srcN * width; i < n; ++i)
+                        dst[i] = curr[i] + (dst[i - dstN] >> 1);
+                    break;
+                }
+            }
+            else if (srcN == 1 && dstN == 2)
+                DecodeAvgExpand1to2<false>(curr, prev, width, dst);
+            else if (srcN == 3 && dstN == 4)
+                DecodeAvgExpand3to4<false>(curr, prev, width, dst);
+            else if (srcN == 2 && dstN == 4)
+                DecodeAvgExpand2to4<false>(curr, prev, width, dst);
+            else
+                ScalarLine(PngAvg0, curr, NULL, 0, width, srcN, dstN, dst);
+        }
+
         void DecodeLine6(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst)
         {
             DecodeLine1(curr, prev, width, srcN, dstN, dst);
@@ -708,11 +937,9 @@ namespace Simd
                 _decodeLine[0] = DecodeLine0;
                 _decodeLine[1] = DecodeLine1;
                 _decodeLine[2] = DecodeLine2;
-                // Average stays on the SSE4.1 kernel. Paeth uses the short AVX2 chain above:
-                // a 256-bit blend is slower here, and a pixel has at most eight channels.
-                _decodeLine[3] = Sse41::DecodeLine3;
+                _decodeLine[3] = DecodeLine3;
                 _decodeLine[4] = DecodeLine4;
-                _decodeLine[5] = Sse41::DecodeLine5;
+                _decodeLine[5] = DecodeLine5;
                 _decodeLine[6] = DecodeLine6;
                 if (_depth <= 8)
                 {
