@@ -423,6 +423,15 @@ namespace Simd
             virtual void SetConverters();
         };
 
+        class ImagePngLoader : public Avx2::ImagePngLoader
+        {
+        public:
+            ImagePngLoader(const ImageLoaderParam& param);
+
+        protected:
+            virtual void SetHandlers();
+        };
+
         class ImageBmpLoader : public Avx2::ImageBmpLoader
         {
         public:
