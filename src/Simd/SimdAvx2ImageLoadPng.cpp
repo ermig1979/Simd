@@ -36,7 +36,6 @@ namespace Simd
     namespace Sse41
     {
         void DecodeLine3(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst);
-        void DecodeLine4(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst);
         void DecodeLine5(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst);
     }
 
@@ -71,6 +70,10 @@ namespace Simd
         }
 
         const __m128i K8_SHUF_RGB_TO_RGBA = SIMD_MM_SETR_EPI8(0, 1, 2, -1, 3, 4, 5, -1, 6, 7, 8, -1, 9, 10, 11, -1);
+        const __m128i K8_PACK3 = SIMD_MM_SETR_EPI8(0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, -1, -1, -1, -1);
+        const __m128i K16_MADD_3C = SIMD_MM_SET1_EPI16(0xFF03);
+        const __m128i K32_FF000000_128 = SIMD_MM_SET1_EPI32(0xFF000000);
+        const __m128i K32_FFFF0000_128 = SIMD_MM_SET1_EPI32(0xFFFF0000);
         const __m256i K32_FFFF0000 = SIMD_MM256_SET1_EPI32(0xFFFF0000);
 
         enum PngOp
@@ -407,6 +410,284 @@ namespace Simd
         }
 
 
+        // d = 3*c - b does not depend on a. The reconstructed pixel is the next a, so the last blend is the carry.
+        SIMD_INLINE __m128i PaethReconstruct(__m128i a, __m128i b, __m128i diag, __m128i d, __m128i filt)
+        {
+            __m128i lo = _mm_min_epi16(a, b);
+            __m128i hi = _mm_max_epi16(a, b);
+            __m128i thr = _mm_sub_epi16(d, a);
+            __m128i mid = _mm_blendv_epi8(_mm_add_epi8(lo, filt), diag, _mm_cmpgt_epi16(hi, thr));
+            return _mm_blendv_epi8(_mm_add_epi8(hi, filt), mid, _mm_cmpgt_epi16(thr, lo));
+        }
+
+        // Byte predictor. Ties prefer a, then b, then c. pa = |b - c| does not depend on a.
+        SIMD_INLINE int PaethPred(int a, int b, int c)
+        {
+            int db = b - c;
+            int da = a - c;
+            int pa = db < 0 ? -db : db;
+            int pb = da < 0 ? -da : da;
+            int pc = db + da;
+            pc = pc < 0 ? -pc : pc;
+            int pred = a;
+            if (pb < pa)
+            {
+                pa = pb;
+                pred = b;
+            }
+            if (pc < pa)
+                pred = c;
+            return pred;
+        }
+
+        // Four 4-byte pixels. The left pixel is four channels, so the blend stays in an xmm.
+        SIMD_INLINE __m128i PaethRun4(__m128i above, __m128i filtered, __m128i& a, __m128i prevTail)
+        {
+            __m128i aboveLeft = _mm_alignr_epi8(above, prevTail, 12);
+            __m128i diagonal = _mm_add_epi8(aboveLeft, filtered);
+            __m128i b0 = _mm_cvtepu8_epi16(above);
+            __m128i b1 = _mm_cvtepu8_epi16(_mm_srli_si128(above, 8));
+            __m128i d0 = _mm_maddubs_epi16(_mm_unpacklo_epi8(aboveLeft, above), K16_MADD_3C);
+            __m128i d1 = _mm_maddubs_epi16(_mm_unpackhi_epi8(aboveLeft, above), K16_MADD_3C);
+            __m128i g0 = _mm_cvtepu8_epi16(diagonal);
+            __m128i g1 = _mm_cvtepu8_epi16(_mm_srli_si128(diagonal, 8));
+            __m128i f0 = _mm_cvtepu8_epi16(filtered);
+            __m128i f1 = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 8));
+            __m128i p0 = PaethReconstruct(a, b0, g0, d0, f0);
+            __m128i p1 = PaethReconstruct(p0, _mm_srli_si128(b0, 8), _mm_srli_si128(g0, 8), _mm_srli_si128(d0, 8), _mm_srli_si128(f0, 8));
+            __m128i p2 = PaethReconstruct(p1, b1, g1, d1, f1);
+            a = PaethReconstruct(p2, _mm_srli_si128(b1, 8), _mm_srli_si128(g1, 8), _mm_srli_si128(d1, 8), _mm_srli_si128(f1, 8));
+            return _mm_packus_epi16(_mm_unpacklo_epi64(p0, p1), _mm_unpacklo_epi64(p2, a));
+        }
+
+        SIMD_INLINE __m128i PaethRun8(__m128i above, __m128i filtered, __m128i& a, __m128i prevTail)
+        {
+            __m128i aboveLeft = _mm_alignr_epi8(above, prevTail, 8);
+            __m128i diagonal = _mm_add_epi8(aboveLeft, filtered);
+            __m128i b0 = _mm_cvtepu8_epi16(above);
+            __m128i b1 = _mm_cvtepu8_epi16(_mm_srli_si128(above, 8));
+            __m128i d0 = _mm_maddubs_epi16(_mm_unpacklo_epi8(aboveLeft, above), K16_MADD_3C);
+            __m128i d1 = _mm_maddubs_epi16(_mm_unpackhi_epi8(aboveLeft, above), K16_MADD_3C);
+            __m128i g0 = _mm_cvtepu8_epi16(diagonal);
+            __m128i g1 = _mm_cvtepu8_epi16(_mm_srli_si128(diagonal, 8));
+            __m128i f0 = _mm_cvtepu8_epi16(filtered);
+            __m128i f1 = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 8));
+            __m128i p0 = PaethReconstruct(a, b0, g0, d0, f0);
+            a = PaethReconstruct(p0, b1, g1, d1, f1);
+            return _mm_packus_epi16(p0, a);
+        }
+
+        SIMD_INLINE void Store6(__m128i a, uint8_t* p)
+        {
+            __m128i packed = _mm_packus_epi16(a, a);
+            *(uint32_t*)p = (uint32_t)_mm_cvtsi128_si32(packed);
+            *(uint16_t*)(p + 4) = (uint16_t)_mm_extract_epi16(packed, 2);
+        }
+
+        // 1-byte and 2-byte pixels stay scalar: the predictor chain is one or two bytes, and a register is slower.
+        void DecodePaeth1(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int a = 0, c = 0;
+            for (int i = 0; i < width; ++i)
+            {
+                int b = prev[i];
+                a = (uint8_t)(curr[i] + PaethPred(a, b, c));
+                dst[i] = (uint8_t)a;
+                c = b;
+            }
+        }
+
+        void DecodePaeth2(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int a0 = 0, a1 = 0, c0 = 0, c1 = 0;
+            for (int x = 0; x < width; ++x)
+            {
+                int i = x * 2;
+                int b0 = prev[i];
+                int b1 = prev[i + 1];
+                a0 = (uint8_t)(curr[i] + PaethPred(a0, b0, c0));
+                a1 = (uint8_t)(curr[i + 1] + PaethPred(a1, b1, c1));
+                dst[i] = (uint8_t)a0;
+                dst[i + 1] = (uint8_t)a1;
+                c0 = b0;
+                c1 = b1;
+            }
+        }
+
+        void DecodePaeth3(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int size = width * 3, i = 0;
+            __m128i a = _mm_setzero_si128();
+            __m128i c = _mm_setzero_si128();
+            for (; i + 16 <= size; i += 12)
+            {
+                __m128i above = _mm_loadu_si128((const __m128i*)(prev + i));
+                __m128i filtered = _mm_loadu_si128((const __m128i*)(curr + i));
+                __m128i b = _mm_cvtepu8_epi16(above);
+                __m128i f = _mm_cvtepu8_epi16(filtered);
+                __m128i d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
+                __m128i p0 = PaethReconstruct(a, b, _mm_add_epi8(c, f), d, f);
+                c = b;
+                b = _mm_cvtepu8_epi16(_mm_srli_si128(above, 3));
+                f = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 3));
+                d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
+                __m128i p1 = PaethReconstruct(p0, b, _mm_add_epi8(c, f), d, f);
+                c = b;
+                b = _mm_cvtepu8_epi16(_mm_srli_si128(above, 6));
+                f = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 6));
+                d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
+                __m128i p2 = PaethReconstruct(p1, b, _mm_add_epi8(c, f), d, f);
+                c = b;
+                b = _mm_cvtepu8_epi16(_mm_srli_si128(above, 9));
+                f = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 9));
+                d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
+                a = PaethReconstruct(p2, b, _mm_add_epi8(c, f), d, f);
+                c = b;
+                __m128i packed = _mm_shuffle_epi8(_mm_packus_epi16(_mm_unpacklo_epi64(p0, p1), _mm_unpacklo_epi64(p2, a)), K8_PACK3);
+                _mm_storel_epi64((__m128i*)(dst + i), packed);
+                *(uint32_t*)(dst + i + 8) = (uint32_t)_mm_extract_epi32(packed, 2);
+            }
+            if (i < size)
+                ScalarLine(PngPaeth, curr + i, prev + i, i / 3, width, 3, 3, dst + i);
+        }
+
+        void DecodePaeth4(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int size = width * 4, i = 0;
+            __m128i a = _mm_setzero_si128();
+            __m128i prevTail = _mm_setzero_si128();
+            for (; i + 16 <= size; i += 16)
+            {
+                __m128i above = _mm_loadu_si128((const __m128i*)(prev + i));
+                __m128i filtered = _mm_loadu_si128((const __m128i*)(curr + i));
+                _mm_storeu_si128((__m128i*)(dst + i), PaethRun4(above, filtered, a, prevTail));
+                prevTail = above;
+            }
+            if (i < size)
+                ScalarLine(PngPaeth, curr + i, prev + i, i / 4, width, 4, 4, dst + i);
+        }
+
+        void DecodePaeth6(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int size = width * 6, i = 0;
+            __m128i a = _mm_setzero_si128();
+            __m128i c = _mm_setzero_si128();
+            for (; i + 16 <= size; i += 12)
+            {
+                __m128i above = _mm_loadu_si128((const __m128i*)(prev + i));
+                __m128i filtered = _mm_loadu_si128((const __m128i*)(curr + i));
+                __m128i b = _mm_cvtepu8_epi16(above);
+                __m128i f = _mm_cvtepu8_epi16(filtered);
+                __m128i d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
+                a = PaethReconstruct(a, b, _mm_add_epi8(c, f), d, f);
+                Store6(a, dst + i);
+                c = b;
+                b = _mm_cvtepu8_epi16(_mm_srli_si128(above, 6));
+                f = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 6));
+                d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
+                a = PaethReconstruct(a, b, _mm_add_epi8(c, f), d, f);
+                Store6(a, dst + i + 6);
+                c = b;
+            }
+            if (i < size)
+                ScalarLine(PngPaeth, curr + i, prev + i, i / 6, width, 6, 6, dst + i);
+        }
+
+        void DecodePaeth8(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int size = width * 8, i = 0;
+            __m128i a = _mm_setzero_si128();
+            __m128i prevTail = _mm_setzero_si128();
+            for (; i + 16 <= size; i += 16)
+            {
+                __m128i above = _mm_loadu_si128((const __m128i*)(prev + i));
+                __m128i filtered = _mm_loadu_si128((const __m128i*)(curr + i));
+                _mm_storeu_si128((__m128i*)(dst + i), PaethRun8(above, filtered, a, prevTail));
+                prevTail = above;
+            }
+            if (i < size)
+                ScalarLine(PngPaeth, curr + i, prev + i, i / 8, width, 8, 8, dst + i);
+        }
+
+        void DecodePaethExpand1to2(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int a = 0, c = 0;
+            for (int x = 0; x < width; ++x)
+            {
+                int b = prev[2 * x];
+                a = (uint8_t)(curr[x] + PaethPred(a, b, c));
+                dst[2 * x] = (uint8_t)a;
+                dst[2 * x + 1] = 0xFF;
+                c = b;
+            }
+        }
+
+        SIMD_INLINE __m128i ExpandRgb4(const uint8_t* p)
+        {
+            __m128i x = _mm_loadl_epi64((const __m128i*)p);
+            x = _mm_insert_epi32(x, *(int*)(p + 8), 2);
+            return _mm_shuffle_epi8(x, K8_SHUF_RGB_TO_RGBA);
+        }
+
+        void DecodePaethExpand3to4(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int x = 0;
+            __m128i a = _mm_setzero_si128();
+            __m128i prevTail = _mm_setzero_si128();
+            for (; x + 4 <= width; x += 4)
+            {
+                __m128i above = _mm_loadu_si128((const __m128i*)(prev + x * 4));
+                __m128i filtered = ExpandRgb4(curr + x * 3);
+                _mm_storeu_si128((__m128i*)(dst + x * 4), _mm_or_si128(PaethRun4(above, filtered, a, prevTail), K32_FF000000_128));
+                prevTail = above;
+            }
+            if (x < width)
+                ScalarLine(PngPaeth, curr + x * 3, prev + x * 4, x, width, 3, 4, dst + x * 4);
+        }
+
+        void DecodePaethExpand2to4(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            int x = 0;
+            __m128i a = _mm_setzero_si128();
+            __m128i prevTail = _mm_setzero_si128();
+            for (; x + 4 <= width; x += 4)
+            {
+                __m128i above = _mm_loadu_si128((const __m128i*)(prev + x * 4));
+                __m128i filtered = _mm_cvtepu16_epi32(_mm_loadl_epi64((const __m128i*)(curr + x * 2)));
+                _mm_storeu_si128((__m128i*)(dst + x * 4), _mm_or_si128(PaethRun4(above, filtered, a, prevTail), K32_FFFF0000_128));
+                prevTail = above;
+            }
+            if (x < width)
+                ScalarLine(PngPaeth, curr + x * 2, prev + x * 4, x, width, 2, 4, dst + x * 4);
+        }
+
+        void DecodeLine4(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst)
+        {
+            if (srcN == dstN)
+            {
+                switch (srcN)
+                {
+                case 1: DecodePaeth1(curr, prev, width, dst); break;
+                case 2: DecodePaeth2(curr, prev, width, dst); break;
+                case 3: DecodePaeth3(curr, prev, width, dst); break;
+                case 4: DecodePaeth4(curr, prev, width, dst); break;
+                case 6: DecodePaeth6(curr, prev, width, dst); break;
+                case 8: DecodePaeth8(curr, prev, width, dst); break;
+                default:
+                    ScalarLine(PngPaeth, curr, prev, 0, width, srcN, dstN, dst);
+                    break;
+                }
+            }
+            else if (srcN == 1 && dstN == 2)
+                DecodePaethExpand1to2(curr, prev, width, dst);
+            else if (srcN == 3 && dstN == 4)
+                DecodePaethExpand3to4(curr, prev, width, dst);
+            else if (srcN == 2 && dstN == 4)
+                DecodePaethExpand2to4(curr, prev, width, dst);
+            else
+                ScalarLine(PngPaeth, curr, prev, 0, width, srcN, dstN, dst);
+        }
+
         void DecodeLine6(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst)
         {
             DecodeLine1(curr, prev, width, srcN, dstN, dst);
@@ -427,11 +708,10 @@ namespace Simd
                 _decodeLine[0] = DecodeLine0;
                 _decodeLine[1] = DecodeLine1;
                 _decodeLine[2] = DecodeLine2;
-                // Average and Paeth stay on the SSE4.1 kernels. vpblendvb is slower than
-                // pblendvb for the serial per-pixel reconstruction, so the SSE4.1 object
-                // code is the faster one. None, Up and Sub use the AVX2 kernels above.
+                // Average stays on the SSE4.1 kernel. Paeth uses the short AVX2 chain above:
+                // a 256-bit blend is slower here, and a pixel has at most eight channels.
                 _decodeLine[3] = Sse41::DecodeLine3;
-                _decodeLine[4] = Sse41::DecodeLine4;
+                _decodeLine[4] = DecodeLine4;
                 _decodeLine[5] = Sse41::DecodeLine5;
                 _decodeLine[6] = DecodeLine6;
                 if (_depth <= 8)
