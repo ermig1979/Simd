@@ -365,8 +365,6 @@ namespace Simd
         {
         public:
             ImageJpegLoader(const ImageLoaderParam& param);
-
-            virtual bool FromStream();
         };
 
         class ImageBmpLoader : public Sse41::ImageBmpLoader
