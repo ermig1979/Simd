@@ -1,7 +1,7 @@
 /*
 * Simd Library (http://ermig1979.github.io/Simd).
 *
-* Copyright (c) 2011-2025 Yermalayeu Ihar.
+* Copyright (c) 2011-2026 Yermalayeu Ihar.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -76,7 +76,7 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        typedef void (*IdctBlockPtr)(const int16_t * src, uint8_t* dst, int stride);
+        typedef void (*IdctBlockPtr)(const int16_t* src, uint8_t* dst, int stride);
         typedef uint8_t* (*ResampleRowPtr)(uint8_t* out, const uint8_t* in0, const uint8_t* in1, int w, int hs);
         typedef void (*YuvToRgbRowPtr)(uint8_t* out, const uint8_t* y, const uint8_t* pcb, const uint8_t* pcr, int count, int step);
         typedef void (*YuvToBgrPtr)(const uint8_t* y, size_t yStride, const uint8_t* u, size_t uStride, const uint8_t* v, size_t vStride, size_t width, size_t height, uint8_t* bgr, size_t bgrStride, SimdYuvType yuvType);
@@ -102,9 +102,9 @@ namespace Simd
 
             JpegImgComp img_comp[4];
 
-            uint32_t  code_buffer;
+            uint32_t code_buffer;
             int code_bits;
-            unsigned char marker;
+            uint8_t marker;
             int nomore;
 
             int progressive;
