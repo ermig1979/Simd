@@ -66,6 +66,7 @@
     <ClCompile Include="..\..\src\Simd\SimdNeonGrayToY.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonHistogram.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonImageLoad.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdNeonImageLoadPng.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonImageSave.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonImageSaveJpeg.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdNeonImageSavePng.cpp" />
