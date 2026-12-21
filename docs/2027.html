@@ -51,15 +51,8 @@
  <li>AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV4 (preprocessing zeroes only padding and supports source channel count not multiple of 32).</li>
  <li>NHWC format support in class SynetDeconvolution32fGemmNN for group not equal to 1.</li>
  <li>FP16 input and output tensor support in SynetFloatScale (Base, SSE4.1, AVX2, AVX-512BW, NEON, SVE2).</li>
- <li>SSE4.1 optimizations of class ImagePngLoader (Paeth filter reconstruction).</li>
- <li>AVX2 optimizations of class ImagePngLoader (Paeth filter reconstruction).</li>
- <li>AVX2 optimizations of class ImagePngLoader (Average filter reconstruction).</li>
- <li>AVX-512BW optimizations of class ImagePngLoader (None, Sub and Up filter reconstruction).</li>
- <li>NEON optimizations of class ImagePngLoader.</li>
- <li>SVE2 optimizations of class ImagePngLoader (None, Sub and Up filter reconstruction).</li>
- <li>Refactoring of Base implementation of class ImageJpegLoader.</li>
- <li>Refactoring of SSE4.1 implementation of class ImageJpegLoader.</li>
- <li>AVX2 optimizations of class ImageJpegLoader.</li>
+ <li>SSE4.1, AVX2, AVX-512BW, NEON, SVE2 optimizations of class ImagePngLoader.</li>
+ <li>Base implementation, SSE4.1, AVX2 optimizations of class ImageJpegLoader.</li>
 </ul>
 <h5>Removing</h5>
 <ul>

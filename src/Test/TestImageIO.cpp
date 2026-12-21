@@ -689,12 +689,12 @@ namespace Test
 
         std::vector<View::Format> formats = { View::Gray8, View::Bgr24, View::Bgra32, View::Rgb24, View::Rgba32 };
         std::vector<SimdImageFileType> files = { /*SimdImageFilePgmTxt, SimdImageFilePgmBin, SimdImageFilePpmTxt, SimdImageFilePpmBin,*/
-         SimdImageFilePng/*, SimdImageFileJpeg, SimdImageFileBmp*/ };
+         SimdImageFilePng, SimdImageFileJpeg/*, SimdImageFileBmp*/ };
         for (size_t format = 0; format < formats.size(); format++)
         {
             for (size_t file = 0; file < files.size(); file++)
             {
-                if (file == SimdImageFileJpeg)
+                if (files[file] == SimdImageFileJpeg)
                 {
                     result = result && ImageLoadFromMemoryAutoTest(formats[format], files[file], 100, f1, f2, options);
                     result = result && ImageLoadFromMemoryAutoTest(formats[format], files[file], 95, f1, f2, options);
