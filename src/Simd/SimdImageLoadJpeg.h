@@ -123,6 +123,8 @@ namespace Simd
             Array8u out;
 
             IdctBlockPtr idctBlock;
+            IdctBlockPtr idctBlock2;
+            IdctBlockPtr idctBlock4;
             ResampleRowPtr resampleRowHv2;
             YuvToRgbRowPtr yuvToRgbRow;
 
