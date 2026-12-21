@@ -222,18 +222,180 @@ namespace Simd
             StoreHalf<1>((__m128i*)(dst + 7 * stride), p3);
         }
 
+        SIMD_INLINE void JpegIdctLoadConstants(JpegIdctRotConst& rot, __m128i& bias0, __m128i& bias1)
+        {
+            rot.rot00 = SetInt16(Base::JpegIdctK00, Base::JpegIdctK00 + Base::JpegIdctK01);
+            rot.rot01 = SetInt16(Base::JpegIdctK00 + Base::JpegIdctK02, Base::JpegIdctK00);
+            rot.rot10 = SetInt16(Base::JpegIdctK03 + Base::JpegIdctK08, Base::JpegIdctK03);
+            rot.rot11 = SetInt16(Base::JpegIdctK03, Base::JpegIdctK03 + Base::JpegIdctK09);
+            rot.rot20 = SetInt16(Base::JpegIdctK10 + Base::JpegIdctK04, Base::JpegIdctK10);
+            rot.rot21 = SetInt16(Base::JpegIdctK10, Base::JpegIdctK10 + Base::JpegIdctK06);
+            rot.rot30 = SetInt16(Base::JpegIdctK11 + Base::JpegIdctK05, Base::JpegIdctK11);
+            rot.rot31 = SetInt16(Base::JpegIdctK11, Base::JpegIdctK11 + Base::JpegIdctK07);
+            bias0 = _mm_set1_epi32(512);
+            bias1 = _mm_set1_epi32(65536 + (128 << 17));
+        }
+
+        SIMD_INLINE void JpegIdctLoadRows(const int16_t* src, __m128i& row0, __m128i& row1, __m128i& row2, __m128i& row3,
+            __m128i& row4, __m128i& row5, __m128i& row6, __m128i& row7)
+        {
+            row0 = _mm_loadu_si128((const __m128i*)(src + 0 * 8));
+            row1 = _mm_loadu_si128((const __m128i*)(src + 1 * 8));
+            row2 = _mm_loadu_si128((const __m128i*)(src + 2 * 8));
+            row3 = _mm_loadu_si128((const __m128i*)(src + 3 * 8));
+            row4 = _mm_loadu_si128((const __m128i*)(src + 4 * 8));
+            row5 = _mm_loadu_si128((const __m128i*)(src + 5 * 8));
+            row6 = _mm_loadu_si128((const __m128i*)(src + 6 * 8));
+            row7 = _mm_loadu_si128((const __m128i*)(src + 7 * 8));
+        }
+
+        SIMD_INLINE void JpegIdctStore(uint8_t* dst, int stride, __m128i row0, __m128i row1, __m128i row2, __m128i row3,
+            __m128i row4, __m128i row5, __m128i row6, __m128i row7)
+        {
+            __m128i p0 = _mm_packus_epi16(row0, row1);
+            __m128i p1 = _mm_packus_epi16(row2, row3);
+            __m128i p2 = _mm_packus_epi16(row4, row5);
+            __m128i p3 = _mm_packus_epi16(row6, row7);
+
+            JpegIdctInterleave8(p0, p2);
+            JpegIdctInterleave8(p1, p3);
+
+            JpegIdctInterleave8(p0, p1);
+            JpegIdctInterleave8(p2, p3);
+
+            JpegIdctInterleave8(p0, p2);
+            JpegIdctInterleave8(p1, p3);
+
+            _mm_storel_epi64((__m128i*)(dst + 0 * stride), p0);
+            _mm_storel_epi64((__m128i*)(dst + 1 * stride), _mm_srli_si128(p0, 8));
+            _mm_storel_epi64((__m128i*)(dst + 2 * stride), p2);
+            _mm_storel_epi64((__m128i*)(dst + 3 * stride), _mm_srli_si128(p2, 8));
+            _mm_storel_epi64((__m128i*)(dst + 4 * stride), p1);
+            _mm_storel_epi64((__m128i*)(dst + 5 * stride), _mm_srli_si128(p1, 8));
+            _mm_storel_epi64((__m128i*)(dst + 6 * stride), p3);
+            _mm_storel_epi64((__m128i*)(dst + 7 * stride), _mm_srli_si128(p3, 8));
+        }
+
+        template<int shift> SIMD_INLINE void JpegIdctPass2(
+            __m128i& a0, __m128i& a1, __m128i& a2, __m128i& a3, __m128i& a4, __m128i& a5, __m128i& a6, __m128i& a7,
+            __m128i& b0, __m128i& b1, __m128i& b2, __m128i& b3, __m128i& b4, __m128i& b5, __m128i& b6, __m128i& b7,
+            const JpegIdctRotConst& rot, __m128i bias)
+        {
+            JpegIdctRot aRot26 = JpegIdctRotate(a2, a6, rot.rot00, rot.rot01);
+            JpegIdctRot bRot26 = JpegIdctRotate(b2, b6, rot.rot00, rot.rot01);
+            JpegIdct32 aT2e = aRot26.out0;
+            JpegIdct32 aT3e = aRot26.out1;
+            JpegIdct32 bT2e = bRot26.out0;
+            JpegIdct32 bT3e = bRot26.out1;
+            __m128i aSum04 = _mm_add_epi16(a0, a4);
+            __m128i bSum04 = _mm_add_epi16(b0, b4);
+            __m128i aDif04 = _mm_sub_epi16(a0, a4);
+            __m128i bDif04 = _mm_sub_epi16(b0, b4);
+            JpegIdct32 aT0e = JpegIdctWiden(aSum04);
+            JpegIdct32 bT0e = JpegIdctWiden(bSum04);
+            JpegIdct32 aT1e = JpegIdctWiden(aDif04);
+            JpegIdct32 bT1e = JpegIdctWiden(bDif04);
+            JpegIdct32 aX0 = JpegIdctAdd(aT0e, aT3e);
+            JpegIdct32 bX0 = JpegIdctAdd(bT0e, bT3e);
+            JpegIdct32 aX3 = JpegIdctSub(aT0e, aT3e);
+            JpegIdct32 bX3 = JpegIdctSub(bT0e, bT3e);
+            JpegIdct32 aX1 = JpegIdctAdd(aT1e, aT2e);
+            JpegIdct32 bX1 = JpegIdctAdd(bT1e, bT2e);
+            JpegIdct32 aX2 = JpegIdctSub(aT1e, aT2e);
+            JpegIdct32 bX2 = JpegIdctSub(bT1e, bT2e);
+            JpegIdctRot aRot73 = JpegIdctRotate(a7, a3, rot.rot20, rot.rot21);
+            JpegIdctRot bRot73 = JpegIdctRotate(b7, b3, rot.rot20, rot.rot21);
+            JpegIdct32 aY0o = aRot73.out0;
+            JpegIdct32 aY2o = aRot73.out1;
+            JpegIdct32 bY0o = bRot73.out0;
+            JpegIdct32 bY2o = bRot73.out1;
+            JpegIdctRot aRot51 = JpegIdctRotate(a5, a1, rot.rot30, rot.rot31);
+            JpegIdctRot bRot51 = JpegIdctRotate(b5, b1, rot.rot30, rot.rot31);
+            JpegIdct32 aY1o = aRot51.out0;
+            JpegIdct32 aY3o = aRot51.out1;
+            JpegIdct32 bY1o = bRot51.out0;
+            JpegIdct32 bY3o = bRot51.out1;
+            __m128i aSum17 = _mm_add_epi16(a1, a7);
+            __m128i bSum17 = _mm_add_epi16(b1, b7);
+            __m128i aSum35 = _mm_add_epi16(a3, a5);
+            __m128i bSum35 = _mm_add_epi16(b3, b5);
+            JpegIdctRot aRot45 = JpegIdctRotate(aSum17, aSum35, rot.rot10, rot.rot11);
+            JpegIdctRot bRot45 = JpegIdctRotate(bSum17, bSum35, rot.rot10, rot.rot11);
+            JpegIdct32 aY4o = aRot45.out0;
+            JpegIdct32 aY5o = aRot45.out1;
+            JpegIdct32 bY4o = bRot45.out0;
+            JpegIdct32 bY5o = bRot45.out1;
+            JpegIdct32 aX4 = JpegIdctAdd(aY0o, aY4o);
+            JpegIdct32 bX4 = JpegIdctAdd(bY0o, bY4o);
+            JpegIdct32 aX5 = JpegIdctAdd(aY1o, aY5o);
+            JpegIdct32 bX5 = JpegIdctAdd(bY1o, bY5o);
+            JpegIdct32 aX6 = JpegIdctAdd(aY2o, aY5o);
+            JpegIdct32 bX6 = JpegIdctAdd(bY2o, bY5o);
+            JpegIdct32 aX7 = JpegIdctAdd(aY3o, aY4o);
+            JpegIdct32 bX7 = JpegIdctAdd(bY3o, bY4o);
+            JpegIdctButterfly<shift>(a0, a7, aX0, aX7, bias);
+            JpegIdctButterfly<shift>(b0, b7, bX0, bX7, bias);
+            JpegIdctButterfly<shift>(a1, a6, aX1, aX6, bias);
+            JpegIdctButterfly<shift>(b1, b6, bX1, bX6, bias);
+            JpegIdctButterfly<shift>(a2, a5, aX2, aX5, bias);
+            JpegIdctButterfly<shift>(b2, b5, bX2, bX5, bias);
+            JpegIdctButterfly<shift>(a3, a4, aX3, aX4, bias);
+            JpegIdctButterfly<shift>(b3, b4, bX3, bX4, bias);
+        }
+
+        SIMD_INLINE void JpegIdctTranspose16Pair(
+            __m128i& a0, __m128i& a1, __m128i& a2, __m128i& a3, __m128i& a4, __m128i& a5, __m128i& a6, __m128i& a7,
+            __m128i& b0, __m128i& b1, __m128i& b2, __m128i& b3, __m128i& b4, __m128i& b5, __m128i& b6, __m128i& b7)
+        {
+            JpegIdctInterleave16(a0, a4);
+            JpegIdctInterleave16(b0, b4);
+            JpegIdctInterleave16(a1, a5);
+            JpegIdctInterleave16(b1, b5);
+            JpegIdctInterleave16(a2, a6);
+            JpegIdctInterleave16(b2, b6);
+            JpegIdctInterleave16(a3, a7);
+            JpegIdctInterleave16(b3, b7);
+
+            JpegIdctInterleave16(a0, a2);
+            JpegIdctInterleave16(b0, b2);
+            JpegIdctInterleave16(a1, a3);
+            JpegIdctInterleave16(b1, b3);
+            JpegIdctInterleave16(a4, a6);
+            JpegIdctInterleave16(b4, b6);
+            JpegIdctInterleave16(a5, a7);
+            JpegIdctInterleave16(b5, b7);
+
+            JpegIdctInterleave16(a0, a1);
+            JpegIdctInterleave16(b0, b1);
+            JpegIdctInterleave16(a2, a3);
+            JpegIdctInterleave16(b2, b3);
+            JpegIdctInterleave16(a4, a5);
+            JpegIdctInterleave16(b4, b5);
+            JpegIdctInterleave16(a6, a7);
+            JpegIdctInterleave16(b6, b7);
+        }
+
         static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride)
         {
-            JpegIdctBlock(src + 0 * 64, dst + 0 * 8, stride);
-            JpegIdctBlock(src + 1 * 64, dst + 1 * 8, stride);
+            JpegIdctRotConst rot;
+            __m128i bias0, bias1;
+            JpegIdctLoadConstants(rot, bias0, bias1);
+
+            __m128i a0, a1, a2, a3, a4, a5, a6, a7;
+            __m128i b0, b1, b2, b3, b4, b5, b6, b7;
+            JpegIdctLoadRows(src + 0 * 64, a0, a1, a2, a3, a4, a5, a6, a7);
+            JpegIdctLoadRows(src + 1 * 64, b0, b1, b2, b3, b4, b5, b6, b7);
+            JpegIdctPass2<10>(a0, a1, a2, a3, a4, a5, a6, a7, b0, b1, b2, b3, b4, b5, b6, b7, rot, bias0);
+            JpegIdctTranspose16Pair(a0, a1, a2, a3, a4, a5, a6, a7, b0, b1, b2, b3, b4, b5, b6, b7);
+            JpegIdctPass2<17>(a0, a1, a2, a3, a4, a5, a6, a7, b0, b1, b2, b3, b4, b5, b6, b7, rot, bias1);
+            JpegIdctStore(dst + 0 * 8, stride, a0, a1, a2, a3, a4, a5, a6, a7);
+            JpegIdctStore(dst + 1 * 8, stride, b0, b1, b2, b3, b4, b5, b6, b7);
         }
 
         static void JpegIdctBlock4(const int16_t* src, uint8_t* dst, int stride)
         {
-            JpegIdctBlock(src + 0 * 64, dst + 0 * 8, stride);
-            JpegIdctBlock(src + 1 * 64, dst + 1 * 8, stride);
-            JpegIdctBlock(src + 2 * 64, dst + 2 * 8, stride);
-            JpegIdctBlock(src + 3 * 64, dst + 3 * 8, stride);
+            JpegIdctBlock2(src + 0 * 64, dst + 0 * 8, stride);
+            JpegIdctBlock2(src + 2 * 64, dst + 2 * 8, stride);
         }
 
         //-------------------------------------------------------------------------------------------------
