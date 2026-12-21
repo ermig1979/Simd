@@ -69,6 +69,7 @@
     <ClCompile Include="..\..\src\Simd\SimdSve2InterleaveUv.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2Histogram.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2ImageLoad.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdSve2ImageLoadPng.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2ImageSave.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2ImageSaveJpeg.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2ImageSavePng.cpp" />
