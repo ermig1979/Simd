@@ -134,6 +134,61 @@ namespace Test
 
     //-------------------------------------------------------------------------------------------------
 
+    bool DescrIntEncodeBoundsAutoTest(size_t size, size_t depth, bool half, FuncDI f)
+    {
+        bool result = true;
+
+        f.Update(half ? "Encode16fBounds" : "Encode32fBounds", size, depth);
+
+        TEST_LOG_SS(Info, "Test " << f.desc << " destination bounds.");
+
+        void* context = f.func(size, depth);
+
+        const size_t tail = 8, border = 64;
+
+        View orig(size + tail, 1, View::Float, NULL, TEST_ALIGN(SIMD_ALIGN));
+        FillRandom32f(orig, -17.0, 13.0);
+        for (size_t i = size; i < size + tail; ++i)
+            ((float*)orig.data)[i] = 1000.0f;
+
+        View src16f(size + tail, 1, View::Int16, NULL, TEST_ALIGN(SIMD_ALIGN));
+        SimdFloat32ToFloat16((float*)orig.data, size + tail, (uint16_t*)src16f.data);
+
+        size_t encSize = SimdDescrIntEncodedSize(context);
+
+        View image(encSize + 2 * border, 1, View::Gray8, NULL, TEST_ALIGN(SIMD_ALIGN));
+        Simd::Fill(image, 0);
+        View dst = image.Region((ptrdiff_t)border, 0, (ptrdiff_t)(border + encSize), 1);
+
+        if (half)
+            ::SimdDescrIntEncode16f(context, (const uint16_t*)src16f.data, dst.data);
+        else
+            ::SimdDescrIntEncode32f(context, (const float*)orig.data, dst.data);
+        Simd::Fill(dst, 0);
+
+        ::SimdRelease(context);
+
+        View control(image.width, 1, View::Gray8, NULL, TEST_ALIGN(SIMD_ALIGN));
+        Simd::Fill(control, 0);
+        result = result && Compare(image, control, 0, true, 64);
+
+        return result;
+    }
+
+    bool DescrIntEncodeBoundsAutoTest(bool half, const FuncDI& f)
+    {
+        bool result = true;
+
+        const size_t sizes[] = { 8, 24, 40, 72 };
+        for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i)
+            for (size_t depth = 4; depth <= 8; depth++)
+                result = result && DescrIntEncodeBoundsAutoTest(sizes[i], depth, half, f);
+
+        return result;
+    }
+
+    //-------------------------------------------------------------------------------------------------
+
     bool DescrIntEncode32fAutoTest(size_t size, size_t depth, FuncDI f1, FuncDI f2)
     {
         bool result = true;
@@ -189,31 +244,49 @@ namespace Test
         bool result = true;
 
         if (TestBase(options))
+        {
             result = result && DescrIntEncode32fAutoTest(FUNC_DI(Simd::Base::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(false, FUNC_DI(Simd::Base::DescrIntInit));
+        }
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options))
+        {
             result = result && DescrIntEncode32fAutoTest(FUNC_DI(Simd::Sse41::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(false, FUNC_DI(Simd::Sse41::DescrIntInit));
+        }
 #endif 
 
 #ifdef SIMD_AVX2_ENABLE
         if (Simd::Avx2::Enable && TestAvx2(options))
+        {
             result = result && DescrIntEncode32fAutoTest(FUNC_DI(Simd::Avx2::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(false, FUNC_DI(Simd::Avx2::DescrIntInit));
+        }
 #endif 
 
 #ifdef SIMD_AVX512BW_ENABLE
         if (Simd::Avx512bw::Enable && TestAvx512bw(options))
+        {
             result = result && DescrIntEncode32fAutoTest(FUNC_DI(Simd::Avx512bw::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(false, FUNC_DI(Simd::Avx512bw::DescrIntInit));
+        }
 #endif 
 
 #ifdef SIMD_SVE2_ENABLE
         if (Simd::Sve2::Enable && TestSve2(options))
+        {
             result = result && DescrIntEncode32fAutoTest(FUNC_DI(Simd::Sve2::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(false, FUNC_DI(Simd::Sve2::DescrIntInit));
+        }
 #endif
 
 #ifdef SIMD_NEON_ENABLE
         if (Simd::Neon::Enable && TestNeon(options))
+        {
             result = result && DescrIntEncode32fAutoTest(FUNC_DI(Simd::Neon::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(false, FUNC_DI(Simd::Neon::DescrIntInit));
+        }
 #endif 
 
         return result;
@@ -279,31 +352,49 @@ namespace Test
         bool result = true;
 
         if (TestBase(options))
+        {
             result = result && DescrIntEncode16fAutoTest(FUNC_DI(Simd::Base::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(true, FUNC_DI(Simd::Base::DescrIntInit));
+        }
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options))
+        {
             result = result && DescrIntEncode16fAutoTest(FUNC_DI(Simd::Sse41::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(true, FUNC_DI(Simd::Sse41::DescrIntInit));
+        }
 #endif 
 
 #ifdef SIMD_AVX2_ENABLE
         if (Simd::Avx2::Enable && TestAvx2(options))
+        {
             result = result && DescrIntEncode16fAutoTest(FUNC_DI(Simd::Avx2::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(true, FUNC_DI(Simd::Avx2::DescrIntInit));
+        }
 #endif 
 
 #ifdef SIMD_AVX512BW_ENABLE
         if (Simd::Avx512bw::Enable && TestAvx512bw(options))
+        {
             result = result && DescrIntEncode16fAutoTest(FUNC_DI(Simd::Avx512bw::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(true, FUNC_DI(Simd::Avx512bw::DescrIntInit));
+        }
 #endif 
 
 #ifdef SIMD_SVE2_ENABLE
         if (Simd::Sve2::Enable && TestSve2(options))
+        {
             result = result && DescrIntEncode16fAutoTest(FUNC_DI(Simd::Sve2::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(true, FUNC_DI(Simd::Sve2::DescrIntInit));
+        }
 #endif
 
 #ifdef SIMD_NEON_ENABLE
         if (Simd::Neon::Enable && TestNeon(options))
+        {
             result = result && DescrIntEncode16fAutoTest(FUNC_DI(Simd::Neon::DescrIntInit), FUNC_DI(SimdDescrIntInit));
+            result = result && DescrIntEncodeBoundsAutoTest(true, FUNC_DI(Simd::Neon::DescrIntInit));
+        }
 #endif 
 
         return result;
