@@ -430,6 +430,12 @@ namespace Simd
             virtual void SetHandlers();
         };
 
+        class ImageJpegLoader : public Avx2::ImageJpegLoader
+        {
+        public:
+            ImageJpegLoader(const ImageLoaderParam& param);
+        };
+
         class ImageBmpLoader : public Avx2::ImageBmpLoader
         {
         public:
