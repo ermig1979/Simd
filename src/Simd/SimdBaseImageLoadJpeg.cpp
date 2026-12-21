@@ -529,6 +529,39 @@ namespace Simd
                 JpegIdct<int, uint8_t, 1>(buf + 8 * i, dst);
         }
 
+        static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride)
+        {
+            JpegIdctBlock(src + 0 * 64, dst + 0 * 8, stride);
+            JpegIdctBlock(src + 1 * 64, dst + 1 * 8, stride);
+        }
+
+        static void JpegIdctBlock4(const int16_t* src, uint8_t* dst, int stride)
+        {
+            JpegIdctBlock(src + 0 * 64, dst + 0 * 8, stride);
+            JpegIdctBlock(src + 1 * 64, dst + 1 * 8, stride);
+            JpegIdctBlock(src + 2 * 64, dst + 2 * 8, stride);
+            JpegIdctBlock(src + 3 * 64, dst + 3 * 8, stride);
+        }
+
+        static SIMD_INLINE int JpegIdctBatch(int remain, int limit)
+        {
+            if (remain >= 4 && limit >= 4)
+                return 4;
+            if (remain >= 2 && limit >= 2)
+                return 2;
+            return 1;
+        }
+
+        static SIMD_INLINE void JpegIdctApply(JpegContext* z, const int16_t* src, uint8_t* dst, int stride, int count)
+        {
+            if (count == 4)
+                z->idctBlock4(src, dst, stride);
+            else if (count == 2)
+                z->idctBlock2(src, dst, stride);
+            else
+                z->idctBlock(src, dst, stride);
+        }
+
         static uint8_t JpegGetMarker(JpegContext* j)
         {
             uint8_t x;
@@ -551,7 +584,7 @@ namespace Simd
             z->Reset();
             if (!z->progressive)
             {
-                SIMD_ALIGNED(16) short data[64];
+                SIMD_ALIGNED(16) short data[4 * 64];
                 if (z->scan_n == 1) 
                 {
                     int n = z->order[0];
@@ -559,13 +592,19 @@ namespace Simd
                     int h = (z->img_comp[n].y + 7) >> 3;
                     for (int j = 0; j < h; ++j) 
                     {
-                        for (int i = 0; i < w; ++i) 
+                        for (int i = 0; i < w; ) 
                         {
                             int ha = z->img_comp[n].ha;
-                            if (!JpegDecodeBlock(z, data, z->huff_dc + z->img_comp[n].hd, z->huff_ac + ha, z->huff_ac[ha].fast_ac, n, z->dequant[z->img_comp[n].tq])) 
-                                return 0;
-                            z->idctBlock(data, z->img_comp[n].data + z->img_comp[n].w2 * j * 8 + i * 8, z->img_comp[n].w2);
-                            if (--z->todo <= 0) 
+                            int batch = JpegIdctBatch(w - i, z->todo);
+                            for (int b = 0; b < batch; ++b)
+                            {
+                                if (!JpegDecodeBlock(z, data + b * 64, z->huff_dc + z->img_comp[n].hd, z->huff_ac + ha, z->huff_ac[ha].fast_ac, n, z->dequant[z->img_comp[n].tq])) 
+                                    return 0;
+                            }
+                            JpegIdctApply(z, data, z->img_comp[n].data + z->img_comp[n].w2 * j * 8 + i * 8, z->img_comp[n].w2, batch);
+                            i += batch;
+                            z->todo -= batch;
+                            if (z->todo <= 0) 
                             {
                                 if (z->code_bits < 24) 
                                     JpegGrowBufferUnsafe(z);
@@ -588,14 +627,19 @@ namespace Simd
                                 int n = z->order[k];
                                 for (int y = 0; y < z->img_comp[n].v; ++y)
                                 {
-                                    for (int x = 0; x < z->img_comp[n].h; ++x)
+                                    for (int x = 0; x < z->img_comp[n].h; )
                                     {
+                                        int ha = z->img_comp[n].ha;
+                                        int batch = JpegIdctBatch(z->img_comp[n].h - x, 4);
+                                        for (int b = 0; b < batch; ++b)
+                                        {
+                                            if (!JpegDecodeBlock(z, data + b * 64, z->huff_dc + z->img_comp[n].hd, z->huff_ac + ha, z->huff_ac[ha].fast_ac, n, z->dequant[z->img_comp[n].tq])) 
+                                                return 0;
+                                        }
                                         int x2 = (i * z->img_comp[n].h + x) * 8;
                                         int y2 = (j * z->img_comp[n].v + y) * 8;
-                                        int ha = z->img_comp[n].ha;
-                                        if (!JpegDecodeBlock(z, data, z->huff_dc + z->img_comp[n].hd, z->huff_ac + ha, z->huff_ac[ha].fast_ac, n, z->dequant[z->img_comp[n].tq])) 
-                                            return 0;
-                                        z->idctBlock(data, z->img_comp[n].data + z->img_comp[n].w2 * y2 + x2, z->img_comp[n].w2);
+                                        JpegIdctApply(z, data, z->img_comp[n].data + z->img_comp[n].w2 * y2 + x2, z->img_comp[n].w2, batch);
+                                        x += batch;
                                     }
                                 }
                             }
@@ -691,13 +735,19 @@ namespace Simd
                 int h = (z->img_comp[n].y + 7) >> 3;
                 for (int j = 0; j < h; ++j) 
                 {
-                    for (int i = 0; i < w; ++i) 
+                    for (int i = 0; i < w; ) 
                     {
-                        short* data = z->img_comp[n].coeff + 64 * (i + j * z->img_comp[n].coeffW);
+                        int batch = JpegIdctBatch(w - i, 4);
                         const uint16_t* dequant = z->dequant[z->img_comp[n].tq];
-                        for (int k = 0; k < 64; ++k)
-                            data[k] *= dequant[k];
-                        z->idctBlock(data, z->img_comp[n].data + z->img_comp[n].w2 * j * 8 + i * 8, z->img_comp[n].w2);
+                        for (int b = 0; b < batch; ++b)
+                        {
+                            short* data = z->img_comp[n].coeff + 64 * (i + b + j * z->img_comp[n].coeffW);
+                            for (int k = 0; k < 64; ++k)
+                                data[k] *= dequant[k];
+                        }
+                        short* data = z->img_comp[n].coeff + 64 * (i + j * z->img_comp[n].coeffW);
+                        JpegIdctApply(z, data, z->img_comp[n].data + z->img_comp[n].w2 * j * 8 + i * 8, z->img_comp[n].w2, batch);
+                        i += batch;
                     }
                 }
             }
@@ -1389,6 +1439,8 @@ namespace Simd
             , _context(new JpegContext(&_stream))
         {
             _context->idctBlock = JpegIdctBlock;
+            _context->idctBlock2 = JpegIdctBlock2;
+            _context->idctBlock4 = JpegIdctBlock4;
             _context->resampleRowHv2 = JpegResampleRowHv2;
             _context->yuvToRgbRow = JpegYuvToRgbRow;
             if (_param.format == SimdPixelFormatNone)

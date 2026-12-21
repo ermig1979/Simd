@@ -222,6 +222,20 @@ namespace Simd
             StoreHalf<1>((__m128i*)(dst + 7 * stride), p3);
         }
 
+        static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride)
+        {
+            JpegIdctBlock(src + 0 * 64, dst + 0 * 8, stride);
+            JpegIdctBlock(src + 1 * 64, dst + 1 * 8, stride);
+        }
+
+        static void JpegIdctBlock4(const int16_t* src, uint8_t* dst, int stride)
+        {
+            JpegIdctBlock(src + 0 * 64, dst + 0 * 8, stride);
+            JpegIdctBlock(src + 1 * 64, dst + 1 * 8, stride);
+            JpegIdctBlock(src + 2 * 64, dst + 2 * 8, stride);
+            JpegIdctBlock(src + 3 * 64, dst + 3 * 8, stride);
+        }
+
         //-------------------------------------------------------------------------------------------------
 
         SIMD_INLINE uint8_t JpegDiv4(int value)
@@ -463,6 +477,8 @@ namespace Simd
             : Base::ImageJpegLoader(param)
         {
             _context->idctBlock = JpegIdctBlock;
+            _context->idctBlock2 = JpegIdctBlock2;
+            _context->idctBlock4 = JpegIdctBlock4;
             _context->resampleRowHv2 = JpegResampleRowHv2;
             switch (_param.format)
             {
