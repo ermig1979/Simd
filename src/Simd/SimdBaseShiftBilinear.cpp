@@ -182,6 +182,16 @@ namespace Simd
             width = cropRight - cropLeft;
             height = cropBottom - cropTop;
 
+            if (!(Abs(*shiftX) <= (double)width && Abs(*shiftY) <= (double)height))
+            {
+                Base::Copy(bkg, bkgStride, width, height, channelCount, dst, dstStride);
+                width = 0;
+                height = 0;
+                fDx = 0;
+                fDy = 0;
+                return;
+            }
+
             ptrdiff_t iDx = (ptrdiff_t)floor(*shiftX + FRACTION_ROUND_TERM);
             ptrdiff_t iDy = (ptrdiff_t)floor(*shiftY + FRACTION_ROUND_TERM);
             fDx = (int)floor((*shiftX + FRACTION_ROUND_TERM - iDx)*FRACTION_RANGE);
