@@ -231,12 +231,6 @@ namespace Simd
             _mm_storeu_si128((__m128i*)(dst + 7 * stride), _mm256_extracti128_si256(p3, 1));
         }
 
-        static void JpegIdctBlock4(const int16_t* src, uint8_t* dst, int stride)
-        {
-            JpegIdctBlock2(src + 0 * 64, dst + 0 * 8, stride);
-            JpegIdctBlock2(src + 2 * 64, dst + 2 * 8, stride);
-        }
-
         //-------------------------------------------------------------------------------------------------
 
         SIMD_INLINE uint8_t JpegDiv4(int value)
@@ -569,7 +563,6 @@ namespace Simd
             : Sse41::ImageJpegLoader(param)
         {
             _context->idctBlock2 = JpegIdctBlock2;
-            _context->idctBlock4 = JpegIdctBlock4;
             _context->resampleRowHv2 = JpegResampleRowHv2;
             _context->yuvToRgbRow = JpegYuvToRgbRow;
             switch (_param.format)
