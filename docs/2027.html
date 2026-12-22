@@ -55,6 +55,7 @@
  <li>Base implementation, SSE4.1, AVX2, AVX-512BW, NEON, SVE2 optimizations of class ImageJpegLoader.</li>
  <li>Base implementation of class ImageJpegLoader (IDCT handlers for 2 and 4 blocks 8x8).</li>
  <li>SSE4.1, AVX2, AVX-512BW, NEON optimizations of class ImageJpegLoader (IDCT of 2 and 4 blocks 8x8).</li>
+ <li>ImageJpegLoader IDCT dispatch calls idctBlock, idctBlock2 and idctBlock4 only when the handler is set.</li>
 </ul>
 <h5>Removing</h5>
 <ul>

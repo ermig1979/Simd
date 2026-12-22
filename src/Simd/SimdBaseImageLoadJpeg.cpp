@@ -122,6 +122,9 @@ namespace Simd
             : stream(s)
             , img_n(0)
         {
+            idctBlock = NULL;
+            idctBlock2 = NULL;
+            idctBlock4 = NULL;
         }
 
         void JpegContext::Reset()
@@ -529,20 +532,6 @@ namespace Simd
                 JpegIdct<int, uint8_t, 1>(buf + 8 * i, dst);
         }
 
-        static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride)
-        {
-            JpegIdctBlock(src + 0 * 64, dst + 0 * 8, stride);
-            JpegIdctBlock(src + 1 * 64, dst + 1 * 8, stride);
-        }
-
-        static void JpegIdctBlock4(const int16_t* src, uint8_t* dst, int stride)
-        {
-            JpegIdctBlock(src + 0 * 64, dst + 0 * 8, stride);
-            JpegIdctBlock(src + 1 * 64, dst + 1 * 8, stride);
-            JpegIdctBlock(src + 2 * 64, dst + 2 * 8, stride);
-            JpegIdctBlock(src + 3 * 64, dst + 3 * 8, stride);
-        }
-
         static SIMD_INLINE int JpegIdctBatch(int remain, int limit)
         {
             if (remain >= 4 && limit >= 4)
@@ -554,12 +543,19 @@ namespace Simd
 
         static SIMD_INLINE void JpegIdctApply(JpegContext* z, const int16_t* src, uint8_t* dst, int stride, int count)
         {
-            if (count == 4)
+            if (count == 4 && z->idctBlock4)
                 z->idctBlock4(src, dst, stride);
-            else if (count == 2)
+            else if (count >= 2 && z->idctBlock2)
+            {
                 z->idctBlock2(src, dst, stride);
+                if (count == 4)
+                    z->idctBlock2(src + 2 * 64, dst + 2 * 8, stride);
+            }
             else
-                z->idctBlock(src, dst, stride);
+            {
+                for (int i = 0; i < count; ++i)
+                    z->idctBlock(src + i * 64, dst + i * 8, stride);
+            }
         }
 
         static uint8_t JpegGetMarker(JpegContext* j)
@@ -1439,8 +1435,6 @@ namespace Simd
             , _context(new JpegContext(&_stream))
         {
             _context->idctBlock = JpegIdctBlock;
-            _context->idctBlock2 = JpegIdctBlock2;
-            _context->idctBlock4 = JpegIdctBlock4;
             _context->resampleRowHv2 = JpegResampleRowHv2;
             _context->yuvToRgbRow = JpegYuvToRgbRow;
             if (_param.format == SimdPixelFormatNone)

@@ -456,12 +456,6 @@ namespace Simd
             JpegIdctStore(dst + 1 * 8, stride, b0, b1, b2, b3, b4, b5, b6, b7);
         }
 
-        static void JpegIdctBlock4(const int16_t* src, uint8_t* dst, int stride)
-        {
-            JpegIdctBlock2(src + 0 * 64, dst + 0 * 8, stride);
-            JpegIdctBlock2(src + 2 * 64, dst + 2 * 8, stride);
-        }
-
         //-------------------------------------------------------------------------------------------------
 
         SIMD_INLINE uint8_t JpegDiv4(int value)
@@ -663,7 +657,6 @@ namespace Simd
         {
             _context->idctBlock = JpegIdctBlock;
             _context->idctBlock2 = JpegIdctBlock2;
-            _context->idctBlock4 = JpegIdctBlock4;
             _context->resampleRowHv2 = JpegResampleRowHv2;
             switch (_param.format)
             {
