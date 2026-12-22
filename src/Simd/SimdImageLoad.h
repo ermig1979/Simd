@@ -508,6 +508,12 @@ namespace Simd
             virtual void SetHandlers();
         };
 
+        class ImageJpegLoader : public Base::ImageJpegLoader
+        {
+        public:
+            ImageJpegLoader(const ImageLoaderParam& param);
+        };
+
         //-------------------------------------------------------------------------------------------------
 
         uint8_t* ImageLoadFromMemory(const uint8_t* data, size_t size, size_t* stride, size_t* width, size_t* height, SimdPixelFormatType* format);
