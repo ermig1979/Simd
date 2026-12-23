@@ -158,8 +158,31 @@ namespace Simd
             b = _mm_unpackhi_epi8(t, b);
         }
 
+        SIMD_INLINE bool JpegIdctIsDcOnly(const int16_t* src)
+        {
+            for (int i = 1; i < 64; ++i)
+                if (src[i] != 0)
+                    return false;
+            return true;
+        }
+
+        SIMD_INLINE void JpegIdctStoreDc(const int16_t* src, uint8_t* dst, int stride)
+        {
+            // Match the fixed-point rounding in Base::JpegIdct<int, uint8_t, 1>.
+            int value = (src[0] * 16384 + 65536 + (128 << 17)) >> 17;
+            value = value < 0 ? 0 : value > 255 ? 255 : value;
+            __m128i pixels = _mm_set1_epi8((char)value);
+            for (int row = 0; row < 8; ++row, dst += stride)
+                _mm_storel_epi64((__m128i*)dst, pixels);
+        }
+
         static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride)
         {
+            if (JpegIdctIsDcOnly(src))
+            {
+                JpegIdctStoreDc(src, dst, stride);
+                return;
+            }
             JpegIdctRotConst rot;
             rot.rot00 = SetInt16(Base::JpegIdctK00, Base::JpegIdctK00 + Base::JpegIdctK01);
             rot.rot01 = SetInt16(Base::JpegIdctK00 + Base::JpegIdctK02, Base::JpegIdctK00);
@@ -377,6 +400,12 @@ namespace Simd
 
         static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride)
         {
+            if (JpegIdctIsDcOnly(src) || JpegIdctIsDcOnly(src + 64))
+            {
+                JpegIdctBlock(src, dst, stride);
+                JpegIdctBlock(src + 64, dst + 8, stride);
+                return;
+            }
             JpegIdctRotConst rot;
             __m128i bias0, bias1;
             JpegIdctLoadConstants(rot, bias0, bias1);
