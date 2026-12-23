@@ -162,8 +162,28 @@ namespace Simd
             return Set(_mm_loadu_si128((const __m128i*)src0), _mm_loadu_si128((const __m128i*)src1));
         }
 
+        SIMD_INLINE __m256i JpegAcOr(const int16_t* src)
+        {
+            const __m256i* p = (const __m256i*)src;
+            // Clear only the DC coefficient of the first row.
+            __m256i ac = _mm256_insert_epi16(_mm256_loadu_si256(p), 0, 0);
+            for (int i = 1; i < 4; ++i)
+                ac = _mm256_or_si256(ac, _mm256_loadu_si256(p + i));
+            return ac;
+        }
+
         static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride)
         {
+            __m256i ac = _mm256_or_si256(JpegAcOr(src), JpegAcOr(src + 64));
+            if (_mm256_testz_si256(ac, ac))
+            {
+                __m128i lo = _mm_set1_epi16(((src[0] + 4) >> 3) + 128);
+                __m128i hi = _mm_set1_epi16(((src[64] + 4) >> 3) + 128);
+                __m128i pixels = _mm_packus_epi16(lo, hi);
+                for (int row = 0; row < 8; ++row, dst += stride)
+                    _mm_storeu_si128((__m128i*)dst, pixels);
+                return;
+            }
             JpegIdctRotConst rot;
             rot.rot00 = SetInt16(Base::JpegIdctK00, Base::JpegIdctK00 + Base::JpegIdctK01);
             rot.rot01 = SetInt16(Base::JpegIdctK00 + Base::JpegIdctK02, Base::JpegIdctK00);
@@ -243,25 +263,6 @@ namespace Simd
             return (uint8_t)(value >> 4);
         }
 
-        SIMD_INLINE __m256i JpegShiftLeft16(__m256i value)
-        {
-            __m256i left = _mm256_slli_si256(value, 2);
-            __m256i carry = _mm256_srli_si256(_mm256_permute2x128_si256(value, value, 0x08), 14);
-            return _mm256_or_si256(left, carry);
-        }
-
-        SIMD_INLINE __m256i JpegShiftRight16(__m256i value)
-        {
-            __m256i right = _mm256_srli_si256(value, 2);
-            __m256i carry = _mm256_slli_si256(_mm256_permute2x128_si256(value, value, 0x81), 14);
-            return _mm256_or_si256(right, carry);
-        }
-
-        SIMD_INLINE __m256i JpegUnpack16(const uint8_t* src)
-        {
-            return _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)src));
-        }
-
         static uint8_t* JpegResampleRowHv2(uint8_t* out, const uint8_t* inNear, const uint8_t* inFar, int w, int)
         {
             if (w == 1)
@@ -274,14 +275,14 @@ namespace Simd
             int i = 0;
             for (; i < ((w - 1) & ~15); i += 16)
             {
-                __m256i far16 = JpegUnpack16(inFar + i);
-                __m256i near16 = JpegUnpack16(inNear + i);
-                __m256i diff = _mm256_sub_epi16(far16, near16);
-                __m256i curr = _mm256_add_epi16(_mm256_slli_epi16(near16, 2), diff);
-                __m256i prev = _mm256_insert_epi16(JpegShiftLeft16(curr), t1, 0);
-                __m256i next = JpegShiftRight16(curr);
-                __m128i nextHi = _mm_insert_epi16(_mm256_extracti128_si256(next, 1), 3 * inNear[i + 16] + inFar[i + 16], 7);
-                next = _mm256_inserti128_si256(next, nextHi, 1);
+                __m128i n = _mm_loadu_si128((const __m128i*)(inNear + i));
+                __m128i f = _mm_loadu_si128((const __m128i*)(inFar + i));
+                __m256i pairs = _mm256_set_m128i(_mm_unpackhi_epi8(n, f), _mm_unpacklo_epi8(n, f));
+                __m256i curr = _mm256_maddubs_epi16(pairs, _mm256_set1_epi16(0x0103));
+                __m256i swap = _mm256_permute2x128_si256(curr, curr, 0x01);
+                __m256i prev = _mm256_alignr_epi8(curr, _mm256_insert_epi16(swap, t1, 7), 14);
+                int t2 = 3 * inNear[i + 16] + inFar[i + 16];
+                __m256i next = _mm256_alignr_epi8(_mm256_insert_epi16(swap, t2, 8), curr, 2);
                 __m256i curr4 = _mm256_slli_epi16(curr, 2);
                 __m256i currBias = _mm256_add_epi16(curr4, bias);
                 __m256i even = _mm256_add_epi16(_mm256_sub_epi16(prev, curr), currBias);
@@ -292,13 +293,11 @@ namespace Simd
                 t1 = 3 * inNear[i + 15] + inFar[i + 15];
             }
             __m128i bias8 = _mm_set1_epi16(8);
-            __m128i zero = _mm_setzero_si128();
             for (; i < ((w - 1) & ~7); i += 8)
             {
-                __m128i far16 = _mm_unpacklo_epi8(_mm_loadl_epi64((const __m128i*)(inFar + i)), zero);
-                __m128i near16 = _mm_unpacklo_epi8(_mm_loadl_epi64((const __m128i*)(inNear + i)), zero);
-                __m128i diff = _mm_sub_epi16(far16, near16);
-                __m128i curr = _mm_add_epi16(_mm_slli_epi16(near16, 2), diff);
+                __m128i n = _mm_loadl_epi64((const __m128i*)(inNear + i));
+                __m128i f = _mm_loadl_epi64((const __m128i*)(inFar + i));
+                __m128i curr = _mm_maddubs_epi16(_mm_unpacklo_epi8(n, f), _mm_set1_epi16(0x0103));
                 __m128i prev = _mm_insert_epi16(_mm_slli_si128(curr, 2), t1, 0);
                 __m128i next = _mm_insert_epi16(_mm_srli_si128(curr, 2), 3 * inNear[i + 8] + inFar[i + 8], 7);
                 __m128i currBias = _mm_add_epi16(_mm_slli_epi16(curr, 2), bias8);
@@ -347,7 +346,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     YuvToBgr(y + col, bu + col, bv + col, bgr + col * 3);
                 for (size_t col = wA; col < width; ++col)
@@ -386,7 +385,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     YuvToRgb(y + col, bu + col, bv + col, rgb + col * 3);
                 for (size_t col = wA; col < width; ++col)
@@ -436,7 +435,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     YuvToBgra(y + col, bu + col, bv + col, a0, bgra + col * 4);
                 for (size_t col = wA; col < width; ++col)
@@ -486,7 +485,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     YuvToRgba(y + col, bu + col, bv + col, a0, rgba + col * 4);
                 for (size_t col = wA; col < width; ++col)
