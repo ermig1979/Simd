@@ -480,7 +480,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     YuvToBgr(y + col, bu + col, bv + col, bgr + col * 3);
                 for (size_t col = wA; col < width; ++col)
@@ -519,7 +519,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     YuvToRgb(y + col, bu + col, bv + col, rgb + col * 3);
                 for (size_t col = wA; col < width; ++col)
@@ -566,7 +566,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     YuvToBgra(y + col, bu + col, bv + col, a_0, bgra + col * 4);
                 for (size_t col = wA; col < width; ++col)
@@ -613,7 +613,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     YuvToRgba(y + col, bu + col, bv + col, a_0, rgba + col * 4);
                 for (size_t col = wA; col < width; ++col)
