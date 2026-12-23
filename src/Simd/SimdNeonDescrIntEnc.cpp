@@ -233,7 +233,7 @@ namespace Simd
                     Store<false>(dst + i, PackU16(PackU32(d0, d1), PackU32(d2, d3)));
                 }
             }
-            for (; i < size; i += F)
+            for (; i < size; i += DF)
             {
                 uint32x4_t d0 = Encode32f<false>(src + i + 0 * F, _scale, _min, _sum, _sqsum);
                 uint32x4_t d1 = Encode32f<false>(src + i + 1 * F, _scale, _min, _sum, _sqsum);
@@ -436,7 +436,7 @@ namespace Simd
                     Store<false>(dst + i, PackU16(PackU32(d0, d1), PackU32(d2, d3)));
                 }
 }
-            for (; i < size; i += F)
+            for (; i < size; i += DF)
             {
                 uint32x4_t d0 = Encode16f<false>(src + i + 0 * F, _scale, _min, _sum, _sqsum);
                 uint32x4_t d1 = Encode16f<false>(src + i + 1 * F, _scale, _min, _sum, _sqsum);
