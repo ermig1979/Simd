@@ -239,6 +239,10 @@ namespace Test
         result = result && SynetPoolingMax32fAutoTest(ParamP(1, 28, 99, 99, _3, _1, _1, _1, f, c, e), f1, f2);
         result = result && SynetPoolingMax32fAutoTest(ParamP(1, 32, 46, 46, _3, _2, _0, _1, f, c, e), f1, f2);
         result = result && SynetPoolingMax32fAutoTest(ParamP(1, 64, 21, 21, _3, _2, _1, _1, f, c, e), f1, f2);
+        result = result && SynetPoolingMax32fAutoTest(ParamP(1, 8, 1, 48, _3, _1, _1, _1, f, c, e), f1, f2);
+        result = result && SynetPoolingMax32fAutoTest(ParamP(1, 8, 2, 7, _2, _2, _0, _0, f, c, e), f1, f2);
+        result = result && SynetPoolingMax32fAutoTest(ParamP(1, 8, 2, 15, _2, _2, _0, _0, f, c, e), f1, f2);
+        result = result && SynetPoolingMax32fAutoTest(ParamP(1, 8, 2, 31, _2, _2, _0, _0, f, c, e), f1, f2);
 #endif
 #if 0        
         result = result && SynetPoolingMax32fAutoTest(ParamP(1, 101, 59, 99, Shp(2, 3, 1), Shp(3, 2, 1), Shp(0, 1, 1), Shp(0, 1, 0), f, c, e), f1, f2);
