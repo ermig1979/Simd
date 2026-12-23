@@ -169,8 +169,31 @@ namespace Simd
 
         const __m512i K64_JPEG_IDCT_STORE = SIMD_MM512_SETR_EPI64(0, 2, 4, 6, 1, 3, 5, 7);
 
+        SIMD_INLINE __m512i JpegAcOr(const int16_t* src)
+        {
+            // Exclude only the DC coefficient of the first row.
+            __m512i ac = _mm512_maskz_loadu_epi16(0xFFFFFFFE, src);
+            return _mm512_or_si512(ac, _mm512_loadu_si512(src + 32));
+        }
+
         static void JpegIdctBlock4(const int16_t* src, uint8_t* dst, int stride)
         {
+            __m512i ac01 = _mm512_or_si512(JpegAcOr(src), JpegAcOr(src + 64));
+            __m512i ac23 = _mm512_or_si512(JpegAcOr(src + 128), JpegAcOr(src + 192));
+            __m512i ac = _mm512_or_si512(ac01, ac23);
+            if (!_mm512_test_epi16_mask(ac, ac))
+            {
+                __m512i dc = _mm512_setr_epi32(src[0], src[0], src[0], src[0],
+                    src[64], src[64], src[64], src[64], src[128], src[128], src[128], src[128],
+                    src[192], src[192], src[192], src[192]);
+                // Fold the rounding bias and the JPEG level shift into (4 + 128 * 8).
+                dc = _mm512_srai_epi32(_mm512_add_epi32(dc, _mm512_set1_epi32(1028)), 3);
+                dc = _mm512_max_epi32(dc, _mm512_setzero_si512());
+                __m256i pixels = _mm512_cvtusepi16_epi8(_mm512_packs_epi32(dc, dc));
+                for (int row = 0; row < 8; ++row, dst += stride)
+                    _mm256_storeu_si256((__m256i*)dst, pixels);
+                return;
+            }
             JpegIdctRotConst rot;
             rot.rot00 = SetInt16(Base::JpegIdctK00, Base::JpegIdctK00 + Base::JpegIdctK01);
             rot.rot01 = SetInt16(Base::JpegIdctK00 + Base::JpegIdctK02, Base::JpegIdctK00);
@@ -239,35 +262,6 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        SIMD_INLINE uint8_t JpegDiv4(int value)
-        {
-            return (uint8_t)(value >> 2);
-        }
-
-        SIMD_INLINE uint8_t JpegDiv16(int value)
-        {
-            return (uint8_t)(value >> 4);
-        }
-
-        SIMD_INLINE __m256i JpegShiftLeft16Avx2(__m256i value)
-        {
-            __m256i left = _mm256_slli_si256(value, 2);
-            __m256i carry = _mm256_srli_si256(_mm256_permute2x128_si256(value, value, 0x08), 14);
-            return _mm256_or_si256(left, carry);
-        }
-
-        SIMD_INLINE __m256i JpegShiftRight16Avx2(__m256i value)
-        {
-            __m256i right = _mm256_srli_si256(value, 2);
-            __m256i carry = _mm256_slli_si256(_mm256_permute2x128_si256(value, value, 0x81), 14);
-            return _mm256_or_si256(right, carry);
-        }
-
-        SIMD_INLINE __m256i JpegUnpack16Avx2(const uint8_t* src)
-        {
-            return _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)src));
-        }
-
         const __m512i K16_JPEG_SHIFT_LEFT = SIMD_MM512_SETR_EPI16(
             0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
             15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30);
@@ -275,99 +269,33 @@ namespace Simd
             1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
             17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 31);
 
-        SIMD_INLINE __m512i JpegShiftLeft16(__m512i value)
-        {
-            return _mm512_permutexvar_epi16(K16_JPEG_SHIFT_LEFT, value);
-        }
-
-        SIMD_INLINE __m512i JpegShiftRight16(__m512i value)
-        {
-            return _mm512_permutexvar_epi16(K16_JPEG_SHIFT_RIGHT, value);
-        }
-
-        SIMD_INLINE __m512i JpegUnpack16(const uint8_t* src)
-        {
-            return _mm512_cvtepu8_epi16(_mm256_loadu_si256((const __m256i*)src));
-        }
-
         static uint8_t* JpegResampleRowHv2(uint8_t* out, const uint8_t* inNear, const uint8_t* inFar, int w, int)
         {
-            if (w == 1)
+            int left = 3 * inNear[0] + inFar[0];
+            for (int i = 0; i < w; i += 32)
             {
-                out[0] = out[1] = JpegDiv4(3 * inNear[0] + inFar[0] + 2);
-                return out;
+                int count = Min(w - i, 32);
+                __mmask32 mask = TailMask32(count);
+                __m256i n = _mm256_maskz_loadu_epi8(mask, inNear + i);
+                __m256i f = _mm256_maskz_loadu_epi8(mask, inFar + i);
+                __m512i pairs = _mm512_inserti64x4(_mm512_castsi256_si512(_mm256_unpacklo_epi8(n, f)), _mm256_unpackhi_epi8(n, f), 1);
+                pairs = _mm512_shuffle_i64x2(pairs, pairs, 0xD8);
+                __m512i curr = _mm512_maddubs_epi16(pairs, _mm512_set1_epi16(0x0103));
+
+                // Replicate the boundary sample at either end of the row.
+                int j = Min(i + 32, w - 1);
+                int right = 3 * inNear[j] + inFar[j];
+                __m512i prev = _mm512_mask_set1_epi16(_mm512_permutexvar_epi16(K16_JPEG_SHIFT_LEFT, curr), 1, (short)left);
+                __m512i next = _mm512_mask_set1_epi16(_mm512_permutexvar_epi16(K16_JPEG_SHIFT_RIGHT, curr), 1u << (count - 1), (short)right);
+                __m512i sum = _mm512_add_epi16(_mm512_mullo_epi16(curr, _mm512_set1_epi16(3)), _mm512_set1_epi16(8));
+                __m512i even = _mm512_srli_epi16(_mm512_add_epi16(sum, prev), 4);
+                __m512i odd = _mm512_srli_epi16(_mm512_add_epi16(sum, next), 4);
+                _mm512_mask_storeu_epi16(out + i * 2, mask, _mm512_or_si512(even, _mm512_slli_epi16(odd, 8)));
+                left = 3 * inNear[i + count - 1] + inFar[i + count - 1];
             }
-            int t1 = 3 * inNear[0] + inFar[0];
-            __m512i bias = _mm512_set1_epi16(8);
-            int i = 0;
-            for (; i < ((w - 1) & ~31); i += 32)
-            {
-                __m512i far16 = JpegUnpack16(inFar + i);
-                __m512i near16 = JpegUnpack16(inNear + i);
-                __m512i diff = _mm512_sub_epi16(far16, near16);
-                __m512i curr = _mm512_add_epi16(_mm512_slli_epi16(near16, 2), diff);
-                __m512i prev = _mm512_mask_set1_epi16(JpegShiftLeft16(curr), 0x1, (short)t1);
-                __m512i next = _mm512_mask_set1_epi16(JpegShiftRight16(curr), 0x80000000, (short)(3 * inNear[i + 32] + inFar[i + 32]));
-                __m512i curr4 = _mm512_slli_epi16(curr, 2);
-                __m512i currBias = _mm512_add_epi16(curr4, bias);
-                __m512i even = _mm512_add_epi16(_mm512_sub_epi16(prev, curr), currBias);
-                __m512i odd = _mm512_add_epi16(_mm512_sub_epi16(next, curr), currBias);
-                __m512i lo = _mm512_srli_epi16(_mm512_unpacklo_epi16(even, odd), 4);
-                __m512i hi = _mm512_srli_epi16(_mm512_unpackhi_epi16(even, odd), 4);
-                _mm512_storeu_si512((__m512i*)(out + i * 2), _mm512_packus_epi16(lo, hi));
-                t1 = 3 * inNear[i + 31] + inFar[i + 31];
-            }
-            __m256i bias16 = _mm256_set1_epi16(8);
-            for (; i < ((w - 1) & ~15); i += 16)
-            {
-                __m256i far16 = JpegUnpack16Avx2(inFar + i);
-                __m256i near16 = JpegUnpack16Avx2(inNear + i);
-                __m256i diff = _mm256_sub_epi16(far16, near16);
-                __m256i curr = _mm256_add_epi16(_mm256_slli_epi16(near16, 2), diff);
-                __m256i prev = _mm256_insert_epi16(JpegShiftLeft16Avx2(curr), t1, 0);
-                __m256i next = JpegShiftRight16Avx2(curr);
-                __m128i nextHi = _mm_insert_epi16(_mm256_extracti128_si256(next, 1), 3 * inNear[i + 16] + inFar[i + 16], 7);
-                next = _mm256_inserti128_si256(next, nextHi, 1);
-                __m256i curr4 = _mm256_slli_epi16(curr, 2);
-                __m256i currBias = _mm256_add_epi16(curr4, bias16);
-                __m256i even = _mm256_add_epi16(_mm256_sub_epi16(prev, curr), currBias);
-                __m256i odd = _mm256_add_epi16(_mm256_sub_epi16(next, curr), currBias);
-                __m256i lo = _mm256_srli_epi16(_mm256_unpacklo_epi16(even, odd), 4);
-                __m256i hi = _mm256_srli_epi16(_mm256_unpackhi_epi16(even, odd), 4);
-                _mm256_storeu_si256((__m256i*)(out + i * 2), _mm256_packus_epi16(lo, hi));
-                t1 = 3 * inNear[i + 15] + inFar[i + 15];
-            }
-            __m128i bias8 = _mm_set1_epi16(8);
-            __m128i zero = _mm_setzero_si128();
-            for (; i < ((w - 1) & ~7); i += 8)
-            {
-                __m128i far16 = _mm_unpacklo_epi8(_mm_loadl_epi64((const __m128i*)(inFar + i)), zero);
-                __m128i near16 = _mm_unpacklo_epi8(_mm_loadl_epi64((const __m128i*)(inNear + i)), zero);
-                __m128i diff = _mm_sub_epi16(far16, near16);
-                __m128i curr = _mm_add_epi16(_mm_slli_epi16(near16, 2), diff);
-                __m128i prev = _mm_insert_epi16(_mm_slli_si128(curr, 2), t1, 0);
-                __m128i next = _mm_insert_epi16(_mm_srli_si128(curr, 2), 3 * inNear[i + 8] + inFar[i + 8], 7);
-                __m128i currBias = _mm_add_epi16(_mm_slli_epi16(curr, 2), bias8);
-                __m128i even = _mm_add_epi16(_mm_sub_epi16(prev, curr), currBias);
-                __m128i odd = _mm_add_epi16(_mm_sub_epi16(next, curr), currBias);
-                __m128i lo = _mm_srli_epi16(_mm_unpacklo_epi16(even, odd), 4);
-                __m128i hi = _mm_srli_epi16(_mm_unpackhi_epi16(even, odd), 4);
-                _mm_storeu_si128((__m128i*)(out + i * 2), _mm_packus_epi16(lo, hi));
-                t1 = 3 * inNear[i + 7] + inFar[i + 7];
-            }
-            int t0 = t1;
-            t1 = 3 * inNear[i] + inFar[i];
-            out[i * 2] = JpegDiv16(3 * t1 + t0 + 8);
-            for (++i; i < w; ++i)
-            {
-                t0 = t1;
-                t1 = 3 * inNear[i] + inFar[i];
-                out[i * 2 - 1] = JpegDiv16(3 * t0 + t1 + 8);
-                out[i * 2] = JpegDiv16(3 * t1 + t0 + 8);
-            }
-            out[w * 2 - 1] = JpegDiv4(t1 + 2);
             return out;
         }
+
 
         //-------------------------------------------------------------------------------------------------
 
@@ -406,7 +334,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 size_t col = 0;
                 for (; col < wA; col += A)
                     YuvToBgr(y + col, bu + col, bv + col, bgr + col * 3);
@@ -461,7 +389,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 size_t col = 0;
                 for (; col < wA; col += A)
                     YuvToRgb(y + col, bu + col, bv + col, rgb + col * 3);
@@ -521,7 +449,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 size_t col = 0;
                 for (; col < wA; col += A)
                     YuvToBgra(y + col, bu + col, bv + col, a, bgra + col * 4);
@@ -597,7 +525,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 size_t col = 0;
                 for (; col < wA; col += A)
                     YuvToRgba(y + col, bu + col, bv + col, a, rgba + col * 4);
