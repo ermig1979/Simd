@@ -160,10 +160,10 @@ namespace Simd
 
         SIMD_INLINE bool JpegIdctIsDcOnly(const int16_t* src)
         {
-            for (int i = 1; i < 64; ++i)
-                if (src[i] != 0)
-                    return false;
-            return true;
+            __m128i ac = _mm_loadu_si128((const __m128i*)(src + 8));
+            for (int i = 16; i < 64; i += 8)
+                ac = _mm_or_si128(ac, _mm_loadu_si128((const __m128i*)(src + i)));
+            return _mm_testz_si128(ac, ac) != 0;
         }
 
         SIMD_INLINE void JpegIdctStoreDc(const int16_t* src, uint8_t* dst, int stride)
