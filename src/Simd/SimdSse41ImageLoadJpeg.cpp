@@ -404,42 +404,43 @@ namespace Simd
             return (uint8_t)(value >> 4);
         }
 
+        SIMD_INLINE __m128i JpegResampleVertical(const uint8_t* nearRow, const uint8_t* farRow)
+        {
+            __m128i n = _mm_loadl_epi64((const __m128i*)nearRow);
+            __m128i f = _mm_loadl_epi64((const __m128i*)farRow);
+            return _mm_maddubs_epi16(_mm_unpacklo_epi8(n, f), _mm_set1_epi16(0x0103));
+        }
+
+        SIMD_INLINE void JpegResampleStore(uint8_t* dst, __m128i prev, __m128i curr, __m128i next)
+        {
+            __m128i center = _mm_add_epi16(_mm_add_epi16(curr, _mm_slli_epi16(curr, 1)), _mm_set1_epi16(8));
+            __m128i even = _mm_srli_epi16(_mm_add_epi16(center, _mm_alignr_epi8(curr, prev, 14)), 4);
+            __m128i odd = _mm_srli_epi16(_mm_add_epi16(center, _mm_alignr_epi8(next, curr, 2)), 4);
+            _mm_storeu_si128((__m128i*)dst, _mm_packus_epi16(_mm_unpacklo_epi16(even, odd), _mm_unpackhi_epi16(even, odd)));
+        }
+
         static uint8_t* JpegResampleRowHv2(uint8_t* out, const uint8_t* inNear, const uint8_t* inFar, int w, int)
         {
-            if (w == 1)
-            {
-                out[0] = out[1] = JpegDiv4(3 * inNear[0] + inFar[0] + 2);
-                return out;
-            }
             int t1 = 3 * inNear[0] + inFar[0];
-            __m128i zero = _mm_setzero_si128();
-            __m128i bias = _mm_set1_epi16(8);
             int i = 0;
-            for (; i < ((w - 1) & ~7); i += 8)
+            if (w >= 8)
             {
-                __m128i far8 = _mm_loadl_epi64((__m128i*)(inFar + i));
-                __m128i near8 = _mm_loadl_epi64((__m128i*)(inNear + i));
-                __m128i far16 = _mm_unpacklo_epi8(far8, zero);
-                __m128i near16 = _mm_unpacklo_epi8(near8, zero);
-                __m128i diff = _mm_sub_epi16(far16, near16);
-                __m128i near4 = _mm_slli_epi16(near16, 2);
-                __m128i curr = _mm_add_epi16(near4, diff);
-                __m128i prevShift = _mm_slli_si128(curr, 2);
-                __m128i nextShift = _mm_srli_si128(curr, 2);
-                __m128i prev = _mm_insert_epi16(prevShift, t1, 0);
-                __m128i next = _mm_insert_epi16(nextShift, 3 * inNear[i + 8] + inFar[i + 8], 7);
-                __m128i curr4 = _mm_slli_epi16(curr, 2);
-                __m128i prevDiff = _mm_sub_epi16(prev, curr);
-                __m128i nextDiff = _mm_sub_epi16(next, curr);
-                __m128i currBias = _mm_add_epi16(curr4, bias);
-                __m128i even = _mm_add_epi16(prevDiff, currBias);
-                __m128i odd = _mm_add_epi16(nextDiff, currBias);
-                __m128i lo = _mm_unpacklo_epi16(even, odd);
-                __m128i hi = _mm_unpackhi_epi16(even, odd);
-                __m128i divLo = _mm_srli_epi16(lo, 4);
-                __m128i divHi = _mm_srli_epi16(hi, 4);
-                _mm_storeu_si128((__m128i*)(out + i * 2), _mm_packus_epi16(divLo, divHi));
-                t1 = 3 * inNear[i + 7] + inFar[i + 7];
+                __m128i prev = _mm_set1_epi16((short)t1);
+                __m128i curr = JpegResampleVertical(inNear, inFar);
+                for (; i <= w - 16; i += 8)
+                {
+                    __m128i next = JpegResampleVertical(inNear + i + 8, inFar + i + 8);
+                    JpegResampleStore(out + 2 * i, prev, curr, next);
+                    prev = curr;
+                    curr = next;
+                }
+                // Only one right neighbor is needed for the last vector. Replicate the edge if there is no tail.
+                t1 = _mm_extract_epi16(curr, 7);
+                int right = i + 8 < w ? 3 * inNear[i + 8] + inFar[i + 8] : t1;
+                JpegResampleStore(out + 2 * i, prev, curr, _mm_cvtsi32_si128(right));
+                i += 8;
+                if (i == w)
+                    return out;
             }
             int t0 = t1;
             t1 = 3 * inNear[i] + inFar[i];
