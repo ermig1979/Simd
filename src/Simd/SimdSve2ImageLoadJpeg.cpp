@@ -249,8 +249,6 @@ namespace Simd
         ImageJpegLoader::ImageJpegLoader(const ImageLoaderParam& param)
             : Neon::ImageJpegLoader(param)
         {
-            if (svcntb() <= 16)
-                return;
             _context->resampleRowHv2 = JpegResampleRowHv2;
             _context->yuvToRgbRow = JpegYuvToRgbRow;
             switch (_param.format)
