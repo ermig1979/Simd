@@ -632,6 +632,19 @@ namespace Simd
             YuvToRgba16(UnpackY<Base::Trect871, 1>(y8), UnpackUV<Base::Trect871, 1>(u8), UnpackUV<Base::Trect871, 1>(v8), a_0, (__m128i*)rgba + 2);
         }
 
+        static void JpegYuvToRgbRow(uint8_t* out, const uint8_t* y, const uint8_t* u, const uint8_t* v, int count, int step)
+        {
+            int i = 0;
+            if (step == 4)
+            {
+                const __m128i a_0 = _mm_set1_epi16(-256);
+                for (; i <= count - 16; i += 16, out += 64)
+                    YuvToRgba(y + i, u + i, v + i, a_0, out);
+            }
+            for (; i < count; ++i, out += step)
+                Base::YuvToRgba<Base::Trect871>(y[i], u[i], v[i], 255, out);
+        }
+
         void JpegYuv420pToRgba(const uint8_t* y, size_t yStride, const uint8_t* u, size_t uStride, const uint8_t* v, size_t vStride, size_t width, size_t height, uint8_t* rgba, size_t rgbaStride, uint8_t alpha, SimdYuvType)
         {
             size_t hL = height - 1, w2 = (width + 1) / 2, wA = AlignLo(width, A);
@@ -665,6 +678,7 @@ namespace Simd
             _context->idctBlock = JpegIdctBlock;
             _context->idctBlock2 = JpegIdctBlock2;
             _context->resampleRowHv2 = JpegResampleRowHv2;
+            _context->yuvToRgbRow = JpegYuvToRgbRow;
             switch (_param.format)
             {
             case SimdPixelFormatGray8:
