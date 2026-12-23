@@ -35,61 +35,27 @@ namespace Simd
 #ifdef SIMD_SVE2_ENABLE
     namespace Sve2
     {
-        SIMD_INLINE uint8_t JpegDiv4(int value)
-        {
-            return (uint8_t)(value >> 2);
-        }
-
-        SIMD_INLINE uint8_t JpegDiv16(int value)
-        {
-            return (uint8_t)(value >> 4);
-        }
-
         static uint8_t* JpegResampleRowHv2(uint8_t* out, const uint8_t* inNear, const uint8_t* inFar, int w, int)
         {
-            if (w == 1)
+            const int H = (int)svcnth();
+            uint16_t left = 3 * inNear[0] + inFar[0];
+            for (int i = 0; i < w; i += H)
             {
-                out[0] = out[1] = JpegDiv4(3 * inNear[0] + inFar[0] + 2);
-                return out;
+                int count = Min(H, w - i);
+                svbool_t active = svwhilelt_b16(0, count);
+                svuint16_t near16 = svld1ub_u16(active, inNear + i);
+                svuint16_t far16 = svld1ub_u16(active, inFar + i);
+                svuint16_t curr = svmla_n_u16_x(active, far16, near16, 3);
+                svuint16_t prev = svinsr_n_u16(curr, left);
+                left = svlastb_u16(active, curr);
+                uint16_t right = i + H < w ? 3 * inNear[i + H] + inFar[i + H] : left;
+                svuint16_t next = svsel_u16(svwhilelt_b16(0, count - 1), svext_u16(curr, curr, 1), svdup_n_u16(right));
+                svuint16_t even = svmla_n_u16_x(active, prev, curr, 3);
+                svuint16_t odd = svmla_n_u16_x(active, next, curr, 3);
+                // Round and interleave the two output samples for each input pixel.
+                svuint8_t pixels = svrshrnt_n_u16(svrshrnb_n_u16(even, 4), odd, 4);
+                svst1_u8(svwhilelt_b8(0, 2 * count), out + 2 * i, pixels);
             }
-            const size_t H = svcnth();
-            const svbool_t body16 = svptrue_b16();
-            const svbool_t body8 = svptrue_b8();
-            int t1 = 3 * inNear[0] + inFar[0];
-            svint16_t bias = svdup_n_s16(8);
-            int i = 0;
-            for (; i + (int)H < w; i += (int)H)
-            {
-                svint16_t far16 = svreinterpret_s16_u16(svld1ub_u16(body16, inFar + i));
-                svint16_t near16 = svreinterpret_s16_u16(svld1ub_u16(body16, inNear + i));
-                svint16_t diff = svsub_s16_x(body16, far16, near16);
-                svint16_t near4 = svlsl_n_s16_x(body16, near16, 2);
-                svint16_t curr = svadd_s16_x(body16, near4, diff);
-                svint16_t prev = svinsr_n_s16(curr, (int16_t)t1);
-                svint16_t next = svext_s16(curr, svdup_n_s16((int16_t)(3 * inNear[i + (int)H] + inFar[i + (int)H])), 1);
-                svint16_t curr4 = svlsl_n_s16_x(body16, curr, 2);
-                svint16_t prevDiff = svsub_s16_x(body16, prev, curr);
-                svint16_t nextDiff = svsub_s16_x(body16, next, curr);
-                svint16_t currBias = svadd_s16_x(body16, curr4, bias);
-                svint16_t even = svadd_s16_x(body16, prevDiff, currBias);
-                svint16_t odd = svadd_s16_x(body16, nextDiff, currBias);
-                svuint16_t divLo = svlsr_n_u16_x(body16, svreinterpret_u16_s16(svzip1_s16(even, odd)), 4);
-                svuint16_t divHi = svlsr_n_u16_x(body16, svreinterpret_u16_s16(svzip2_s16(even, odd)), 4);
-                svuint8_t packed = svuzp1_u8(svreinterpret_u8_u16(divLo), svreinterpret_u8_u16(divHi));
-                svst1_u8(body8, out + i * 2, packed);
-                t1 = 3 * inNear[i + (int)H - 1] + inFar[i + (int)H - 1];
-            }
-            int t0 = t1;
-            t1 = 3 * inNear[i] + inFar[i];
-            out[i * 2] = JpegDiv16(3 * t1 + t0 + 8);
-            for (++i; i < w; ++i)
-            {
-                t0 = t1;
-                t1 = 3 * inNear[i] + inFar[i];
-                out[i * 2 - 1] = JpegDiv16(3 * t0 + t1 + 8);
-                out[i * 2] = JpegDiv16(3 * t1 + t0 + 8);
-            }
-            out[w * 2 - 1] = JpegDiv4(t1 + 2);
             return out;
         }
 
@@ -154,9 +120,8 @@ namespace Simd
             svst4_u8(body, bgra, svcreate4_u8(blue, green, red, alpha));
         }
 
-        SIMD_INLINE void JpegYuvToRgba(const uint8_t* y, const uint8_t* u, const uint8_t* v, svuint8_t alpha, uint8_t* rgba)
+        SIMD_INLINE void JpegYuvToRgba(const uint8_t* y, const uint8_t* u, const uint8_t* v, svuint8_t alpha, uint8_t* rgba, svbool_t body)
         {
-            const svbool_t body = svptrue_b8();
             svuint8_t _y = svld1_u8(body, y);
             svuint8_t _u = svld1_u8(body, u);
             svuint8_t _v = svld1_u8(body, v);
@@ -166,16 +131,31 @@ namespace Simd
             svst4_u8(body, rgba, svcreate4_u8(red, green, blue, alpha));
         }
 
+        static void JpegYuvToRgbRow(uint8_t* out, const uint8_t* y, const uint8_t* u, const uint8_t* v, int count, int step)
+        {
+            if (step == 4)
+            {
+                svuint8_t alpha = svdup_n_u8(255);
+                for (int i = 0; i < count; i += (int)svcntb())
+                    JpegYuvToRgba(y + i, u + i, v + i, alpha, out + 4 * i, svwhilelt_b8(i, count));
+            }
+            else
+            {
+                for (int i = 0; i < count; ++i, out += step)
+                    Base::YuvToRgba<Base::Trect871>(y[i], u[i], v[i], 255, out);
+            }
+        }
+
         void JpegYuv420pToBgr(const uint8_t* y, size_t yStride, const uint8_t* u, size_t uStride, const uint8_t* v, size_t vStride, size_t width, size_t height, uint8_t* bgr, size_t bgrStride, SimdYuvType)
         {
-            size_t hL = height - 1, w2 = (width + 1) / 2, A = svcntb(), wA = AlignLo(width, A);
+            size_t hL = height - 1, w2 = (width + 1) / 2, A = svcntb(), wA = AlignLoAny(width, A);
             Array8u buf(width * 2 + 6);
             uint8_t* bu = buf.data, * bv = buf.data + width + 3;
             for (size_t row = 0; row < height; ++row)
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     JpegYuvToBgr(y + col, bu + col, bv + col, bgr + col * 3);
                 for (size_t col = wA; col < width; ++col)
@@ -192,14 +172,14 @@ namespace Simd
 
         void JpegYuv420pToRgb(const uint8_t* y, size_t yStride, const uint8_t* u, size_t uStride, const uint8_t* v, size_t vStride, size_t width, size_t height, uint8_t* rgb, size_t rgbStride, SimdYuvType)
         {
-            size_t hL = height - 1, w2 = (width + 1) / 2, A = svcntb(), wA = AlignLo(width, A);
+            size_t hL = height - 1, w2 = (width + 1) / 2, A = svcntb(), wA = AlignLoAny(width, A);
             Array8u buf(width * 2 + 6);
             uint8_t* bu = buf.data, * bv = buf.data + width + 3;
             for (size_t row = 0; row < height; ++row)
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     JpegYuvToRgb(y + col, bu + col, bv + col, rgb + col * 3);
                 for (size_t col = wA; col < width; ++col)
@@ -216,7 +196,7 @@ namespace Simd
 
         void JpegYuv420pToBgra(const uint8_t* y, size_t yStride, const uint8_t* u, size_t uStride, const uint8_t* v, size_t vStride, size_t width, size_t height, uint8_t* bgra, size_t bgraStride, uint8_t alpha, SimdYuvType)
         {
-            size_t hL = height - 1, w2 = (width + 1) / 2, A = svcntb(), wA = AlignLo(width, A);
+            size_t hL = height - 1, w2 = (width + 1) / 2, A = svcntb(), wA = AlignLoAny(width, A);
             Array8u buf(width * 2 + 6);
             uint8_t* bu = buf.data, * bv = buf.data + width + 3;
             svuint8_t a = svdup_n_u8(alpha);
@@ -224,7 +204,7 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
                     JpegYuvToBgra(y + col, bu + col, bv + col, a, bgra + col * 4);
                 for (size_t col = wA; col < width; ++col)
@@ -241,7 +221,7 @@ namespace Simd
 
         void JpegYuv420pToRgba(const uint8_t* y, size_t yStride, const uint8_t* u, size_t uStride, const uint8_t* v, size_t vStride, size_t width, size_t height, uint8_t* rgba, size_t rgbaStride, uint8_t alpha, SimdYuvType)
         {
-            size_t hL = height - 1, w2 = (width + 1) / 2, A = svcntb(), wA = AlignLo(width, A);
+            size_t hL = height - 1, w2 = (width + 1) / 2, A = svcntb(), wA = AlignLoAny(width, A);
             Array8u buf(width * 2 + 6);
             uint8_t* bu = buf.data, * bv = buf.data + width + 3;
             svuint8_t a = svdup_n_u8(alpha);
@@ -249,9 +229,9 @@ namespace Simd
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
-                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
+                JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + vStride) : (row == 0 ? v : v - vStride), (int)w2, 0);
                 for (size_t col = 0; col < wA; col += A)
-                    JpegYuvToRgba(y + col, bu + col, bv + col, a, rgba + col * 4);
+                    JpegYuvToRgba(y + col, bu + col, bv + col, a, rgba + col * 4, svptrue_b8());
                 for (size_t col = wA; col < width; ++col)
                     Base::YuvToRgba<Base::Trect871>(y[col], bu[col], bv[col], alpha, rgba + col * 4);
                 y += yStride;
@@ -272,6 +252,7 @@ namespace Simd
             if (svcntb() <= 16)
                 return;
             _context->resampleRowHv2 = JpegResampleRowHv2;
+            _context->yuvToRgbRow = JpegYuvToRgbRow;
             switch (_param.format)
             {
             case SimdPixelFormatGray8:
