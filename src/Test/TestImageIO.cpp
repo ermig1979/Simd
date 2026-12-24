@@ -856,6 +856,9 @@ namespace Test
         result = result && JpegAcPairAutoTest(f1);
         result = result && JpegBlockAutoTest(1, 1, f1);
         result = result && JpegBlockAutoTest(71, 9, f1);
+        // The same padded plane (72x16) with different visible dimensions, then a smaller plane.
+        result = result && JpegBlockAutoTest(72, 16, f1);
+        result = result && JpegBlockAutoTest(8, 8, f1);
         result = result && JpegBlockAutoTest(383, 385, f1);
         result = result && JpegBlockAutoTest(384, 384, f1);
 

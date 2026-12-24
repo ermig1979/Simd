@@ -869,6 +869,10 @@ namespace Simd
             return 1;
         }
 
+        // Keep at most four padded Full HD planes (8 MiB total) per decoding thread.
+        static const size_t JpegPlaneCacheLimit = 2 * 1024 * 1024;
+        static thread_local Array8u jpegPlaneCache[4];
+
         static int JpegProcessFrameHeader(JpegContext* z, int scan)
         {
             int Lf = z->stream->GetBe16u();         
@@ -937,7 +941,9 @@ namespace Simd
                 z->img_comp[i].w2 = z->img_mcu_x * z->img_comp[i].h * 8;
                 z->img_comp[i].h2 = z->img_mcu_y * z->img_comp[i].v * 8;
                 z->img_comp[i].coeff = 0;
-                z->img_comp[i].bufD.Resize(z->img_comp[i].w2 * z->img_comp[i].h2);
+                // Take ownership while decoding. Resize releases a mismatched cached plane.
+                z->img_comp[i].bufD.Swap(jpegPlaneCache[i]);
+                z->img_comp[i].bufD.Resize(size_t(z->img_comp[i].w2) * z->img_comp[i].h2);
                 if (z->img_comp[i].bufD.Empty())
                     return JpegLoadError("outofmem", "Out of memory");
                 z->img_comp[i].data = z->img_comp[i].bufD.data;
@@ -1432,7 +1438,15 @@ namespace Simd
         ImageJpegLoader::~ImageJpegLoader()
         {
             if (_context)
+            {
+                for (int i = 0; i < _context->img_n; ++i)
+                {
+                    Array8u& plane = _context->img_comp[i].bufD;
+                    if (!plane.Empty() && plane.size <= JpegPlaneCacheLimit)
+                        plane.Swap(jpegPlaneCache[i]);
+                }
                 delete _context;
+            }
         }
 
         bool ImageJpegLoader::FromStream()
