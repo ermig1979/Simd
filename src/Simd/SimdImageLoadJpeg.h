@@ -32,6 +32,7 @@ namespace Simd
     {
         const int JpegFastBits = 9;
         const int JpegFastAcBits = 11;
+        const int JpegPairAcBits = 13;
         const int JpegMaxDimensions = 1 << 24;
 
         const int JpegMarkerNone = 0xFF;
@@ -59,8 +60,10 @@ namespace Simd
         struct JpegAcHuffman : public JpegHuffman
         {
             int16_t fast_ac[1 << JpegFastAcBits];
+            uint32_t* pairs;
             int bits;
 
+            template<class T> void BuildFastAc(T* table, bool progressive);
             void BuildFastAc(int width, bool progressive);
         };
 
@@ -138,6 +141,9 @@ namespace Simd
             YuvToBgrPtr yuv444pToBgr, yuv420pToBgr;
             YuvToBgraPtr yuv444pToBgra, yuv420pToBgra;
             AnyToAnyPtr rgbaToAny;
+
+            // The common luminance and chrominance tables share the context allocation.
+            uint32_t pairStorage[2][1 << JpegPairAcBits];
 
             JpegContext(InputMemoryStream* s);
             void Reset();

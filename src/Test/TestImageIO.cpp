@@ -710,6 +710,51 @@ namespace Test
         return result;
     }
 
+    bool JpegAcPairAutoTest(const FuncLM& loader)
+    {
+        // DC is 00, followed by 63 two-bit AC symbols (01 or 00) and no EOB.
+        // The next DC looks like a valid second AC when the first reaches position 63.
+        std::vector<uint8_t> jpeg = { 0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0 };
+        jpeg.insert(jpeg.end(), 64, 4);
+        const size_t frame = jpeg.size();
+        jpeg.insert(jpeg.end(), {
+            0xFF, 0xC0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0,
+            0xFF, 0xC4, 0, 38,
+            0x00, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0x10, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+            0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0 });
+        const size_t scan = jpeg.size();
+        uint8_t tile[64];
+        const size_t sides[] = { 8, 1024 };
+        for (size_t side : sides)
+        {
+            jpeg[frame + 5] = jpeg[frame + 7] = uint8_t(side >> 8);
+            jpeg[frame + 6] = jpeg[frame + 8] = uint8_t(side);
+            jpeg.resize(scan);
+            jpeg.insert(jpeg.end(), side * side / 4, 0x11);
+            jpeg.insert(jpeg.end(), { 0xFF, 0xD9 });
+            size_t stride = 0, w = 0, h = 0;
+            SimdPixelFormatType format = SimdPixelFormatGray8;
+            uint8_t* data = loader.func(jpeg.data(), jpeg.size(), &stride, &w, &h, &format);
+            bool result = data && w == side && h == side && format == SimdPixelFormatGray8;
+            for (size_t y = 0; result && y < h; ++y)
+            {
+                if (side == 8)
+                    memcpy(tile + y * 8, data + y * stride, 8);
+                else
+                    for (size_t x = 0; result && x < w; x += 8)
+                        result = memcmp(tile + (y % 8) * 8, data + y * stride + x, 8) == 0;
+            }
+            SimdFree(data);
+            if (!result)
+            {
+                TEST_LOG_SS(Error, loader.desc << " failed JPEG AC pair test at " << side << "x" << side);
+                return false;
+            }
+        }
+        return true;
+    }
+
     bool JpegBlockAutoTest(size_t width, size_t height, const FuncLM& loader)
     {
         View src(width, height, View::Gray8);
@@ -745,6 +790,7 @@ namespace Test
     {
         bool result = true;
         result = result && JpegBitBufferAutoTest(f1);
+        result = result && JpegAcPairAutoTest(f1);
         result = result && JpegBlockAutoTest(1, 1, f1);
         result = result && JpegBlockAutoTest(71, 9, f1);
         result = result && JpegBlockAutoTest(383, 385, f1);

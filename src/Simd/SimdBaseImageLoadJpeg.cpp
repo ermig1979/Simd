@@ -91,10 +91,9 @@ namespace Simd
             return 1;
         }
 
-        void JpegAcHuffman::BuildFastAc(int width, bool progressive)
+        template<class T> void JpegAcHuffman::BuildFastAc(T* table, bool progressive)
         {
-            bits = width;
-            memset(fast_ac, 0, sizeof(int16_t) << bits);
+            memset(table, 0, sizeof(T) << bits);
             for (int i = 0; size[i] && size[i] <= bits; ++i)
             {
                 int rs = values[i], len = size[i], mag = rs & 15;
@@ -105,7 +104,7 @@ namespace Simd
                 if (rs == 0 && !progressive)
                 {
                     for (int j = 0; j < count; ++j)
-                        fast_ac[start + j] = (int16_t)len;
+                        table[start + j] = T(len);
                 }
                 else if (mag && len + mag <= bits)
                 {
@@ -115,9 +114,40 @@ namespace Simd
                         if (value < (1 << (mag - 1)))
                             value -= (1 << mag) - 1;
                         if (value >= -128 && value <= 127)
-                            fast_ac[start + j] = (int16_t)(value * 256 + (rs & 0xF0) + len + mag);
+                            table[start + j] = T(uint16_t(value * 256 + (rs & 0xF0) + len + mag));
                     }
                 }
+            }
+        }
+
+        //-------------------------------------------------------------------------------------------------
+
+        void JpegAcHuffman::BuildFastAc(int width, bool progressive)
+        {
+            bits = width;
+            if (bits != JpegPairAcBits)
+            {
+                BuildFastAc(fast_ac, progressive);
+                return;
+            }
+
+            BuildFastAc(pairs, false);
+            // Preserve the low half for suffix lookups. Each half packs a signed value,
+            // a zigzag offset from the same origin and the cumulative bit count.
+            const int count = 1 << bits;
+            for (int i = 0; i < count; ++i)
+            {
+                uint32_t first = pairs[i], last = first;
+                if (first >= 256)
+                {
+                    int len = first & 15;
+                    uint32_t second = uint16_t(pairs[(i << len) & (count - 1)]);
+                    int offset = (first & 0xF0) + 16;
+                    if (second >= 256 && len + (second & 15) <= unsigned(bits) && offset + (second & 0xF0) < 256)
+                        last = second + offset + len;
+                }
+                // A single coefficient repeats the same store without a data-dependent branch.
+                pairs[i] = first | (last << 16);
             }
         }
 
@@ -297,19 +327,29 @@ namespace Simd
                     left = j->code_bits;
                 }
                 c = int(buffer >> (64 - bits));
-                r = hac->fast_ac[c];
-                if (r)
+                uint32_t entry = bits == JpegPairAcBits ? hac->pairs[c] : uint16_t(hac->fast_ac[c]);
+                if (entry)
                 {
-                    s = r & 15;
+                    int first = k + ((entry >> 4) & 15);
+                    // A prefix ending at coefficient 63 may already contain the next block's DC code.
+                    bool usePair = bits == JpegPairAcBits && first < 63;
+                    s = (usePair ? entry >> 16 : entry) & 15;
                     if (s > left)
                         return JpegLoadError("bad AC code", "Corrupt JPEG");
                     buffer <<= s;
                     left -= s;
-                    if (unsigned(r) < 16)
+                    if (uint16_t(entry) < 16)
                         break;
-                    k += (r >> 4) & 15;
-                    zig = Base::JpegDeZigZag[k++];
-                    data[zig] = (short)((r >> 8) * dequant[zig]);
+                    zig = Base::JpegDeZigZag[first];
+                    data[zig] = (short)(int8_t(entry >> 8) * dequant[zig]);
+                    if (usePair)
+                    {
+                        k += (entry >> 20) & 15;
+                        zig = Base::JpegDeZigZag[k++];
+                        data[zig] = (short)(int8_t(entry >> 24) * dequant[zig]);
+                    }
+                    else
+                        k = first + 1;
                 }
                 else 
                 {
@@ -346,7 +386,8 @@ namespace Simd
         {
             const JpegImgComp& comp = z->img_comp[n];
             const JpegAcHuffman* hac = z->huff_ac + comp.ha;
-            auto decode = hac->bits == JpegFastAcBits ? JpegDecodeBlock<JpegFastAcBits> : JpegDecodeBlock<JpegFastBits>;
+            auto decode = hac->bits == JpegPairAcBits ? JpegDecodeBlock<JpegPairAcBits> :
+                hac->bits == JpegFastAcBits ? JpegDecodeBlock<JpegFastAcBits> : JpegDecodeBlock<JpegFastBits>;
             acMask = 0;
             for (int b = 0; b < batch; ++b)
             {
@@ -985,8 +1026,15 @@ namespace Simd
                 if (useAc && !z->huff_ac[comp.ha].bits)
                 {
                     // On Ryzen 5900X the wider table costs ~2 us to build and gains 4% at 384x384 Q95.
-                    bool wide = !z->progressive && z->img_x * z->img_y >= 384 * 384;
-                    z->huff_ac[comp.ha].BuildFastAc(wide ? JpegFastAcBits : JpegFastBits, z->progressive);
+                    uint32_t pixels = z->img_x * z->img_y;
+                    int bits = z->progressive || pixels < 384 * 384 ? JpegFastBits : JpegFastAcBits;
+                    // Pair table setup costs more than it saves below one megapixel on Ryzen 5900X.
+                    if (!z->progressive && pixels >= 1024 * 1024 && comp.ha < 2)
+                    {
+                        z->huff_ac[comp.ha].pairs = z->pairStorage[comp.ha];
+                        bits = JpegPairAcBits;
+                    }
+                    z->huff_ac[comp.ha].BuildFastAc(bits, z->progressive);
                 }
                 // dequant is not initialised either: a component whose SOF table selector (tq)
                 // names a table no DQT defined would be dequantised with stale heap bytes that

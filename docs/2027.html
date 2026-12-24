@@ -58,6 +58,7 @@
  <li>ImageJpegLoader IDCT dispatch calls idctBlock, idctBlock2 and idctBlock4 only when the handler is set.</li>
  <li>Fast EOB decoding and adaptive AC Huffman tables in Base, SSE4.1, AVX2 and AVX-512BW optimizations of DC-only block detection in ImageJpegLoader.</li>
  <li>Base optimization of ImageJpegLoader using a 64-bit entropy buffer for sequential and progressive JPEG scans.</li>
+ <li>Base optimization of ImageJpegLoader decoding two AC coefficients per Huffman lookup for large sequential JPEG images.</li>
 </ul>
 <h5>Removing</h5>
 <ul>
@@ -102,6 +103,7 @@
  <li>FP16 tests of SynetFloatScale framework.</li>
  <li>Tests of ImageLoadFromMemory for JPEG images with mixed DC-only and AC blocks.</li>
  <li>Test of ImageLoadFromMemory for JPEG byte stuffing and restart markers.</li>
+ <li>Test of ImageLoadFromMemory for paired JPEG AC decoding at the last coefficient of a block.</li>
 </ul>
 <h5>Bug fixing</h5>
 <ul>
