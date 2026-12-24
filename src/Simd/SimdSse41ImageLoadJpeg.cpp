@@ -176,13 +176,27 @@ namespace Simd
                 _mm_storel_epi64((__m128i*)dst, pixels);
         }
 
-        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride, int acMask)
+        // With coefficients 4..7 zero, fold the rotations into four even and four odd dot products.
+        template<int shift> SIMD_INLINE void JpegIdctPass4(__m128i& row0, __m128i& row1, __m128i& row2, __m128i& row3,
+            __m128i& row4, __m128i& row5, __m128i& row6, __m128i& row7, __m128i bias)
         {
-            if (acMask == 0 || (acMask < 0 && JpegIdctIsDcOnly(src)))
-            {
-                JpegIdctStoreDc(src, dst, stride);
-                return;
-            }
+            const int a = Base::JpegIdctK03 + Base::JpegIdctK08;
+            const int b = Base::JpegIdctK03 + Base::JpegIdctK09;
+            const int c = Base::JpegIdctK00 + Base::JpegIdctK02;
+            JpegIdctRot e01 = JpegIdctRotate(row0, row2, SetInt16(4096, c), SetInt16(4096, Base::JpegIdctK00));
+            JpegIdctRot e23 = JpegIdctRotate(row0, row2, SetInt16(4096, -Base::JpegIdctK00), SetInt16(4096, -c));
+            JpegIdctRot o01 = JpegIdctRotate(row1, row3, SetInt16(a + Base::JpegIdctK11 + Base::JpegIdctK07, Base::JpegIdctK03),
+                SetInt16(Base::JpegIdctK03, b + Base::JpegIdctK10 + Base::JpegIdctK06));
+            JpegIdctRot o23 = JpegIdctRotate(row1, row3, SetInt16(Base::JpegIdctK03 + Base::JpegIdctK11, b),
+                SetInt16(a, Base::JpegIdctK03 + Base::JpegIdctK10));
+            JpegIdctButterfly<shift>(row0, row7, e01.out0, o01.out0, bias);
+            JpegIdctButterfly<shift>(row1, row6, e01.out1, o01.out1, bias);
+            JpegIdctButterfly<shift>(row2, row5, e23.out0, o23.out0, bias);
+            JpegIdctButterfly<shift>(row3, row4, e23.out1, o23.out1, bias);
+        }
+
+        template<bool sparse> static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride)
+        {
             JpegIdctRotConst rot;
             rot.rot00 = SetInt16(Base::JpegIdctK00, Base::JpegIdctK00 + Base::JpegIdctK01);
             rot.rot01 = SetInt16(Base::JpegIdctK00 + Base::JpegIdctK02, Base::JpegIdctK00);
@@ -194,15 +208,18 @@ namespace Simd
             rot.rot31 = SetInt16(Base::JpegIdctK11, Base::JpegIdctK11 + Base::JpegIdctK07);
             __m128i bias0 = _mm_set1_epi32(512);
             __m128i bias1 = _mm_set1_epi32(65536 + (128 << 17));
-            __m128i row0 = _mm_load_si128((const __m128i*)(src + 0 * 8));
-            __m128i row1 = _mm_load_si128((const __m128i*)(src + 1 * 8));
-            __m128i row2 = _mm_load_si128((const __m128i*)(src + 2 * 8));
-            __m128i row3 = _mm_load_si128((const __m128i*)(src + 3 * 8));
-            __m128i row4 = _mm_load_si128((const __m128i*)(src + 4 * 8));
-            __m128i row5 = _mm_load_si128((const __m128i*)(src + 5 * 8));
-            __m128i row6 = _mm_load_si128((const __m128i*)(src + 6 * 8));
-            __m128i row7 = _mm_load_si128((const __m128i*)(src + 7 * 8));
-            JpegIdctPass<10>(row0, row1, row2, row3, row4, row5, row6, row7, rot, bias0);
+            __m128i row0 = sparse ? _mm_loadl_epi64((const __m128i*)(src + 0 * 8)) : _mm_loadu_si128((const __m128i*)(src + 0 * 8));
+            __m128i row1 = sparse ? _mm_loadl_epi64((const __m128i*)(src + 1 * 8)) : _mm_loadu_si128((const __m128i*)(src + 1 * 8));
+            __m128i row2 = sparse ? _mm_loadl_epi64((const __m128i*)(src + 2 * 8)) : _mm_loadu_si128((const __m128i*)(src + 2 * 8));
+            __m128i row3 = sparse ? _mm_loadl_epi64((const __m128i*)(src + 3 * 8)) : _mm_loadu_si128((const __m128i*)(src + 3 * 8));
+            __m128i row4 = sparse ? _mm_setzero_si128() : _mm_loadu_si128((const __m128i*)(src + 4 * 8));
+            __m128i row5 = sparse ? _mm_setzero_si128() : _mm_loadu_si128((const __m128i*)(src + 5 * 8));
+            __m128i row6 = sparse ? _mm_setzero_si128() : _mm_loadu_si128((const __m128i*)(src + 6 * 8));
+            __m128i row7 = sparse ? _mm_setzero_si128() : _mm_loadu_si128((const __m128i*)(src + 7 * 8));
+            if (sparse)
+                JpegIdctPass4<10>(row0, row1, row2, row3, row4, row5, row6, row7, bias0);
+            else
+                JpegIdctPass<10>(row0, row1, row2, row3, row4, row5, row6, row7, rot, bias0);
 
             JpegIdctInterleave16(row0, row4);
             JpegIdctInterleave16(row1, row5);
@@ -219,7 +236,10 @@ namespace Simd
             JpegIdctInterleave16(row4, row5);
             JpegIdctInterleave16(row6, row7);
 
-            JpegIdctPass<17>(row0, row1, row2, row3, row4, row5, row6, row7, rot, bias1);
+            if (sparse)
+                JpegIdctPass4<17>(row0, row1, row2, row3, row4, row5, row6, row7, bias1);
+            else
+                JpegIdctPass<17>(row0, row1, row2, row3, row4, row5, row6, row7, rot, bias1);
 
             __m128i p0 = _mm_packus_epi16(row0, row1);
             __m128i p1 = _mm_packus_epi16(row2, row3);
@@ -243,6 +263,16 @@ namespace Simd
             StoreHalf<1>((__m128i*)(dst + 5 * stride), p1);
             StoreHalf<0>((__m128i*)(dst + 6 * stride), p3);
             StoreHalf<1>((__m128i*)(dst + 7 * stride), p3);
+        }
+
+        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride, int last)
+        {
+            if (last == 0 || (last < 0 && JpegIdctIsDcOnly(src)))
+                JpegIdctStoreDc(src, dst, stride);
+            else if (last > 0 && last < 10)
+                JpegIdctBlock<true>(src, dst, stride);
+            else
+                JpegIdctBlock<false>(src, dst, stride);
         }
 
         SIMD_INLINE void JpegIdctLoadConstants(JpegIdctRotConst& rot, __m128i& bias0, __m128i& bias1)
@@ -404,8 +434,8 @@ namespace Simd
                 acMask = int(!JpegIdctIsDcOnly(src)) | (int(!JpegIdctIsDcOnly(src + 64)) << 1);
             if (acMask != 3)
             {
-                JpegIdctBlock(src, dst, stride, acMask & 1);
-                JpegIdctBlock(src + 64, dst + 8, stride, acMask >> 1);
+                JpegIdctBlock(src, dst, stride, (acMask & 1) * 63);
+                JpegIdctBlock(src + 64, dst + 8, stride, (acMask >> 1) * 63);
                 return;
             }
             JpegIdctRotConst rot;

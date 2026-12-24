@@ -363,7 +363,7 @@ namespace Simd
                     if (s == 0) 
                     {
                         if (rs != 0xf0)
-                            return k == 1 ? 1 : 2;
+                            return k;
                         k += 16;
                     }
                     else 
@@ -378,8 +378,8 @@ namespace Simd
             } while (k < 64);
             j->code_buffer = buffer;
             j->code_bits = left;
-            // 0 signals an error, 1 a DC-only block, 2 a block requiring IDCT.
-            return k == 1 ? 1 : 2;
+            // Return one past the last zigzag index. Zero signals a decoding error.
+            return k;
         }
 
         static SIMD_INLINE bool JpegDecodeBatch(JpegContext* z, int n, short* data, int batch, int& acMask)
@@ -391,10 +391,13 @@ namespace Simd
             acMask = 0;
             for (int b = 0; b < batch; ++b)
             {
-                int status = decode(z, data + b * 64, z->huff_dc + comp.hd, hac, n, z->dequant[comp.tq]);
-                if (!status)
+                int end = decode(z, data + b * 64, z->huff_dc + comp.hd, hac, n, z->dequant[comp.tq]);
+                if (!end)
                     return false;
-                acMask |= (status - 1) << b;
+                if (batch == 1)
+                    acMask = end - 1;
+                else
+                    acMask |= int(end > 1) << b;
             }
             return true;
         }
@@ -649,10 +652,13 @@ namespace Simd
             return 1;
         }
 
-        // One bit per block with AC coefficients. Progressive scans defer the check to IDCT.
+        // Single blocks carry the last zigzag index, batches carry one AC bit per block.
+        // Progressive scans defer the check to IDCT.
         static SIMD_INLINE void JpegIdctApply(JpegContext* z, const int16_t* src, uint8_t* dst, int stride, int count, int acMask = -1)
         {
-            if (count == 4 && z->idctBlock4)
+            if (count == 1)
+                z->idctBlock(src, dst, stride, acMask);
+            else if (count == 4 && z->idctBlock4)
                 z->idctBlock4(src, dst, stride, acMask);
             else if (count >= 2 && z->idctBlock2)
             {
@@ -663,7 +669,7 @@ namespace Simd
             else
             {
                 for (int i = 0; i < count; ++i)
-                    z->idctBlock(src + i * 64, dst + i * 8, stride, acMask < 0 ? -1 : (acMask >> i) & 1);
+                    z->idctBlock(src + i * 64, dst + i * 8, stride, acMask < 0 ? -1 : ((acMask >> i) & 1) * 63);
             }
         }
 
