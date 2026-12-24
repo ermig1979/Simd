@@ -132,10 +132,20 @@ namespace Simd
             dst1 = JpegIdctPackSaturatedI32(vshrq_n_s32(dif.lo, shift), vshrq_n_s32(dif.hi, shift));
         }
 
-        template<int shift> SIMD_INLINE void JpegIdctPass(int16x8_t& row0, int16x8_t& row1, int16x8_t& row2, int16x8_t& row3,
+        template<int lane> SIMD_INLINE JpegIdctRot JpegIdctRotateSingle(int16x8_t x, int16x8_t c0, int16x8_t c1)
+        {
+            JpegIdctRot rot;
+            rot.out0.lo = vmull_lane_s16(Half<0>(x), Half<0>(c0), lane);
+            rot.out0.hi = vmull_lane_s16(Half<1>(x), Half<0>(c0), lane);
+            rot.out1.lo = vmull_lane_s16(Half<0>(x), Half<0>(c1), lane);
+            rot.out1.hi = vmull_lane_s16(Half<1>(x), Half<0>(c1), lane);
+            return rot;
+        }
+
+        template<int shift, bool sparse = false> SIMD_INLINE void JpegIdctPass(int16x8_t& row0, int16x8_t& row1, int16x8_t& row2, int16x8_t& row3,
             int16x8_t& row4, int16x8_t& row5, int16x8_t& row6, int16x8_t& row7, const JpegIdctRotConst& rot, int32x4_t bias)
         {
-            JpegIdctRot rot26 = JpegIdctRotate(row2, row6, rot.rot00, rot.rot01);
+            JpegIdctRot rot26 = sparse ? JpegIdctRotateSingle<0>(row2, rot.rot00, rot.rot01) : JpegIdctRotate(row2, row6, rot.rot00, rot.rot01);
             JpegIdct32 t2e = rot26.out0;
             JpegIdct32 t3e = rot26.out1;
             int16x8_t sum04 = vaddq_s16(row0, row4);
@@ -146,10 +156,10 @@ namespace Simd
             JpegIdct32 x3 = JpegIdctSub(t0e, t3e);
             JpegIdct32 x1 = JpegIdctAdd(t1e, t2e);
             JpegIdct32 x2 = JpegIdctSub(t1e, t2e);
-            JpegIdctRot rot73 = JpegIdctRotate(row7, row3, rot.rot20, rot.rot21);
+            JpegIdctRot rot73 = sparse ? JpegIdctRotateSingle<1>(row3, rot.rot20, rot.rot21) : JpegIdctRotate(row7, row3, rot.rot20, rot.rot21);
             JpegIdct32 y0o = rot73.out0;
             JpegIdct32 y2o = rot73.out1;
-            JpegIdctRot rot51 = JpegIdctRotate(row5, row1, rot.rot30, rot.rot31);
+            JpegIdctRot rot51 = sparse ? JpegIdctRotateSingle<1>(row1, rot.rot30, rot.rot31) : JpegIdctRotate(row5, row1, rot.rot30, rot.rot31);
             JpegIdct32 y1o = rot51.out0;
             JpegIdct32 y3o = rot51.out1;
             int16x8_t sum17 = vaddq_s16(row1, row7);
@@ -216,11 +226,8 @@ namespace Simd
             b = zip.val[1];
         }
 
-        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride, int last)
+        template<bool sparse> static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride, int last)
         {
-            if (last == 0)
-                return JpegIdctStoreDc(src[0], dst, stride);
-
             JpegIdctRotConst rot;
             rot.rot00 = JpegIdctSetInt16(Base::JpegIdctK00, Base::JpegIdctK00 + Base::JpegIdctK01);
             rot.rot01 = JpegIdctSetInt16(Base::JpegIdctK00 + Base::JpegIdctK02, Base::JpegIdctK00);
@@ -236,18 +243,18 @@ namespace Simd
             int16x8_t row1 = Load<true>(src + 1 * 8);
             int16x8_t row2 = Load<true>(src + 2 * 8);
             int16x8_t row3 = Load<true>(src + 3 * 8);
-            int16x8_t row4 = Load<true>(src + 4 * 8);
-            int16x8_t row5 = Load<true>(src + 5 * 8);
-            int16x8_t row6 = Load<true>(src + 6 * 8);
-            int16x8_t row7 = Load<true>(src + 7 * 8);
-            if (JpegIdctAcRowsZero(row1, row2, row3, row4, row5, row6, row7))
+            int16x8_t row4 = sparse ? vdupq_n_s16(0) : Load<true>(src + 4 * 8);
+            int16x8_t row5 = sparse ? vdupq_n_s16(0) : Load<true>(src + 5 * 8);
+            int16x8_t row6 = sparse ? vdupq_n_s16(0) : Load<true>(src + 6 * 8);
+            int16x8_t row7 = sparse ? vdupq_n_s16(0) : Load<true>(src + 7 * 8);
+            if (!sparse && JpegIdctAcRowsZero(row1, row2, row3, row4, row5, row6, row7))
             {
                 if (last < 0 && JpegIdctRowZero(vsetq_lane_s16(0, row0, 0)))
                     return JpegIdctStoreDc(src[0], dst, stride);
                 JpegIdctFirstPassDc(row0, row1, row2, row3, row4, row5, row6, row7);
             }
             else
-                JpegIdctPass<10>(row0, row1, row2, row3, row4, row5, row6, row7, rot, bias0);
+                JpegIdctPass<10, sparse>(row0, row1, row2, row3, row4, row5, row6, row7, rot, bias0);
 
             JpegIdctInterleave16(row0, row4);
             JpegIdctInterleave16(row1, row5);
@@ -264,7 +271,7 @@ namespace Simd
             JpegIdctInterleave16(row4, row5);
             JpegIdctInterleave16(row6, row7);
 
-            JpegIdctPass<17>(row0, row1, row2, row3, row4, row5, row6, row7, rot, bias1);
+            JpegIdctPass<17, sparse>(row0, row1, row2, row3, row4, row5, row6, row7, rot, bias1);
 
             uint8x16_t p0 = PackSaturatedI16(row0, row1);
             uint8x16_t p1 = PackSaturatedI16(row2, row3);
@@ -288,6 +295,17 @@ namespace Simd
             vst1_u8(dst + 5 * stride, Half<1>(p1));
             vst1_u8(dst + 6 * stride, Half<0>(p3));
             vst1_u8(dst + 7 * stride, Half<1>(p3));
+        }
+
+        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride, int last)
+        {
+            // Zigzag positions 0..9 fit into the top-left 4x4 region.
+            if (last == 0)
+                JpegIdctStoreDc(src[0], dst, stride);
+            else if (last > 0 && last < 10)
+                JpegIdctBlock<true>(src, dst, stride, last);
+            else
+                JpegIdctBlock<false>(src, dst, stride, last);
         }
 
         SIMD_INLINE void JpegIdctLoadConstants(JpegIdctRotConst& rot, int32x4_t& bias0, int32x4_t& bias1)
