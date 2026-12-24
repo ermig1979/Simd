@@ -490,7 +490,7 @@ namespace Simd
             else
             {
                 a.obStep = a.owStep;
-                a.odB = count > 1 ? _sizeD : 0;
+                a.odB = count > 1 ? a.owStep * c2.dstH * c2.dstW : 0;
             }
         }
 
@@ -753,7 +753,7 @@ namespace Simd
             else
             {
                 a.obStep = a.owStep;
-                a.odB = count > 1 ? _sizeD : 0;
+                a.odB = count > 1 ? a.owStep * c1.dstH * c1.dstW : 0;
             }
         }
 
