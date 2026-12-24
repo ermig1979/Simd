@@ -681,6 +681,35 @@ namespace Test
         return result;
     }
 
+    bool JpegBitBufferAutoTest(const FuncLM& loader)
+    {
+        // Five grayscale blocks, unit quantization, restart after three blocks.
+        // Both Huffman codes are eight zero bits, so each block is 00, DC difference, 00.
+        std::vector<uint8_t> jpeg = { 0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0 };
+        jpeg.insert(jpeg.end(), 64, 1);
+        jpeg.insert(jpeg.end(), {
+            0xFF, 0xC0, 0, 11, 8, 0, 8, 0, 40, 1, 1, 0x11, 0,
+            0xFF, 0xC4, 0, 38,
+            0x00, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 8,
+            0x10, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0xFF, 0xDD, 0, 4, 0, 3,
+            0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0,
+            0, 128, 0, 0, 128, 0, 0, 0, 0, 0xFF, 0xD0,
+            0, 0xFF, 0, 0, 0, 0, 0, 0xFF, 0xD9 });
+        const uint8_t expected[] = { 144, 160, 128, 160, 128 };
+        size_t stride = 0, w = 0, h = 0;
+        SimdPixelFormatType format = SimdPixelFormatGray8;
+        uint8_t* data = loader.func(jpeg.data(), jpeg.size(), &stride, &w, &h, &format);
+        bool result = data && w == 40 && h == 8 && format == SimdPixelFormatGray8;
+        for (size_t y = 0; result && y < h; ++y)
+            for (size_t x = 0; result && x < w; ++x)
+                result = data[y * stride + x] == expected[x / 8];
+        if (!result)
+            TEST_LOG_SS(Error, loader.desc << " failed JPEG bit buffer test.");
+        SimdFree(data);
+        return result;
+    }
+
     bool JpegBlockAutoTest(size_t width, size_t height, const FuncLM& loader)
     {
         View src(width, height, View::Gray8);
@@ -715,6 +744,7 @@ namespace Test
     bool ImageLoadFromMemoryAutoTest(const FuncLM& f1, const FuncLM& f2, const Options & options)
     {
         bool result = true;
+        result = result && JpegBitBufferAutoTest(f1);
         result = result && JpegBlockAutoTest(1, 1, f1);
         result = result && JpegBlockAutoTest(71, 9, f1);
         result = result && JpegBlockAutoTest(383, 385, f1);

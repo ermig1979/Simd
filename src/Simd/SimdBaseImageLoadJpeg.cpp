@@ -146,7 +146,7 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        static SIMD_INLINE void JpegGrowBufferUnsafe(JpegContext* j)
+        static void JpegGrowBufferSlow(JpegContext* j)
         {
             do 
             {
@@ -163,18 +163,43 @@ namespace Simd
                         return;
                     }
                 }
-                j->code_buffer |= b << (24 - j->code_bits);
+                j->code_buffer |= uint64_t(b) << (56 - j->code_bits);
                 j->code_bits += 8;
-            } while (j->code_bits <= 24);
+            } while (j->code_bits <= 56);
         }
 
-        static const uint32_t JpegBmask[17] = { 0,1,3,7,15,31,63,127,255,511,1023,2047,4095,8191,16383,32767,65535 }; // (1 << n) - 1
+        static SIMD_INLINE void JpegGrowBufferUnsafe(JpegContext* j)
+        {
+            // Read only within the stream and consume six bytes, leaving room for up to 16 bits.
+            if (!j->nomore && j->code_bits <= 16 && j->stream->CanRead(8))
+            {
+                uint64_t word;
+                memcpy(&word, j->stream->Current(), sizeof(word));
+                // A zero byte in the complement indicates a stuffed byte or a marker.
+                uint64_t inv = ~word;
+                if (!((inv - 0x0101010101010101ULL) & word & 0x8080808080808080ULL))
+                {
+#if !defined(SIMD_BIG_ENDIAN)
+#if defined(_MSC_VER)
+                    word = _byteswap_uint64(word);
+#else
+                    word = __builtin_bswap64(word);
+#endif
+#endif
+                    j->code_buffer |= (word >> 16) << (16 - j->code_bits);
+                    j->code_bits += 48;
+                    j->stream->Skip(6);
+                    return;
+                }
+            }
+            JpegGrowBufferSlow(j);
+        }
 
         static SIMD_INLINE int JpegHuffmanDecode(JpegContext* j, const JpegHuffman* h)
         {
             if (j->code_bits < 16) 
                 JpegGrowBufferUnsafe(j);
-            int c = (j->code_buffer >> (32 - JpegFastBits)) & ((1 << JpegFastBits) - 1);
+            int c = int(j->code_buffer >> (64 - JpegFastBits));
             int k = h->fast[c];
             if (k < 255) 
             {
@@ -185,7 +210,7 @@ namespace Simd
                 j->code_bits -= s;
                 return h->values[k];
             }
-            unsigned int temp = j->code_buffer >> 16;
+            unsigned int temp = unsigned(j->code_buffer >> 48);
             for (k = JpegFastBits + 1; ; ++k)
                 if (temp < h->maxcode[k])
                     break;
@@ -196,29 +221,25 @@ namespace Simd
             }
             if (k > j->code_bits)
                 return -1;
-            c = ((j->code_buffer >> (32 - k)) & JpegBmask[k]) + h->delta[k];
-            assert((((j->code_buffer) >> (32 - h->size[c])) & JpegBmask[h->size[c]]) == h->code[c]);
+            c = int(j->code_buffer >> (64 - k)) + h->delta[k];
+            assert((j->code_buffer >> (64 - h->size[c])) == h->code[c]);
             j->code_bits -= k;
             j->code_buffer <<= k;
             return h->values[c];
         }
 
-        SIMD_INLINE uint32_t JpegLrot(uint32_t value, int shift)
-        {
-            return (value << shift) | (value >> (32 - shift));
-        }
-
         SIMD_INLINE int JpegExtendReceive(JpegContext* j, int n)
         {
             static const int _jbias[16] = { 0,-1,-3,-7,-15,-31,-63,-127,-255,-511,-1023,-2047,-4095,-8191,-16383,-32767 };// bias[n] = (-1<<n) + 1
-            if (j->code_bits < n) 
-                JpegGrowBufferUnsafe(j);
-            int sgn = (int32_t)j->code_buffer >> 31;
-            unsigned int k = JpegLrot(j->code_buffer, n);
-            if (n < 0 || n >= (int)(sizeof(_jbias) / sizeof(*_jbias))) 
+            if (n <= 0 || n >= 16)
                 return 0;
-            j->code_buffer = k & ~JpegBmask[n];
-            k &= JpegBmask[n];
+            if (j->code_bits < n)
+                JpegGrowBufferUnsafe(j);
+            if (n > j->code_bits)
+                return 0;
+            int sgn = -int(j->code_buffer >> 63);
+            int k = int(j->code_buffer >> (64 - n));
+            j->code_buffer <<= n;
             j->code_bits -= n;
             return k + (_jbias[n] & ~sgn);
         }
@@ -227,9 +248,10 @@ namespace Simd
         {
             if (j->code_bits < n) 
                 JpegGrowBufferUnsafe(j);
-            unsigned int k = JpegLrot(j->code_buffer, n);
-            j->code_buffer = k & ~JpegBmask[n];
-            k &= JpegBmask[n];
+            if (n <= 0 || n > j->code_bits)
+                return 0;
+            int k = int(j->code_buffer >> (64 - n));
+            j->code_buffer <<= n;
             j->code_bits -= n;
             return k;
         }
@@ -238,10 +260,12 @@ namespace Simd
         {
             if (j->code_bits < 1) 
                 JpegGrowBufferUnsafe(j);
-            unsigned int k = j->code_buffer;
+            if (!j->code_bits)
+                return 0;
+            int k = int(j->code_buffer >> 63);
             j->code_buffer <<= 1;
             --j->code_bits;
-            return k & 0x80000000;
+            return k;
         }
 
         template<int bits> static int JpegDecodeBlock(JpegContext* j, short data[64], JpegHuffman* hdc, const JpegAcHuffman* hac, int b, uint16_t* dequant)
@@ -256,34 +280,41 @@ namespace Simd
             int dc = j->img_comp[b].dc_pred + diff;
             j->img_comp[b].dc_pred = dc;
             data[0] = (short)(dc * dequant[0]);
+            // Keep the fast AC loop local. Synchronize only for refills and general Huffman codes.
+            uint64_t buffer = j->code_buffer;
+            int left = j->code_bits;
             int k = 1;
             do 
             {
                 unsigned int zig;
                 int c, r, s;
-                if (j->code_bits < 16) 
+                if (left < 16)
+                {
+                    j->code_buffer = buffer;
+                    j->code_bits = left;
                     JpegGrowBufferUnsafe(j);
-                c = j->code_buffer >> (32 - bits);
+                    buffer = j->code_buffer;
+                    left = j->code_bits;
+                }
+                c = int(buffer >> (64 - bits));
                 r = hac->fast_ac[c];
                 if (r)
                 {
-                    if (unsigned(r) < 16)
-                    {
-                        if (r > j->code_bits)
-                            return JpegLoadError("bad EOB", "Corrupt JPEG");
-                        j->code_buffer <<= r;
-                        j->code_bits -= r;
-                        break;
-                    }
-                    k += (r >> 4) & 15;
                     s = r & 15;
-                    j->code_buffer <<= s;
-                    j->code_bits -= s;
+                    if (s > left)
+                        return JpegLoadError("bad AC code", "Corrupt JPEG");
+                    buffer <<= s;
+                    left -= s;
+                    if (unsigned(r) < 16)
+                        break;
+                    k += (r >> 4) & 15;
                     zig = Base::JpegDeZigZag[k++];
                     data[zig] = (short)((r >> 8) * dequant[zig]);
                 }
                 else 
                 {
+                    j->code_buffer = buffer;
+                    j->code_bits = left;
                     int rs = JpegHuffmanDecode(j, hac);
                     if (rs < 0) 
                         return JpegLoadError("bad huffman code", "Corrupt JPEG");
@@ -291,8 +322,8 @@ namespace Simd
                     r = rs >> 4;
                     if (s == 0) 
                     {
-                        if (rs != 0xf0) 
-                            break;
+                        if (rs != 0xf0)
+                            return k == 1 ? 1 : 2;
                         k += 16;
                     }
                     else 
@@ -301,8 +332,12 @@ namespace Simd
                         zig = Base::JpegDeZigZag[k++];
                         data[zig] = (short)(JpegExtendReceive(j, s) * dequant[zig]);
                     }
+                    buffer = j->code_buffer;
+                    left = j->code_bits;
                 }
             } while (k < 64);
+            j->code_buffer = buffer;
+            j->code_bits = left;
             // 0 signals an error, 1 a DC-only block, 2 a block requiring IDCT.
             return k == 1 ? 1 : 2;
         }
@@ -367,12 +402,14 @@ namespace Simd
                     int c, r, s;
                     if (j->code_bits < 16) 
                         JpegGrowBufferUnsafe(j);
-                    c = (j->code_buffer >> (32 - JpegFastBits)) & ((1 << JpegFastBits) - 1);
+                    c = int(j->code_buffer >> (64 - JpegFastBits));
                     r = fac[c];
                     if (r) 
                     { 
                         k += (r >> 4) & 15;
                         s = r & 15;
+                        if (s > j->code_bits)
+                            return JpegLoadError("bad AC code", "Corrupt JPEG");
                         j->code_buffer <<= s;
                         j->code_bits -= s;
                         zig = Base::JpegDeZigZag[k++];

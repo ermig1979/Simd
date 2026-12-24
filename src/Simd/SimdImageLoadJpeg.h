@@ -109,7 +109,7 @@ namespace Simd
 
             JpegImgComp img_comp[4];
 
-            uint32_t code_buffer;
+            uint64_t code_buffer;
             int code_bits;
             uint8_t marker;
             int nomore;
