@@ -87,144 +87,44 @@ namespace Simd
         }
 
         //-------------------------------------------------------------------------------------------------
-        // 128-bit reconstruction, matching Sse41. Used for pixel sizes that do not divide 16
-        // and for the serial Average / Paeth steps (each pixel depends on the previous one).
-
-        template<int n> SIMD_INLINE __m128i PrefixSum128(__m128i x);
-
-        template<> SIMD_INLINE __m128i PrefixSum128<1>(__m128i x)
+        template<int n> SIMD_INLINE __m256i SubVector(__m256i x, __m256i& carry)
         {
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 1));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 2));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 4));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 8));
-            return x;
+            x = _mm256_add_epi8(x, _mm256_slli_si256(x, n));
+            if (n * 2 < 16)
+                x = _mm256_add_epi8(x, _mm256_slli_si256(x, n * 2));
+            if (n * 4 < 16)
+                x = _mm256_add_epi8(x, _mm256_slli_si256(x, n * 4));
+            if (n * 8 < 16)
+                x = _mm256_add_epi8(x, _mm256_slli_si256(x, n * 8));
+
+            // Correct the upper lane with the lower lane's total, independently of the incoming carry.
+            __m256i sums = _mm256_shuffle_epi8(x, _mm256_broadcastsi128_si256(Sse41::PngLastPixel<n>()));
+            x = _mm256_add_epi8(x, _mm256_permute2x128_si256(sums, sums, 0x08));
+            __m256i total = _mm256_add_epi8(_mm256_permute2x128_si256(sums, sums, 0x00),
+                _mm256_permute2x128_si256(sums, sums, 0x11));
+            __m256i result = _mm256_add_epi8(x, carry);
+            carry = _mm256_add_epi8(carry, total);
+            return result;
         }
 
-        template<> SIMD_INLINE __m128i PrefixSum128<2>(__m128i x)
+        template<int n> void DecodeSubRow(const uint8_t* curr, int width, uint8_t* dst)
         {
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 2));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 4));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 8));
-            return x;
-        }
-
-        template<> SIMD_INLINE __m128i PrefixSum128<3>(__m128i x)
-        {
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 3));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 6));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 12));
-            return x;
-        }
-
-        template<> SIMD_INLINE __m128i PrefixSum128<4>(__m128i x)
-        {
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 4));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 8));
-            return x;
-        }
-
-        template<> SIMD_INLINE __m128i PrefixSum128<6>(__m128i x)
-        {
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 6));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 12));
-            return x;
-        }
-
-        template<> SIMD_INLINE __m128i PrefixSum128<8>(__m128i x)
-        {
-            return _mm_add_epi8(x, _mm_slli_si128(x, 8));
-        }
-
-        template<int n> SIMD_INLINE __m128i FirstN128()
-        {
-            return _mm_srli_si128(Sse41::K_INV_ZERO, 16 - n);
-        }
-
-
-        template<int n> SIMD_INLINE __m128i SubVector128(__m128i curr, __m128i& carry)
-        {
-            enum { step = n * (16 / n) };
-            __m128i x = PrefixSum128<n>(_mm_add_epi8(curr, carry));
-            carry = _mm_and_si128(_mm_srli_si128(x, step - n), FirstN128<n>());
-            return x;
-        }
-
-
-        //-------------------------------------------------------------------------------------------------
-        // 256-bit Sub. _mm256_slli_si256 stays inside a 16-byte lane, so both lanes are prefix-summed
-        // together and the low lane's last pixel (the running total of each channel) is then added
-        // to every byte of the high lane.
-
-        SIMD_INLINE __m256i SubVector1(__m256i curr, __m256i& carry)
-        {
-            __m256i x = _mm256_add_epi8(curr, carry);
-            x = _mm256_add_epi8(x, _mm256_slli_si256(x, 1));
-            x = _mm256_add_epi8(x, _mm256_slli_si256(x, 2));
-            x = _mm256_add_epi8(x, _mm256_slli_si256(x, 4));
-            x = _mm256_add_epi8(x, _mm256_slli_si256(x, 8));
-            __m128i last = _mm_shuffle_epi8(_mm_srli_si128(_mm256_castsi256_si128(x), 15), _mm_setzero_si128());
-            x = _mm256_add_epi8(x, _mm256_inserti128_si256(_mm256_setzero_si256(), last, 1));
-            __m128i next = _mm_and_si128(_mm_srli_si128(_mm256_extracti128_si256(x, 1), 15), FirstN128<1>());
-            carry = _mm256_inserti128_si256(_mm256_setzero_si256(), next, 0);
-            return x;
-        }
-
-
-        //-------------------------------------------------------------------------------------------------
-
-        SIMD_INLINE void TailSub(const uint8_t* curr, int n, int i, int size, uint8_t* dst)
-        {
-            if (i == 0)
-            {
-                for (; i < n && i < size; ++i)
-                    dst[i] = curr[i];
-            }
-            for (; i < size; ++i)
-                dst[i] = curr[i] + dst[i - n];
-        }
-
-        template<int n> void DecodeSubRowNarrow(const uint8_t* curr, int width, uint8_t* dst)
-        {
-            enum { step = n * (16 / n) };
             int size = width * n, i = 0;
-            __m128i carry = _mm_setzero_si128();
-            for (; i + 16 <= size; i += step)
-            {
-                __m128i x = SubVector128<n>(_mm_loadu_si128((__m128i*)(curr + i)), carry);
-                _mm_storeu_si128((__m128i*)(dst + i), x);
-            }
-            TailSub(curr, n, i, size, dst);
-        }
-
-        void DecodeSubRowWide1(const uint8_t* curr, int width, uint8_t* dst)
-        {
-            int size = width, i = 0;
             __m256i carry = _mm256_setzero_si256();
             for (; i + 32 <= size; i += 32)
             {
-                __m256i x = SubVector1(_mm256_loadu_si256((__m256i*)(curr + i)), carry);
+                __m256i x = SubVector<n>(_mm256_loadu_si256((const __m256i*)(curr + i)), carry);
                 _mm256_storeu_si256((__m256i*)(dst + i), x);
             }
             if (i + 16 <= size)
             {
                 __m128i c = _mm256_castsi256_si128(carry);
-                _mm_storeu_si128((__m128i*)(dst + i), SubVector128<1>(_mm_loadu_si128((__m128i*)(curr + i)), c));
+                __m128i x = Sse41::PngSubVector<n>(_mm_loadu_si128((const __m128i*)(curr + i)), c);
+                _mm_storeu_si128((__m128i*)(dst + i), x);
                 i += 16;
             }
-            TailSub(curr, 1, i, size, dst);
+            Sse41::PngSubTail<n>(curr, i, size, dst);
         }
-
-        template<int n> void DecodeSubRow(const uint8_t* curr, int width, uint8_t* dst)
-        {
-            DecodeSubRowNarrow<n>(curr, width, dst);
-        }
-
-        template<> void DecodeSubRow<1>(const uint8_t* curr, int width, uint8_t* dst)
-        {
-            DecodeSubRowWide1(curr, width, dst);
-        }
-
 
         static void ScalarLine(int op, const uint8_t* curr, const uint8_t* prev, int x, int width, int srcN, int dstN, uint8_t* dst)
         {
@@ -307,7 +207,7 @@ namespace Simd
             const int group = kind == 0 ? 16 : 8;
             const bool readPrev = (op == PngUp);
             int x = 0;
-            __m128i sub = _mm_setzero_si128();
+            __m256i sub = _mm256_setzero_si256();
             for (; x + group <= width; x += group)
             {
                 __m256i cv = ExpandSrc<kind>(curr + x * srcN);
@@ -316,11 +216,7 @@ namespace Simd
                 if (op == PngNone)
                     y = cv;
                 else if (op == PngSub)
-                {
-                    __m128i lo = SubVector128<dstN>(_mm256_castsi256_si128(cv), sub);
-                    __m128i hi = SubVector128<dstN>(_mm256_extracti128_si256(cv, 1), sub);
-                    y = Combine(lo, hi);
-                }
+                    y = SubVector<dstN>(cv, sub);
                 else
                     y = _mm256_add_epi8(cv, pv);
                 _mm256_storeu_si256((__m256i*)(dst + x * dstN), _mm256_or_si256(y, AlphaMask<kind>()));
@@ -358,9 +254,9 @@ namespace Simd
                 {
                 case 1: DecodeSubRow<1>(curr, width, dst); break;
                 case 2: DecodeSubRow<2>(curr, width, dst); break;
-                case 3: DecodeSubRow<3>(curr, width, dst); break;
+                case 3: Sse41::PngSubRow<3>(curr, width, dst); break;
                 case 4: DecodeSubRow<4>(curr, width, dst); break;
-                case 6: DecodeSubRow<6>(curr, width, dst); break;
+                case 6: Sse41::PngSubRow<6>(curr, width, dst); break;
                 case 8: DecodeSubRow<8>(curr, width, dst); break;
                 default:
                     for (int i = 0; i < srcN; ++i)
@@ -732,8 +628,8 @@ namespace Simd
             {
                 __m128i filt = _mm_cvtsi32_si128(*(const uint32_t*)(curr + i));
                 __m128i pix = AvgAdd(inverted, usePrev ? _mm_cvtsi32_si128(*(const uint32_t*)(prev + i)) : _mm_setzero_si128(), filt);
-                *(uint16_t*)(dst + i) = (uint16_t)_mm_cvtsi128_si32(pix);
-                dst[i + 2] = (uint8_t)_mm_extract_epi8(pix, 2);
+                // The next pixel or the scalar tail overwrites the fourth byte within this row.
+                memcpy(dst + i, &pix, 4);
             }
             AvgTail<usePrev>(curr, prev, 3, i, size, dst);
         }
@@ -872,7 +768,10 @@ namespace Simd
                 _decodeLine[1] = DecodeLine1;
                 _decodeLine[2] = DecodeLine2;
                 _decodeLine[3] = DecodeLine3;
-                _decodeLine[4] = DecodeLine4;
+                // On Xeon Gold 5412U the inherited SSE4.1 handler cuts RGB8/RGBA8 Paeth time by 15-22%.
+                static const bool xeon = Cpu::CPU_MODEL.find("Xeon") != std::string::npos;
+                if (!xeon || _depth != 8 || _channels < 3)
+                    _decodeLine[4] = DecodeLine4;
                 _decodeLine[5] = DecodeLine5;
                 _decodeLine[6] = DecodeLine6;
                 if (_depth <= 8)

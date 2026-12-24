@@ -52,6 +52,8 @@
  <li>NHWC format support in class SynetDeconvolution32fGemmNN for group not equal to 1.</li>
  <li>FP16 input and output tensor support in SynetFloatScale (Base, SSE4.1, AVX2, AVX-512BW, NEON, SVE2).</li>
  <li>SSE4.1, AVX2, AVX-512BW, NEON, SVE2 optimizations of class ImagePngLoader.</li>
+ <li>SSE4.1, AVX2 and AVX-512BW optimizations of the Sub filter in ImagePngLoader, including RGB to RGBA expansion.</li>
+ <li>Direct RGB8 to RGBA32 decoding in ImagePngLoader and SSE4.1 Paeth selection for RGB8 and RGBA8 on Intel Xeon.</li>
  <li>Base, SSE4.1 and AVX2 optimizations of Average and Paeth filters in ImagePngLoader.</li>
  <li>Base optimization of ImagePngLoader for Huffman decoding with cached fixed tables, paired literals and precomputed match parameters.</li>
  <li>Base optimization of ImagePngLoader for overlapping DEFLATE matches and direct Gray8, RGB24 and RGBA32 output.</li>
@@ -110,7 +112,7 @@
  <li>Tests for verifying functionality of SynetFloatBinaryOperation framework.</li>
  <li>Tests for NHWC grouped case of SynetDeconvolution32f framework.</li>
  <li>FP16 tests of SynetFloatScale framework.</li>
- <li>Test of ImageLoadFromMemory for PNG Average and Paeth filters on RGB rows with and without alpha expansion.</li>
+ <li>Test of ImageLoadFromMemory for PNG Sub, Up, Average and Paeth filters on RGB rows with and without alpha expansion.</li>
  <li>Test of ImageLoadFromMemory for transitions between dynamic, stored and fixed DEFLATE blocks in PNG images.</li>
  <li>Tests of ImageLoadFromMemory for PNG row reconstruction and RGB to Gray8 conversion.</li>
  <li>Tests of ImageLoadFromMemory for JPEG images with mixed DC-only and AC blocks.</li>

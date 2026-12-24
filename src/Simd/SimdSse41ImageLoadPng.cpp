@@ -77,63 +77,9 @@ namespace Simd
             PngAvg0 = 5
         };
 
-        template<int n> SIMD_INLINE __m128i PrefixSum(__m128i x);
-
-        template<> SIMD_INLINE __m128i PrefixSum<1>(__m128i x)
-        {
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 1));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 2));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 4));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 8));
-            return x;
-        }
-
-        template<> SIMD_INLINE __m128i PrefixSum<2>(__m128i x)
-        {
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 2));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 4));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 8));
-            return x;
-        }
-
-        template<> SIMD_INLINE __m128i PrefixSum<3>(__m128i x)
-        {
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 3));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 6));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 12));
-            return x;
-        }
-
-        template<> SIMD_INLINE __m128i PrefixSum<4>(__m128i x)
-        {
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 4));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 8));
-            return x;
-        }
-
-        template<> SIMD_INLINE __m128i PrefixSum<6>(__m128i x)
-        {
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 6));
-            x = _mm_add_epi8(x, _mm_slli_si128(x, 12));
-            return x;
-        }
-
-        template<> SIMD_INLINE __m128i PrefixSum<8>(__m128i x)
-        {
-            return _mm_add_epi8(x, _mm_slli_si128(x, 8));
-        }
-
         template<int n> SIMD_INLINE __m128i FirstN()
         {
             return _mm_srli_si128(K_INV_ZERO, 16 - n);
-        }
-
-        template<int n> SIMD_INLINE __m128i SubVector(__m128i curr, __m128i& carry)
-        {
-            enum { step = n * (16 / n) };
-            __m128i x = PrefixSum<n>(_mm_add_epi8(curr, carry));
-            carry = _mm_and_si128(_mm_srli_si128(x, step - n), FirstN<n>());
-            return x;
         }
 
         template<int n, int shift, int step> struct RunAvg;
@@ -243,25 +189,6 @@ namespace Simd
         template<> SIMD_INLINE __m128i PaethVector<8>(__m128i curr, __m128i prev, __m128i& a, __m128i& c)
         {
             return Paeth8(curr, prev, a, c);
-        }
-
-        template<int n> void DecodeSubRow(const uint8_t* curr, int width, uint8_t* dst)
-        {
-            enum { step = n * (16 / n) };
-            int size = width * n, i = 0;
-            __m128i carry = _mm_setzero_si128();
-            for (; i + 16 <= size; i += step)
-            {
-                __m128i x = SubVector<n>(_mm_loadu_si128((__m128i*)(curr + i)), carry);
-                _mm_storeu_si128((__m128i*)(dst + i), x);
-            }
-            if (i == 0)
-            {
-                for (; i < n && i < size; ++i)
-                    dst[i] = curr[i];
-            }
-            for (; i < size; ++i)
-                dst[i] = curr[i] + dst[i - n];
         }
 
         template<int n, bool usePrev> void DecodeAvgRow(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
@@ -509,7 +436,7 @@ namespace Simd
                 if (op == PngNone)
                     y = cv;
                 else if (op == PngSub)
-                    y = SubVector<dstN>(cv, a);
+                    y = PngSubVector<dstN>(cv, a);
                 else if (op == PngUp)
                     y = _mm_add_epi8(cv, pv);
                 else if (op == PngAvg || op == PngAvg0)
@@ -549,12 +476,12 @@ namespace Simd
             {
                 switch (srcN)
                 {
-                case 1: DecodeSubRow<1>(curr, width, dst); break;
-                case 2: DecodeSubRow<2>(curr, width, dst); break;
-                case 3: DecodeSubRow<3>(curr, width, dst); break;
-                case 4: DecodeSubRow<4>(curr, width, dst); break;
-                case 6: DecodeSubRow<6>(curr, width, dst); break;
-                case 8: DecodeSubRow<8>(curr, width, dst); break;
+                case 1: PngSubRow<1>(curr, width, dst); break;
+                case 2: PngSubRow<2>(curr, width, dst); break;
+                case 3: PngSubRow<3>(curr, width, dst); break;
+                case 4: PngSubRow<4>(curr, width, dst); break;
+                case 6: PngSubRow<6>(curr, width, dst); break;
+                case 8: PngSubRow<8>(curr, width, dst); break;
                 default:
                     for (int i = 0; i < srcN; ++i)
                         dst[i] = curr[i];
