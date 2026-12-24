@@ -75,6 +75,50 @@ namespace Simd
 #ifdef SIMD_SSE41_ENABLE    
     namespace Sse41
     {
+        // Repeat the last complete pixel of a 16-byte lane, including 3- and 6-byte pixels.
+        template<int n> SIMD_INLINE __m128i PngLastPixel()
+        {
+            const __m128i channels = _mm_setr_epi8(0, 1 % n, 2 % n, 3 % n, 4 % n, 5 % n, 6 % n, 7 % n,
+                8 % n, 9 % n, 10 % n, 11 % n, 12 % n, 13 % n, 14 % n, 15 % n);
+            return _mm_add_epi8(channels, _mm_set1_epi8(16 / n * n - n));
+        }
+
+        // Scan each block independently. Only the sum of the broadcast last pixels crosses iterations.
+        template<int n> SIMD_INLINE __m128i PngSubVector(__m128i x, __m128i& carry)
+        {
+            x = _mm_add_epi8(x, _mm_slli_si128(x, n));
+            if (n * 2 < 16)
+                x = _mm_add_epi8(x, _mm_slli_si128(x, n * 2));
+            if (n * 4 < 16)
+                x = _mm_add_epi8(x, _mm_slli_si128(x, n * 4));
+            if (n * 8 < 16)
+                x = _mm_add_epi8(x, _mm_slli_si128(x, n * 8));
+            __m128i result = _mm_add_epi8(x, carry);
+            carry = _mm_add_epi8(carry, _mm_shuffle_epi8(x, PngLastPixel<n>()));
+            return result;
+        }
+
+        template<int n> SIMD_INLINE void PngSubTail(const uint8_t* src, int i, int size, uint8_t* dst)
+        {
+            if (i == 0)
+                for (; i < n && i < size; ++i)
+                    dst[i] = src[i];
+            for (; i < size; ++i)
+                dst[i] = src[i] + dst[i - n];
+        }
+
+        template<int n> static void PngSubRow(const uint8_t* src, int width, uint8_t* dst)
+        {
+            int size = width * n, i = 0;
+            __m128i carry = _mm_setzero_si128();
+            for (; i + 16 <= size; i += 16 / n * n)
+            {
+                __m128i x = PngSubVector<n>(_mm_loadu_si128((const __m128i*)(src + i)), carry);
+                _mm_storeu_si128((__m128i*)(dst + i), x);
+            }
+            PngSubTail<n>(src, i, size, dst);
+        }
+
         // d = 3*c - b does not depend on a. The reconstructed pixel is the next a, so the last blend is the carry.
         SIMD_INLINE __m128i PaethReconstruct(__m128i a, __m128i b, __m128i diag, __m128i d, __m128i filt)
         {

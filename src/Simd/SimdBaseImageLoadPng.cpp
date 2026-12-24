@@ -1322,7 +1322,7 @@ namespace Simd
                 return static_cast<bool>(CorruptPngError("not enough pixels"));
 
             uint8_t* pixels;
-            if (!_interlace && !_paletteChannels && !_hasTrans && DirectOutput(_depth, _channels, _param.format))
+            if (!_interlace && !_paletteChannels && !_hasTrans && DirectOutput(_depth, _outN, _param.format))
             {
                 _image.Recreate(width, height, (Image::Format)_param.format);
                 stride = (uint32_t)_image.stride;
