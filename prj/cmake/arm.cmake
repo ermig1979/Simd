@@ -51,7 +51,24 @@ if(SIMD_TEST)
 	if((NOT ${SIMD_TARGET} STREQUAL "") OR (CMAKE_CXX_COMPILER_VERSION VERSION_LESS "5.0.0"))
 		set_source_files_properties(${TEST_SRC_CPP} PROPERTIES COMPILE_FLAGS "${SIMD_LIB_FLAGS} -D_GLIBCXX_USE_NANOSLEEP")
 	else()
-		set_source_files_properties(${TEST_SRC_CPP} PROPERTIES COMPILE_FLAGS "${COMMON_CXX_FLAGS} ${SIMD_TEST_FLAGS} -mtune=native -D_GLIBCXX_USE_NANOSLEEP")
+		set(TEST_TUNE_FLAGS "-mtune=native")
+		if(SIMD_SVE2 AND SIMD_TEST_FLAGS MATCHES "-march=[^ ]*sve2")
+			# Some GCC versions lose SVE2 when tuning for an unrecognized host CPU.
+			include(CheckCXXSourceCompiles)
+			include(CMakePushCheckState)
+			cmake_push_check_state(RESET)
+			set(CMAKE_REQUIRED_FLAGS "${SIMD_TEST_FLAGS} ${TEST_TUNE_FLAGS}")
+			check_cxx_source_compiles("
+				#ifndef __ARM_FEATURE_SVE2
+				#error SVE2 unavailable
+				#endif
+				int main() { return 0; }" SIMD_TEST_SVE2_NATIVE_TUNE)
+			cmake_pop_check_state()
+			if(NOT SIMD_TEST_SVE2_NATIVE_TUNE)
+				set(TEST_TUNE_FLAGS "")
+			endif()
+		endif()
+		set_source_files_properties(${TEST_SRC_CPP} PROPERTIES COMPILE_FLAGS "${COMMON_CXX_FLAGS} ${SIMD_TEST_FLAGS} ${TEST_TUNE_FLAGS} -D_GLIBCXX_USE_NANOSLEEP")
 	endif()
 	add_executable(Test ${TEST_SRC_C} ${TEST_SRC_CPP})
 	target_link_libraries(Test Simd -lpthread -lstdc++ -lm)
