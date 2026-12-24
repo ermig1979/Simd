@@ -29,6 +29,7 @@
 #include "Simd/SimdArray.h"
 #include "Simd/SimdCpu.h"
 #include "Simd/SimdBase.h"
+#include "Simd/SimdConversion.h"
 
 namespace Simd
 {
@@ -40,16 +41,35 @@ namespace Simd
             const size_t ZFAST_SIZE = 1 << ZFAST_BITS;
             const size_t ZFAST_MASK = ZFAST_SIZE - 1;
 
+            enum CodeType { CodeLengths, Literals, Distances };
+            const uint32_t PairFlag = 1 << 24;
+            const uint32_t MatchFlag = 1 << 25;
+
+            // Bits 0..3 store the code length, 4..7 the extra bit count, 8..23 the value.
+            static uint32_t PackCode(CodeType type, int symbol, int length)
+            {
+                static const int zlengthBase[31] = { 3,4,5,6,7,8,9,10,11,13, 15,17,19,23,27,31,35,43,51,59, 67,83,99,115,131,163,195,227,258,0,0 };
+                static const int zlengthExtra[31] = { 0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0 };
+                static const int zdistBase[32] = { 1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193, 257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577,0,0 };
+                static const int zdistExtra[32] = { 0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13 };
+
+                if (type == Distances)
+                    return (zdistBase[symbol] << 8) | (zdistExtra[symbol] << 4) | length;
+                if (type == Literals && symbol > 256)
+                    return MatchFlag | (zlengthBase[symbol - 257] << 8) | (zlengthExtra[symbol - 257] << 4) | length;
+                return (symbol << 8) | length;
+            }
+
             struct Zhuffman
             {
-                uint16_t fast[ZFAST_SIZE];
+                uint32_t fast[ZFAST_SIZE];
                 uint16_t firstCode[16];
                 int maxCode[17];
                 uint16_t firstSymbol[16];
                 uint8_t  size[288];
-                uint16_t value[288];
+                uint32_t value[288];
 
-                bool Build(const uint8_t* sizelist, int num)
+                bool Build(const uint8_t* sizelist, int num, CodeType type)
                 {
                     int i, k = 0;
                     int code, nextCode[16], sizes[17];
@@ -82,9 +102,9 @@ namespace Simd
                         if (s)
                         {
                             int c = nextCode[s] - firstCode[s] + firstSymbol[s];
-                            uint16_t fastv = (uint16_t)((s << 9) | i);
+                            uint32_t fastv = PackCode(type, i, s);
                             size[c] = (uint8_t)s;
-                            value[c] = (uint16_t)i;
+                            value[c] = fastv;
                             if (s <= (int)ZFAST_BITS)
                             {
                                 int j = ZlibBitRev(nextCode[s], s);
@@ -95,6 +115,20 @@ namespace Simd
                                 }
                             }
                             ++nextCode[s];
+                        }
+                    }
+                    // Two codes can fit in nine bits only if at least one uses four bits or fewer.
+                    // Descend so the suffix lookup still refers to a single symbol.
+                    if (type == Literals && firstSymbol[5])
+                    {
+                        for (size_t j = ZFAST_SIZE; j-- > 0;)
+                        {
+                            uint32_t a = fast[j];
+                            if (!a || a >= (256 << 8))
+                                continue;
+                            uint32_t b = fast[j >> (a & 15)];
+                            if (b && b < (256 << 8) && (a & 15) + (b & 15) <= ZFAST_BITS)
+                                fast[j] = (a & 0xFF00) | ((b & 0xFF00) << 8) | PairFlag | ((a & 15) + (b & 15));
                         }
                     }
                     return 1;
@@ -110,194 +144,256 @@ namespace Simd
                 return n;
             }
 
-            static SIMD_INLINE int ZhuffmanDecode(InputMemoryStream& is, const Zhuffman& z)
+            struct ZBits
             {
-                int b, s;
-                if (is.BitCount() < 16)
-                {
-                    if (is.Eof())
-                        return -1;
-                    is.FillBits();
-                }
-                b = z.fast[is.BitBuffer() & ZFAST_MASK];
-                if (b)
-                {
-                    s = b >> 9;
-                    is.BitBuffer() >>= s;
-                    is.BitCount() -= s;
-                    return b & 511;
-                }
-                else
-                {
-                    int k;
-                    k = BitRev16((int)is.BitBuffer());
-                    for (s = ZFAST_BITS + 1; k >= z.maxCode[s]; ++s);
-                    if (s >= 16)
-                        return -1;
-                    b = (k >> (16 - s)) - z.firstCode[s] + z.firstSymbol[s];
-                    if (b >= sizeof(z.size) || z.size[b] != s)
-                        return -1;
-                    is.BitBuffer() >>= s;
-                    is.BitCount() -= s;
-                    return z.value[b];
-                }
-            }
+                const uint8_t* src;
+                const uint8_t* end;
+                size_t bits, count;
 
-            static int ParseHuffmanBlock(InputMemoryStream& is, const Zhuffman& zLength, const Zhuffman& zDistance, OutputMemoryStream& os)
+                ZBits(const InputMemoryStream& is)
+                    : src(is.Current()), end(is.Data() + is.Size()), bits(0), count(0)
+                {
+                }
+
+                // Called with fewer than 16 bits. Keep the final partial word within the input.
+                SIMD_INLINE void Fill()
+                {
+#if !defined(SIMD_BIG_ENDIAN)
+                    if (sizeof(size_t) == 8 && end - src >= 4)
+                    {
+                        uint32_t word;
+                        memcpy(&word, src, 4);
+                        bits |= size_t(word) << count;
+                        src += 4;
+                        count += 32;
+                        return;
+                    }
+#endif
+                    while (count < 16 && src < end)
+                    {
+                        bits |= size_t(*src++) << count;
+                        count += 8;
+                    }
+                }
+
+                SIMD_INLINE int Read(size_t n)
+                {
+                    if (count < n)
+                    {
+                        Fill();
+                        if (count < n)
+                            return -1;
+                    }
+                    int value = int(bits & ((size_t(1) << n) - 1));
+                    bits >>= n;
+                    count -= n;
+                    return value;
+                }
+
+                SIMD_INLINE int Decode(const Zhuffman& z)
+                {
+                    if (count < 15)
+                        Fill();
+                    int entry = z.fast[bits & ZFAST_MASK];
+                    size_t length = entry & 15;
+                    if (!entry)
+                    {
+                        int k = BitRev16((int)bits);
+                        for (length = ZFAST_BITS + 1; k >= z.maxCode[length]; ++length);
+                        if (length >= 16)
+                            return -1;
+                        int index = (k >> (16 - length)) - z.firstCode[length] + z.firstSymbol[length];
+                        if (index < 0 || index >= (int)sizeof(z.size) || z.size[index] != length)
+                            return -1;
+                        entry = z.value[index];
+                    }
+                    if (count < length)
+                        return -1;
+                    bits >>= length;
+                    count -= length;
+                    return entry;
+                }
+            };
+
+            static int ParseHuffmanBlock(ZBits& is, const Zhuffman& zLength, const Zhuffman& zDistance, OutputMemoryStream& os, size_t limit)
             {
-                static const int zlengthBase[31] = { 3,4,5,6,7,8,9,10,11,13, 15,17,19,23,27,31,35,43,51,59, 67,83,99,115,131,163,195,227,258,0,0 };
-                static const int zlengthExtra[31] = { 0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0 };
-                static const int zdistBase[32] = { 1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193, 257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577,0,0 };
-                static const int zdistExtra[32] = { 0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13 };
-
                 SIMD_PERF_FUNC();
 
-                uint8_t* beg = os.Data(), * dst = os.Current(), * end = beg + os.Capacity();
+                uint8_t* beg = os.Data(), * dst = os.Current(), * end = beg + limit;
                 for (;;)
                 {
-                    int z = ZhuffmanDecode(is, zLength);
-                    if (z < 256)
+#if !defined(SIMD_BIG_ENDIAN)
+                    if (sizeof(size_t) == 8 && is.count < 48 && is.end - is.src >= 8)
                     {
-                        if (z < 0)
-                            return CorruptPngError("bad huffman code");
-                        if (dst >= end)
-                        {
-                            os.Seek(dst - beg);
-                            os.Reserve(end - beg + 1);
-                            beg = os.Data();
-                            dst = os.Current();
-                            end = beg + os.Capacity();
-                        }
-                        *dst++ = (uint8_t)z;
+                        uint64_t word;
+                        memcpy(&word, is.src, 8);
+                        is.bits |= size_t(word) << is.count;
+                        // Consume whole bytes only. The next refill overlaps the high partial byte.
+                        is.src += 7 - is.count / 8;
+                        is.count |= 56;
+                    }
+#endif
+                    int entry = is.Decode(zLength);
+                    if (entry < 0)
+                        return CorruptPngError("bad huffman code");
+                    if (entry < (256 << 8))
+                    {
+                        if (dst == end)
+                            return CorruptPngError("too many pixels");
+                        *dst++ = uint8_t(entry >> 8);
+                    }
+                    else if (entry & PairFlag)
+                    {
+                        if (end - dst < 2)
+                            return CorruptPngError("too many pixels");
+                        *dst++ = uint8_t(entry >> 8);
+                        *dst++ = uint8_t(entry >> 16);
+                    }
+                    else if (!(entry & MatchFlag))
+                    {
+                        os.Seek(dst - beg);
+                        return 1;
                     }
                     else
                     {
-                        int len, dist;
-                        if (z == 256)
-                        {
-                            os.Seek(dst - beg);
-                            return 1;
-                        }
-                        if (z >= 286)
-                            return CorruptPngError("bad huffman code");
-                        z -= 257;
-                        len = zlengthBase[z];
-                        if (zlengthExtra[z])
-                            len += (int)is.ReadBits(zlengthExtra[z]);
-                        z = ZhuffmanDecode(is, zDistance);
-                        if (z < 0 || z >= 30)
-                            return CorruptPngError("bad huffman code");
-                        dist = zdistBase[z];
-                        if (zdistExtra[z])
-                            dist += (int)is.ReadBits(zdistExtra[z]);
+                        int extra = is.Read((entry >> 4) & 15);
+                        int len = (entry >> 8) & 65535;
+                        if (!len || extra < 0)
+                            return CorruptPngError("bad length");
+                        len += extra;
+                        entry = is.Decode(zDistance);
+                        if (entry < 256)
+                            return CorruptPngError("bad distance");
+                        extra = is.Read((entry >> 4) & 15);
+                        if (extra < 0)
+                            return CorruptPngError("bad distance");
+                        int dist = (entry >> 8) + extra;
                         if (dst - beg < dist)
                             return CorruptPngError("bad dist");
-                        if (dst + len > end)
-                        {
-                            os.Seek(dst - beg);
-                            os.Reserve(dst - beg + len);
-                            beg = os.Data();
-                            dst = os.Current();
-                            end = beg + os.Capacity();
-                        }
+                        if (end - dst < len)
+                            return CorruptPngError("too many pixels");
                         if (dist == 1)
+                            memset(dst, dst[-1], len);
+                        else if (len < 16)
                         {
-                            uint8_t val = dst[-dist];
-                            if (len < 16)
+                            while (len--)
                             {
-                                while (len--)
-                                    *dst++ = val;
+                                *dst = dst[-dist];
+                                ++dst;
+                            }
+                            continue;
+                        }
+                        else if (dist >= len)
+                            memcpy(dst, dst - dist, len);
+                        else if (dist == 3 || dist == 6)
+                        {
+                            // Repeat four RGB8 or two RGB16 pixels without a load from the preceding store.
+                            uint8_t pattern[12];
+                            if (dist == 3)
+                            {
+                                memcpy(pattern, dst - 3, 3);
+                                memcpy(pattern + 3, pattern, 3);
                             }
                             else
+                                memcpy(pattern, dst - 6, 6);
+                            memcpy(pattern + 6, pattern, 6);
+                            while (len >= 12)
                             {
-                                memset(dst, val, len);
-                                dst += len;
+                                memcpy(dst, pattern, 12);
+                                dst += 12;
+                                len -= 12;
                             }
+                            memcpy(dst, pattern, len);
                         }
                         else
                         {
-                            uint8_t* src = dst - dist;
-                            if (dist < len || len < 16)
+                            // Extend the repeating pattern until a full block can be copied without overlap.
+                            int step = dist;
+                            while (step < 16 && step < len)
                             {
-                                while(len--)
-                                    *dst++ = *src++;
+                                memcpy(dst, dst - step, step);
+                                dst += step;
+                                len -= step;
+                                step *= 2;
                             }
-                            else
+                            while (len >= 16)
                             {
-                                memcpy(dst, src, len);
-                                dst += len;
-                            }                        
+                                memcpy(dst, dst - step, 16);
+                                dst += 16;
+                                len -= 16;
+                            }
+                            memcpy(dst, dst - step, len);
                         }
+                        dst += len;
                     }
                 }
             }
 
-            static int ComputeHuffmanCodes(InputMemoryStream& is, Zhuffman& zLength, Zhuffman& zDistance)
+            static int ComputeHuffmanCodes(ZBits& is, Zhuffman& zLength, Zhuffman& zDistance)
             {
+                SIMD_PERF_FUNC();
                 static const uint8_t length_dezigzag[19] = { 16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15 };
                 Zhuffman z_codelength;
-                uint8_t lencodes[286 + 32 + 137];
+                uint8_t lencodes[286 + 32];
                 uint8_t codelength_sizes[19];
                 int i, n;
 
-                int hlit = (int)is.ReadBits(5) + 257;
-                int hdist = (int)is.ReadBits(5) + 1;
-                int hclen = (int)is.ReadBits(4) + 4;
+                int hlit = is.Read(5) + 257;
+                int hdist = is.Read(5) + 1;
+                int hclen = is.Read(4) + 4;
+                if (hlit < 257 || hlit > 286 || hdist < 1 || hclen < 4)
+                    return CorruptPngError("bad huffman header");
                 int ntot = hlit + hdist;
 
                 memset(codelength_sizes, 0, sizeof(codelength_sizes));
                 for (i = 0; i < hclen; ++i)
                 {
-                    int s = (int)is.ReadBits(3);
+                    int s = is.Read(3);
+                    if (s < 0)
+                        return CorruptPngError("missing code length");
                     codelength_sizes[length_dezigzag[i]] = (uint8_t)s;
                 }
-                if (!z_codelength.Build(codelength_sizes, 19))
+                if (!z_codelength.Build(codelength_sizes, 19, CodeLengths))
                     return 0;
                 n = 0;
                 while (n < ntot)
                 {
-                    int c = ZhuffmanDecode(is, z_codelength);
-                    if (c < 0 || c >= 19)
+                    int entry = is.Decode(z_codelength);
+                    if (entry < 0)
                         return CorruptPngError("bad codelengths");
+                    int c = entry >> 8;
                     if (c < 16)
                         lencodes[n++] = (uint8_t)c;
                     else
                     {
                         uint8_t fill = 0;
-                        if (c == 16)
-                        {
-                            c = (int)is.ReadBits(2) + 3;
-                            if (n == 0) return CorruptPngError("bad codelengths");
-                            fill = lencodes[n - 1];
-                        }
-                        else if (c == 17)
-                            c = (int)is.ReadBits(3) + 3;
-                        else if (c == 18)
-                            c = (int)is.ReadBits(7) + 11;
-                        else
+                        int repeat = is.Read(c == 16 ? 2 : c == 17 ? 3 : 7);
+                        if (repeat < 0 || (c == 16 && n == 0))
                             return CorruptPngError("bad codelengths");
+                        if (c == 16)
+                            fill = lencodes[n - 1];
+                        c = repeat + (c == 18 ? 11 : 3);
                         if (ntot - n < c)
                             return CorruptPngError("bad codelengths");
                         memset(lencodes + n, fill, c);
                         n += c;
                     }
                 }
-                if (n != ntot)
+                if (n != ntot || !lencodes[256])
                     return CorruptPngError("bad codelengths");
-                if (!zLength.Build(lencodes, hlit))
+                if (!zLength.Build(lencodes, hlit, Literals))
                     return 0;
-                if (!zDistance.Build(lencodes + hlit, hdist))
+                if (!zDistance.Build(lencodes + hlit, hdist, Distances))
                     return 0;
                 return 1;
             }
 
-            static int ParseUncompressedBlock(InputMemoryStream& is, OutputMemoryStream& os)
+            static int ParseUncompressedBlock(InputMemoryStream& is, OutputMemoryStream& os, size_t limit)
             {
-                is.ClearBits();
                 uint16_t len, nlen;
                 if (!is.Read16u(len) || !is.Read16u(nlen) || nlen != (len ^ 0xffff))
                     return CorruptPngError("zlib corrupt");
-                if (!os.Write(is, len))
+                if (len > limit - os.Pos() || !os.Write(is, len))
                     return CorruptPngError("read past buffer");
                 return 1;
             }
@@ -316,8 +412,9 @@ namespace Simd
                 return 1;
             }
 
-            bool Decode(InputMemoryStream& is, OutputMemoryStream& os, bool parseHeader)
+            bool Decode(InputMemoryStream& is, OutputMemoryStream& os, bool parseHeader, size_t limit)
             {
+                SIMD_PERF_FUNC();
                 static const uint8_t ZdefaultLength[288] = {
                    8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8, 8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,
                    8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8, 8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,
@@ -340,36 +437,49 @@ namespace Simd
                     if (!ParseHeader(is))
                         return false;
                 }
+                ZBits input(is);
                 do
                 {
-                    final = (int)is.ReadBits(1);
-                    type = (int)is.ReadBits(2);
+                    int header = input.Read(3);
+                    if (header < 0)
+                        return false;
+                    final = header & 1;
+                    type = header >> 1;
                     if (type == 0)
                     {
-                        if (!ParseUncompressedBlock(is, os))
+                        // Return prefetched whole bytes and discard padding to the next byte boundary.
+                        is.Seek(input.src - is.Data() - input.count / 8);
+                        if (!ParseUncompressedBlock(is, os, limit))
                             return false;
+                        input = ZBits(is);
                     }
-                    else if (type == 3)
-                        return false;
-                    else
+                    else if (type == 1)
                     {
-                        if (type == 1)
+                        struct FixedCodes
                         {
-                            if (!zLength.Build(ZdefaultLength, 288))
-                                return false;
-                            if (!zDistance.Build(ZdefaultDistance, 32))
-                                return false;
-                        }
-                        else
-                        {
-                            if (!ComputeHuffmanCodes(is, zLength, zDistance))
-                                return false;
-                        }
-                        if (!ParseHuffmanBlock(is, zLength, zDistance, os))
+                            Zhuffman length, distance;
+
+                            FixedCodes()
+                            {
+                                length.Build(ZdefaultLength, 288, Literals);
+                                distance.Build(ZdefaultDistance, 32, Distances);
+                            }
+                        };
+                        static const FixedCodes fixed;
+                        if (!ParseHuffmanBlock(input, fixed.length, fixed.distance, os, limit))
                             return false;
                     }
+                    else if (type == 2)
+                    {
+                        if (!ComputeHuffmanCodes(input, zLength, zDistance))
+                            return false;
+                        if (!ParseHuffmanBlock(input, zLength, zDistance, os, limit))
+                            return false;
+                    }
+                    else
+                        return false;
                 } while (!final);
-                return true;
+                return os.Size() == limit;
             }
         }
 
@@ -456,11 +566,34 @@ namespace Simd
             }
         }
 
+        template<int srcN, int dstN> static void DecodeAverage(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
+        {
+            uint8_t left[srcN] = { 0 };
+            for (int x = 0; x < width; ++x)
+            {
+                for (int i = 0; i < srcN; ++i)
+                    dst[i] = left[i] = uint8_t(curr[i] + ((left[i] + prev[i]) >> 1));
+                if (srcN < dstN)
+                    dst[srcN] = 0xFF;
+                curr += srcN;
+                prev += dstN;
+                dst += dstN;
+            }
+        }
+
         static void DecodeLine3(const uint8_t* curr, const uint8_t* prev, int width, int srcN, int dstN, uint8_t* dst)
         {
             SIMD_PERF_FUNC();
 
-            if (srcN == dstN)
+            if (srcN == 1 && dstN == 1)
+                DecodeAvg1<true>(curr, prev, width, dst);
+            else if (srcN == 3 && dstN == 3)
+                DecodeAverage<3, 3>(curr, prev, width, dst);
+            else if (srcN == 3 && dstN == 4)
+                DecodeAverage<3, 4>(curr, prev, width, dst);
+            else if (srcN == 4 && dstN == 4)
+                DecodeAverage<4, 4>(curr, prev, width, dst);
+            else if (srcN == dstN)
             {
                 for (int i = 0; i < srcN; ++i)
                     dst[i] = curr[i] + (prev[i] >> 1);
@@ -498,15 +631,15 @@ namespace Simd
             if (srcN == dstN)
             {
                 for (int i = 0; i < srcN; ++i)
-                    dst[i] = curr[i] + Paeth(0, prev[i], 0);
+                    dst[i] = curr[i] + PngPaeth(0, prev[i], 0);
                 for (int i = srcN, n = srcN * width; i < n; ++i)
-                    dst[i] = curr[i] + Paeth(dst[i - dstN], prev[i], prev[i - dstN]);
+                    dst[i] = curr[i] + PngPaeth(dst[i - dstN], prev[i], prev[i - dstN]);
             }
             else
             {
                 int i = 0;
                 for (; i < srcN; ++i)
-                    dst[i] = curr[i] + Paeth(0, prev[i], 0);
+                    dst[i] = curr[i] + PngPaeth(0, prev[i], 0);
                 for (; i < dstN; ++i)
                     dst[i] = 0xFF;
                 curr += srcN;
@@ -516,7 +649,7 @@ namespace Simd
                 {
                     int i = 0;
                     for (; i < srcN; ++i)
-                        dst[i] = curr[i] + Paeth(dst[i - dstN], prev[i], prev[i - dstN]);
+                        dst[i] = curr[i] + PngPaeth(dst[i - dstN], prev[i], prev[i - dstN]);
                     for (; i < dstN; ++i)
                         dst[i] = 0xFF;
                     curr += srcN;
@@ -530,7 +663,9 @@ namespace Simd
         {
             SIMD_PERF_FUNC();
 
-            if (srcN == dstN)
+            if (srcN == 1 && dstN == 1)
+                DecodeAvg1<false>(curr, prev, width, dst);
+            else if (srcN == dstN)
             {
                 for (int i = 0; i < srcN; ++i)
                     dst[i] = curr[i];
@@ -568,7 +703,7 @@ namespace Simd
                 for (int i = 0; i < srcN; ++i)
                     dst[i] = curr[i];
                 for (int i = srcN, n = srcN * width; i < n; ++i)
-                    dst[i] = curr[i] + Paeth(dst[i - dstN], 0, 0);
+                    dst[i] = curr[i] + PngPaeth(dst[i - dstN], 0, 0);
             }
             else
             {
@@ -583,7 +718,7 @@ namespace Simd
                 {
                     int i = 0;
                     for (; i < srcN; ++i)
-                        dst[i] = curr[i] + Paeth(dst[i - dstN], 0, 0);
+                        dst[i] = curr[i] + PngPaeth(dst[i - dstN], 0, 0);
                     for (; i < dstN; ++i)
                         dst[i] = 0xFF;
                     curr += srcN;
@@ -654,6 +789,8 @@ namespace Simd
 
         template<class T> SIMD_INLINE uint8_t Convert(int r, int g, int b)
         {
+            if (sizeof(T) == 1)
+                return Base::BgrToGray(b, g, r);
             return (uint8_t)(((r * 77) + (g * 150) + (29 * b)) >> (sizeof(T) * 8));
         };
 
@@ -849,6 +986,31 @@ namespace Simd
             return ((uint32_t(a) << 24) + (uint32_t(b) << 16) + (uint32_t(c) << 8) + uint32_t(d));
         }
 
+        struct PngPass
+        {
+            uint32_t x, y, dx, dy;
+
+            uint32_t Width(uint32_t w) const { return (w + dx - 1 - x) / dx; }
+            uint32_t Height(uint32_t h) const { return (h + dy - 1 - y) / dy; }
+        };
+
+        static const PngPass Adam7[7] = {
+            { 0, 0, 8, 8 }, { 4, 0, 8, 8 }, { 0, 4, 4, 8 }, { 2, 0, 4, 4 },
+            { 0, 2, 2, 4 }, { 1, 0, 2, 2 }, { 0, 1, 1, 2 }
+        };
+
+        static uint64_t RawSize(uint32_t width, uint32_t height, uint32_t bits)
+        {
+            return width ? ((uint64_t(width) * bits + 7) / 8 + 1) * height : 0;
+        }
+
+        static bool DirectOutput(int depth, int channels, SimdPixelFormatType format)
+        {
+            return depth == 8 && ((channels == 1 && format == SimdPixelFormatGray8) ||
+                (channels == 3 && format == SimdPixelFormatRgb24) ||
+                (channels == 4 && format == SimdPixelFormatRgba32));
+        }
+
         bool ImagePngLoader::FromStream()
         {
             SIMD_PERF_FUNC();
@@ -858,15 +1020,30 @@ namespace Simd
 
             SetHandlers();
 
+            uint32_t bits = _depth * _channels;
+            uint64_t size = 0;
+            if (_interlace)
+            {
+                for (int p = 0; p < 7; ++p)
+                    size += RawSize(Adam7[p].Width(_width), Adam7[p].Height(_height), bits);
+            }
+            else
+                size = RawSize(_width, _height, bits);
+            if (size > INT_MAX || uint64_t(_width) * _height * _outN * (_depth == 16 ? 2 : 1) > INT_MAX)
+                return false;
+
             InputMemoryStream zSrc = MergedDataStream();
-            OutputMemoryStream zDst(AlignHi(size_t(_width) * _depth, 8) * _height * _channels + _height);
-            if(!Zlib::Decode(zSrc, zDst, !_iPhone))
+            OutputMemoryStream zDst((size_t)size);
+            if (!zDst.Data() || !Zlib::Decode(zSrc, zDst, !_iPhone, (size_t)size))
                 return false;
 
             if (!CreateImage(zDst.Data(), zDst.Size()))
                 return false;
 
-            if (_hasTrans) 
+            if (_image.data) // Rows were reconstructed directly in the requested format.
+                return true;
+
+            if (_hasTrans)
             {
                 if (_depth == 16)
                     _computeTransparency[1](_buffer.data, _width * _height, _outN, (uint8_t*)_tc16);
@@ -884,6 +1061,7 @@ namespace Simd
 
         bool ImagePngLoader::ParseFile()
         {
+            SIMD_PERF_FUNC();
             _first = true, _iPhone = false, _hasTrans = false;
             if (!CheckHeader())
                 return false;
@@ -1069,6 +1247,7 @@ namespace Simd
 
         InputMemoryStream ImagePngLoader::MergedDataStream()
         {
+            SIMD_PERF_FUNC();
             if (_idats.size() == 1)
                 return InputMemoryStream((uint8_t*)_stream.Data() + _idats[0].offs, _idats[0].size);
             else
@@ -1091,31 +1270,26 @@ namespace Simd
             SIMD_PERF_FUNC();
 
             int outS = _outN * (_depth == 16 ? 2 : 1);
-            if ((uint64_t)_width * _height * outS > INT_MAX)
-                return PngLoadError("too large", "Image too large to decode") != 0;
             if (!_interlace)
                 return CreateImageRaw(data, (int)size, _width, _height);
             Array8u buf(_width * _height * outS);
+            if (buf.Empty())
+                return false;
             for (int p = 0; p < 7; ++p)
             {
-                static const int xorig[] = { 0,4,0,2,0,1,0 };
-                static const int yorig[] = { 0,0,4,0,2,0,1 };
-                static const int xspc[] = { 8,8,4,4,2,2,1 };
-                static const int yspc[] = { 8,8,8,4,4,2,2 };
-                int i, j, x, y;
-                x = (_width - xorig[p] + xspc[p] - 1) / xspc[p];
-                y = (_height - yorig[p] + yspc[p] - 1) / yspc[p];
+                const PngPass& pass = Adam7[p];
+                uint32_t x = pass.Width(_width), y = pass.Height(_height);
                 if (x && y)
                 {
-                    uint32_t img_len = ((((_channels * x * _depth) + 7) >> 3) + 1) * y;
+                    uint32_t img_len = (uint32_t)RawSize(x, y, _channels * _depth);
                     if (!CreateImageRaw(data, (int)size, x, y))
                         return false;
-                    for (j = 0; j < y; ++j)
+                    for (uint32_t j = 0; j < y; ++j)
                     {
-                        for (i = 0; i < x; ++i)
+                        for (uint32_t i = 0; i < x; ++i)
                         {
-                            int out_y = j * yspc[p] + yorig[p];
-                            int out_x = i * xspc[p] + xorig[p];
+                            int out_y = j * pass.dy + pass.y;
+                            int out_x = i * pass.dx + pass.x;
                             memcpy(buf.data + out_y * _width * outS + out_x * outS, _buffer.data + (j * x + i) * outS, outS);
                         }
                     }
@@ -1129,6 +1303,7 @@ namespace Simd
 
         bool ImagePngLoader::CreateImageRaw(const uint8_t* data, uint32_t size, uint32_t width, uint32_t height)
         {
+            SIMD_PERF_FUNC();
             static const uint8_t FirstRowFilter[5] = { 0, 1, 0, 5, 6 };
             int bytes = (_depth == 16 ? 2 : 1);
             uint32_t i, j, stride = width * _outN * bytes;
@@ -1141,20 +1316,29 @@ namespace Simd
 
             assert(_outN == _channels || _outN == _channels + 1);
 
-            _buffer.Resize(width * height * output_bytes);
-            if (_buffer.Empty())
-                return static_cast<bool>(PngLoadError("outofmem", "Out of memory"));
-
             img_width_bytes = (_channels * width * _depth + 7) >> 3;
             img_len = (img_width_bytes + 1) * height;
-
             if (size < img_len)
                 return static_cast<bool>(CorruptPngError("not enough pixels"));
 
+            uint8_t* pixels;
+            if (!_interlace && !_paletteChannels && !_hasTrans && DirectOutput(_depth, _channels, _param.format))
+            {
+                _image.Recreate(width, height, (Image::Format)_param.format);
+                stride = (uint32_t)_image.stride;
+                pixels = _image.data;
+            }
+            else
+            {
+                _buffer.Resize(width * height * output_bytes);
+                pixels = _buffer.data;
+            }
+            if (!pixels)
+                return false;
+
             for (j = 0; j < height; ++j)
             {
-                uint8_t* cur = _buffer.data + stride * j;
-                uint8_t* prior;
+                uint8_t* cur = pixels + size_t(stride) * j;
                 int filter = *data++;
 
                 if (filter > 4)
@@ -1168,13 +1352,16 @@ namespace Simd
                     filter_bytes = 1;
                     width_ = img_width_bytes;
                 }
-                prior = cur - stride;
                 if (j == 0)
                     filter = FirstRowFilter[filter];
 
                 int size = (_depth < 8 || _channels == _outN ? width_ : width);
                 int dstN = _depth < 8 || _channels == _outN ? filter_bytes : output_bytes;
-                _decodeLine[filter](data, cur - stride, size, filter_bytes, dstN, cur);
+                // With zero residuals the reconstructed left equals the upper left, so Paeth selects above.
+                if (filter == 4 && data[0] == 0 && memcmp(data, data + 1, img_width_bytes - 1) == 0)
+                    memcpy(cur, cur - stride, size_t(size) * dstN);
+                else
+                    _decodeLine[filter](data, j ? cur - stride : cur, size, filter_bytes, dstN, cur);
                 data += size * filter_bytes;
             }
             if (_depth < 8)
@@ -1269,6 +1456,7 @@ namespace Simd
 
         bool ImagePngLoader::ExpandPalette()
         {
+            SIMD_PERF_FUNC();
             if (_paletteChannels)
             {
                 size_t length = _palette.size / 4, size = size_t(_width) * _height;
