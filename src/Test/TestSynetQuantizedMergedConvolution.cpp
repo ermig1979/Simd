@@ -342,6 +342,7 @@ namespace Test
         result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 272, 7, 7), Cnv(aId, 1, 1, 1632), Cnv(aId, 5, 1), Cnv(aId, 1, 1, 272), t, u8, u8), o, f1, f2);
         result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 32, 56, 56), Cnv(aId, 1, 1, 192), Cnv(aId, 5, 2), Cnv(aId, 1, 1, 56), f, u8, u8), o, f1, f2);
         result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 56, 28, 28), Cnv(aId, 1, 1, 336), Cnv(aId, 5, 1), Cnv(aId, 1, 1, 56), t, u8, u8), o, f1, f2);
+        result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 2048, 3, 3), Cnv(aId, 1, 1, 2048), Cnv(aId, 3, 1), u8, u8), o, f1, f2);
 #endif
 #else
         result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 16, 112, 112), Cnv(aId, 1, 1, 96), Cnv(aId, 3, 2), Cnv(aId, 1, 1, 24), f, u8, u8), o, f1, f2); 
