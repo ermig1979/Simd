@@ -26,6 +26,7 @@
 #include "Simd/SimdArray.h"
 #include "Simd/SimdBase.h"
 #include "Simd/SimdAvx2.h"
+#include "Simd/SimdEnable.h"
 #include "Simd/SimdYuvToBgr.h"
 #include "Simd/SimdInterleave.h"
 #include "Simd/SimdSet.h"
@@ -564,9 +565,20 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
+        struct JpegAmplitude
+        {
+            static SIMD_INLINE int Extend(int value, int sign, int bits)
+            {
+                // A zero leading bit requires subtracting (1 << bits) - 1.
+                return value - int(_bzhi_u32(~unsigned(sign), bits));
+            }
+        };
+
         ImageJpegLoader::ImageJpegLoader(const ImageLoaderParam& param)
             : Sse41::ImageJpegLoader(param)
         {
+            if (Avx2::Enable)
+                _context->getDecodeBlock = Base::JpegGetDecodeBlock<JpegAmplitude>;
             _context->idctBlock2 = JpegIdctBlock2;
             _context->resampleRowHv2 = JpegResampleRowHv2;
             _context->yuvToRgbRow = JpegYuvToRgbRow;

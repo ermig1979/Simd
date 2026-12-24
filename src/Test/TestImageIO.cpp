@@ -710,12 +710,12 @@ namespace Test
         return result;
     }
 
-    bool JpegSparseIdctAutoTest(const FuncLM& loader)
+    bool JpegSparseIdctAutoTest(const FuncLM& loader, int bits)
     {
-        // DC code 0, AC code 0 with one amplitude bit, EOB code 10.
+        // DC code 0, AC code 0 with 1 or 9 amplitude bits, EOB code 10.
         // Zigzag position 9 is inside the upper 4x4 square, position 10 is outside.
         std::vector<uint8_t> jpeg = { 0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0 };
-        jpeg.insert(jpeg.end(), 64, 32);
+        jpeg.insert(jpeg.end(), 64, bits == 1 ? 32 : 1);
         jpeg.insert(jpeg.end(), {
             0xFF, 0xC0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0,
             0xFF, 0xC4, 0, 39,
@@ -723,12 +723,21 @@ namespace Test
             0x10, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
         const size_t ac = jpeg.size();
         jpeg.insert(jpeg.end(), { 1, 0, 0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x37, 0xFF, 0xD9 });
+        // A 9-bit amplitude plus the Huffman bit bypasses the 9-bit fast AC table.
+        if (bits == 9)
+            jpeg.insert(jpeg.end() - 2, 0x17);
         for (int run = 0; run < 10; ++run)
         {
             for (int sign = 0; sign < 2; ++sign)
             {
-                jpeg[ac] = uint8_t(run * 16 + 1);
-                jpeg[jpeg.size() - 3] = sign ? 0x17 : 0x37;
+                jpeg[ac] = uint8_t(run * 16 + bits);
+                if (bits == 1)
+                    jpeg[jpeg.size() - 3] = sign ? 0x17 : 0x37;
+                else
+                {
+                    jpeg[jpeg.size() - 4] = sign ? 0x1F : 0x20;
+                    jpeg[jpeg.size() - 3] = sign ? 0xF7 : 0x17;
+                }
                 size_t sr = 0, sd = 0, w = 0, h = 0;
                 SimdPixelFormatType format = SimdPixelFormatGray8;
                 uint8_t* ref = Simd::Base::ImageLoadFromMemory(jpeg.data(), jpeg.size(), &sr, &w, &h, &format);
@@ -741,7 +750,7 @@ namespace Test
                 SimdFree(dst);
                 if (!result)
                 {
-                    TEST_LOG_SS(Error, loader.desc << " failed JPEG IDCT at zigzag position " << run + 1 << ", sign " << sign);
+                    TEST_LOG_SS(Error, loader.desc << " failed JPEG IDCT at zigzag position " << run + 1 << ", bits " << bits << ", sign " << sign);
                     return false;
                 }
             }
@@ -829,7 +838,7 @@ namespace Test
     {
         bool result = true;
         result = result && JpegBitBufferAutoTest(f1);
-        result = result && JpegSparseIdctAutoTest(f1);
+        result = result && JpegSparseIdctAutoTest(f1, 1) && JpegSparseIdctAutoTest(f1, 9);
         result = result && JpegAcPairAutoTest(f1);
         result = result && JpegBlockAutoTest(1, 1, f1);
         result = result && JpegBlockAutoTest(71, 9, f1);
