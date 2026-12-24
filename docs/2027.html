@@ -63,6 +63,7 @@
  <li>AVX2 (BMI2) optimization of ImageJpegLoader entropy decoding for sequential JPEG images.</li>
  <li>Base optimization of ImageJpegLoader to skip clearing component buffers for complete sequential JPEG scans.</li>
  <li>Base optimization of ImageJpegLoader to reuse component buffers between JPEG loads on the same thread.</li>
+ <li>AVX2 optimization of ImageJpegLoader to combine the DC store with clearing AC coefficients in sequential JPEG blocks.</li>
 </ul>
 <h5>Removing</h5>
 <ul>
@@ -112,6 +113,7 @@
  <li>Test of ImageLoadFromMemory for positive and negative JPEG AC coefficients outside the fast Huffman table.</li>
  <li>Test of ImageLoadFromMemory for JPEG images with a missing restart marker or no scan.</li>
  <li>Test of ImageLoadFromMemory for consecutive JPEG loads with matching and different padded dimensions.</li>
+ <li>Test of ImageLoadFromMemory for JPEG blocks with negative DC and sparse AC coefficients.</li>
 </ul>
 <h5>Bug fixing</h5>
 <ul>

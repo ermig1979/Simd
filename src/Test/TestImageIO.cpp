@@ -827,7 +827,9 @@ namespace Test
                 // Exercise all four pairs of flat and textured blocks.
                 size_t mask = (x / 16 + y / 8) & 3;
                 bool ac = (mask & (1 << ((x / 8) & 1))) != 0;
-                src.At<uint8_t>(x, y) = ac ? ((x + y) & 1 ? 224 : 32) : (x & 8 ? 192 : 64);
+                // Alternate dense blocks with negative-DC blocks whose first horizontal AC is zero.
+                uint8_t texture = (y & 8) ? (y & 4 ? 96 : 32) : ((x + y) & 1 ? 224 : 32);
+                src.At<uint8_t>(x, y) = ac ? texture : (x & 8 ? 192 : 64);
             }
         }
         size_t size = 0;
@@ -859,6 +861,7 @@ namespace Test
         // The same padded plane (72x16) with different visible dimensions, then a smaller plane.
         result = result && JpegBlockAutoTest(72, 16, f1);
         result = result && JpegBlockAutoTest(8, 8, f1);
+        result = result && JpegBlockAutoTest(8, 32, f1);
         result = result && JpegBlockAutoTest(383, 385, f1);
         result = result && JpegBlockAutoTest(384, 384, f1);
 

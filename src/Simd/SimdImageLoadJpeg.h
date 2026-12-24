@@ -272,6 +272,16 @@ namespace Simd
 
         struct JpegAmplitude
         {
+            static SIMD_INLINE void ClearAc(short* data)
+            {
+                memset(data, 0, 64 * sizeof(data[0]));
+            }
+
+            static SIMD_INLINE void StoreDc(short* data, int dc)
+            {
+                data[0] = (short)dc;
+            }
+
             static SIMD_INLINE int Extend(int value, int sign, int bits)
             {
                 static const int bias[16] = { 0, -1, -3, -7, -15, -31, -63, -127, -255, -511, -1023, -2047, -4095, -8191, -16383, -32767 };
@@ -301,11 +311,11 @@ namespace Simd
             int t = JpegHuffmanDecode(j, hdc);
             if (t < 0)
                 return JpegLoadError("bad huffman code", "Corrupt JPEG");
-            memset(data, 0, 64 * sizeof(data[0]));
+            A::ClearAc(data);
             int diff = t ? JpegExtendReceive<A>(j, t) : 0;
             int dc = j->img_comp[b].dc_pred + diff;
             j->img_comp[b].dc_pred = dc;
-            data[0] = (short)(dc * dequant[0]);
+            A::StoreDc(data, dc * dequant[0]);
             // Keep the fast AC loop local. Synchronize only for refills and general Huffman codes.
             uint64_t buffer = j->code_buffer;
             int left = j->code_bits;

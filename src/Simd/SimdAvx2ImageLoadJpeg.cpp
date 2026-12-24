@@ -567,6 +567,20 @@ namespace Simd
 
         struct JpegAmplitude
         {
+            static SIMD_INLINE void ClearAc(short* data)
+            {
+                // StoreDc clears coefficients 1..15 together with the DC store.
+                for (int i = 16; i < 64; i += 16)
+                    _mm256_storeu_si256((__m256i*)(data + i), _mm256_setzero_si256());
+            }
+
+            static SIMD_INLINE void StoreDc(short* data, int dc)
+            {
+                // Keep the sign bit of DC without sign-extending it into the first AC coefficient.
+                __m128i value = _mm_cvtsi32_si128(uint16_t(dc));
+                _mm256_storeu_si256((__m256i*)data, _mm256_zextsi128_si256(value));
+            }
+
             static SIMD_INLINE int Extend(int value, int sign, int bits)
             {
                 // A zero leading bit requires subtracting (1 << bits) - 1.
