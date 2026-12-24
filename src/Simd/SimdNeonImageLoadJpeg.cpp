@@ -216,8 +216,11 @@ namespace Simd
             b = zip.val[1];
         }
 
-        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride, int)
+        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride, int last)
         {
+            if (last == 0)
+                return JpegIdctStoreDc(src[0], dst, stride);
+
             JpegIdctRotConst rot;
             rot.rot00 = JpegIdctSetInt16(Base::JpegIdctK00, Base::JpegIdctK00 + Base::JpegIdctK01);
             rot.rot01 = JpegIdctSetInt16(Base::JpegIdctK00 + Base::JpegIdctK02, Base::JpegIdctK00);
@@ -239,7 +242,7 @@ namespace Simd
             int16x8_t row7 = Load<true>(src + 7 * 8);
             if (JpegIdctAcRowsZero(row1, row2, row3, row4, row5, row6, row7))
             {
-                if (JpegIdctRowZero(vsetq_lane_s16(0, row0, 0)))
+                if (last < 0 && JpegIdctRowZero(vsetq_lane_s16(0, row0, 0)))
                     return JpegIdctStoreDc(src[0], dst, stride);
                 JpegIdctFirstPassDc(row0, row1, row2, row3, row4, row5, row6, row7);
             }
@@ -440,8 +443,15 @@ namespace Simd
             JpegIdctInterleave16(b6, b7);
         }
 
-        static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride, int)
+        static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride, int acMask)
         {
+            if (acMask >= 0 && acMask != 3)
+            {
+                JpegIdctBlock(src, dst, stride, (acMask & 1) ? 63 : 0);
+                JpegIdctBlock(src + 64, dst + 8, stride, (acMask & 2) ? 63 : 0);
+                return;
+            }
+
             JpegIdctRotConst rot;
             int32x4_t bias0, bias1;
             JpegIdctLoadConstants(rot, bias0, bias1);
@@ -452,7 +462,7 @@ namespace Simd
             JpegIdctLoadRows(src + 1 * 64, b0, b1, b2, b3, b4, b5, b6, b7);
             bool aDc = JpegIdctAcRowsZero(a1, a2, a3, a4, a5, a6, a7);
             bool bDc = JpegIdctAcRowsZero(b1, b2, b3, b4, b5, b6, b7);
-            if (aDc && bDc && JpegIdctRowZero(vsetq_lane_s16(0, vorrq_s16(a0, b0), 0)))
+            if (acMask < 0 && aDc && bDc && JpegIdctRowZero(vsetq_lane_s16(0, vorrq_s16(a0, b0), 0)))
             {
                 JpegIdctStoreDc(src[0], dst, stride);
                 JpegIdctStoreDc(src[64], dst + 8, stride);
