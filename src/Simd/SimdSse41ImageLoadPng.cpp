@@ -21,7 +21,7 @@
 * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 * SOFTWARE.
 */
-#include "Simd/SimdImageLoad.h"
+#include "Simd/SimdImageLoadPng.h"
 #include "Simd/SimdImageSavePng.h"
 #include "Simd/SimdArray.h"
 #include "Simd/SimdCpu.h"
@@ -128,24 +128,6 @@ namespace Simd
             return _mm_srli_si128(K_INV_ZERO, 16 - n);
         }
 
-        SIMD_INLINE __m128i Average(__m128i a, __m128i b)
-        {
-            return _mm_sub_epi8(_mm_avg_epu8(a, b), _mm_and_si128(_mm_xor_si128(a, b), K8_01));
-        }
-
-        SIMD_INLINE __m128i Paeth16(__m128i a, __m128i b, __m128i c)
-        {
-            __m128i pa = _mm_sub_epi16(b, c);
-            __m128i pb = _mm_sub_epi16(a, c);
-            __m128i pc = _mm_add_epi16(pa, pb);
-            pa = _mm_abs_epi16(pa);
-            pb = _mm_abs_epi16(pb);
-            pc = _mm_abs_epi16(pc);
-            __m128i mbc = _mm_or_si128(_mm_cmpgt_epi16(pa, pb), _mm_cmpgt_epi16(pa, pc));
-            __m128i mc = _mm_cmpgt_epi16(pb, pc);
-            return _mm_blendv_epi8(a, _mm_blendv_epi8(b, c, mc), mbc);
-        }
-
         template<int n> SIMD_INLINE __m128i SubVector(__m128i curr, __m128i& carry)
         {
             enum { step = n * (16 / n) };
@@ -167,9 +149,8 @@ namespace Simd
         {
             static SIMD_INLINE void Run(__m128i curr, __m128i prev, __m128i& left, __m128i& dst)
             {
-                __m128i pix = _mm_and_si128(_mm_add_epi8(_mm_srli_si128(curr, shift), Average(_mm_srli_si128(prev, shift), left)), FirstN<n>());
-                dst = _mm_or_si128(dst, _mm_slli_si128(pix, shift));
-                left = pix;
+                left = _mm_sub_epi8(_mm_avg_epu8(left, _mm_srli_si128(prev, shift)), _mm_srli_si128(curr, shift));
+                dst = _mm_or_si128(dst, _mm_slli_si128(_mm_and_si128(left, FirstN<n>()), shift));
                 RunAvg<n, shift + n, step>::Run(curr, prev, left, dst);
             }
         };
@@ -178,34 +159,16 @@ namespace Simd
         {
             enum { step = n * (16 / n) };
             __m128i dst = _mm_setzero_si128();
-            RunAvg<n, 0, step>::Run(curr, prev, left, dst);
-            return dst;
-        }
-
-        // Byte predictor. Ties prefer a, then b, then c. pa = |b - c| does not depend on a.
-        SIMD_INLINE int PaethPred(int a, int b, int c)
-        {
-            int db = b - c;
-            int da = a - c;
-            int pa = db < 0 ? -db : db;
-            int pb = da < 0 ? -da : da;
-            int pc = db + da;
-            pc = pc < 0 ? -pc : pc;
-            int pred = a;
-            if (pb < pa)
-            {
-                pa = pb;
-                pred = b;
-            }
-            if (pc < pa)
-                pred = c;
-            return pred;
+            // Keep the carry inverted so pavgb rounds down after inversion.
+            RunAvg<n, 0, step>::Run(curr, _mm_xor_si128(prev, K_INV_ZERO), left, dst);
+            return _mm_xor_si128(dst, K_INV_ZERO);
         }
 
         // paddb wraps each byte. The carried predictor stays unpacked, so the 0x00FF mask is not on that chain.
         SIMD_INLINE __m128i PaethAdd(__m128i b, __m128i d, __m128i& a, __m128i& c)
         {
-            a = _mm_add_epi8(d, Paeth16(a, b, c));
+            __m128i threshold = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
+            a = PaethReconstruct(a, b, _mm_add_epi8(c, d), threshold, d);
             c = b;
             return a;
         }
@@ -305,7 +268,7 @@ namespace Simd
         {
             enum { step = n * (16 / n) };
             int size = width * n, i = 0;
-            __m128i left = _mm_setzero_si128();
+            __m128i left = K_INV_ZERO;
             for (; i + 16 <= size; i += step)
             {
                 __m128i cv = _mm_loadu_si128((__m128i*)(curr + i));
@@ -331,7 +294,7 @@ namespace Simd
             for (int i = 0; i < width; ++i)
             {
                 int b = prev[i];
-                a = (uint8_t)(curr[i] + PaethPred(a, b, c));
+                a = (uint8_t)(curr[i] + Base::PngPaeth(a, b, c));
                 dst[i] = (uint8_t)a;
                 c = b;
             }
@@ -345,8 +308,8 @@ namespace Simd
                 int i = x * 2;
                 int b0 = prev[i];
                 int b1 = prev[i + 1];
-                a0 = (uint8_t)(curr[i] + PaethPred(a0, b0, c0));
-                a1 = (uint8_t)(curr[i + 1] + PaethPred(a1, b1, c1));
+                a0 = (uint8_t)(curr[i] + Base::PngPaeth(a0, b0, c0));
+                a1 = (uint8_t)(curr[i + 1] + Base::PngPaeth(a1, b1, c1));
                 dst[i] = (uint8_t)a0;
                 dst[i + 1] = (uint8_t)a1;
                 c0 = b0;
@@ -372,7 +335,17 @@ namespace Simd
         {
             __m128i a = _mm_setzero_si128();
             __m128i c = _mm_setzero_si128();
-            for (int x = 0; x < width; ++x)
+            const __m128i pack = SIMD_MM_SETR_EPI8(0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, -1, -1, -1, -1);
+            int x = 0;
+            for (; x + 6 <= width; x += 4)
+            {
+                int i = x * 3;
+                __m128i f = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)(curr + i)), K8_SHUF_RGB_TO_RGBA);
+                __m128i b = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)(prev + i)), K8_SHUF_RGB_TO_RGBA);
+                __m128i rgb = _mm_shuffle_epi8(Paeth4(f, b, a, c), pack);
+                memcpy(dst + i, &rgb, 12);
+            }
+            for (; x < width; ++x)
             {
                 int i = x * 3;
                 __m128i b = Load3(prev + i);
@@ -406,10 +379,10 @@ namespace Simd
             if (i == 0)
             {
                 for (; i < 6 && i < size; ++i)
-                    dst[i] = (uint8_t)(curr[i] + PaethPred(0, prev[i], 0));
+                    dst[i] = (uint8_t)(curr[i] + Base::PngPaeth(0, prev[i], 0));
             }
             for (; i < size; ++i)
-                dst[i] = (uint8_t)(curr[i] + PaethPred(dst[i - 6], prev[i], prev[i - 6]));
+                dst[i] = (uint8_t)(curr[i] + Base::PngPaeth(dst[i - 6], prev[i], prev[i - 6]));
         }
 
         // Gray expanded to gray+alpha. Alpha is not a filter input of the gray byte, so it is stored as 0xFF.
@@ -419,7 +392,7 @@ namespace Simd
             for (int x = 0; x < width; ++x)
             {
                 int b = prev[2 * x];
-                a = (uint8_t)(curr[x] + PaethPred(a, b, c));
+                a = (uint8_t)(curr[x] + Base::PngPaeth(a, b, c));
                 dst[2 * x] = (uint8_t)a;
                 dst[2 * x + 1] = 0xFF;
                 c = b;
@@ -441,10 +414,10 @@ namespace Simd
             if (i == 0)
             {
                 for (; i < n && i < size; ++i)
-                    dst[i] = (uint8_t)(curr[i] + PaethPred(0, prev[i], 0));
+                    dst[i] = (uint8_t)(curr[i] + Base::PngPaeth(0, prev[i], 0));
             }
             for (; i < size; ++i)
-                dst[i] = (uint8_t)(curr[i] + PaethPred(dst[i - n], prev[i], prev[i - n]));
+                dst[i] = (uint8_t)(curr[i] + Base::PngPaeth(dst[i - n], prev[i], prev[i - n]));
         }
 
         static void ScalarLine(int op, const uint8_t* curr, const uint8_t* prev, int x, int width, int srcN, int dstN, uint8_t* dst)
@@ -526,7 +499,7 @@ namespace Simd
             const int group = kind == 0 ? 8 : 4;
             const bool readPrev = (op == PngUp || op == PngAvg || op == PngPaeth);
             int x = 0;
-            __m128i a = _mm_setzero_si128();
+            __m128i a = (op == PngAvg || op == PngAvg0) ? K_INV_ZERO : K_ZERO;
             __m128i c = _mm_setzero_si128();
             for (; x + group <= width; x += group)
             {
@@ -630,6 +603,7 @@ namespace Simd
             {
                 switch (srcN)
                 {
+                case 1: Base::DecodeAvg1<true>(curr, prev, width, dst); break;
                 case 2: DecodeAvgRow<2, true>(curr, prev, width, dst); break;
                 case 3: DecodeAvgRow<3, true>(curr, prev, width, dst); break;
                 case 4: DecodeAvgRow<4, true>(curr, prev, width, dst); break;
@@ -667,9 +641,9 @@ namespace Simd
                 case 8: DecodePaethRow<8>(curr, prev, width, dst); break;
                 default:
                     for (int i = 0; i < srcN; ++i)
-                        dst[i] = (uint8_t)(curr[i] + PaethPred(0, prev[i], 0));
+                        dst[i] = (uint8_t)(curr[i] + Base::PngPaeth(0, prev[i], 0));
                     for (int i = srcN, n = srcN * width; i < n; ++i)
-                        dst[i] = (uint8_t)(curr[i] + PaethPred(dst[i - dstN], prev[i], prev[i - dstN]));
+                        dst[i] = (uint8_t)(curr[i] + Base::PngPaeth(dst[i - dstN], prev[i], prev[i - dstN]));
                     break;
                 }
             }
@@ -689,6 +663,7 @@ namespace Simd
             {
                 switch (srcN)
                 {
+                case 1: Base::DecodeAvg1<false>(curr, prev, width, dst); break;
                 case 2: DecodeAvgRow<2, false>(curr, prev, width, dst); break;
                 case 3: DecodeAvgRow<3, false>(curr, prev, width, dst); break;
                 case 4: DecodeAvgRow<4, false>(curr, prev, width, dst); break;

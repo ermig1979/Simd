@@ -689,6 +689,9 @@
     <ClInclude Include="..\..\src\Simd\SimdImageLoad.h">
       <Filter>Inc</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Simd\SimdImageLoadPng.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdImageSaveJpeg.h">
       <Filter>Inc</Filter>
     </ClInclude>

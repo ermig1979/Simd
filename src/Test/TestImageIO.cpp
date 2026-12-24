@@ -850,9 +850,126 @@ namespace Test
         return result;
     }
 
+    static bool PngHuffmanAutoTest(const FuncLM& loader)
+    {
+        // Z_HUFFMAN_ONLY, Z_SYNC_FLUSH, then a fixed block. The stored block realigns the input.
+        static const uint8_t png[] = {
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x89, 0x00, 0x00, 0x00, 0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0xCF, 0xAC, 0xD2,
+            0xA0, 0x00, 0x00, 0x00, 0x31, 0x49, 0x44, 0x41, 0x54, 0x78, 0x01, 0x04, 0xC1, 0x81, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x10, 0xFF, 0xD5, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0xFF, 0xFF, 0x63, 0x60, 0x64, 0x62, 0x66,
+            0x61, 0x65, 0x63, 0xE7, 0x00, 0x00, 0x01, 0x02, 0x00, 0x25, 0xE6, 0xFB, 0x42, 0x58, 0x00, 0x00,
+            0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82
+        };
+        size_t stride = 0, width = 0, height = 0;
+        SimdPixelFormatType format = SimdPixelFormatGray8;
+        uint8_t* pixels = loader.func(png, sizeof(png), &stride, &width, &height, &format);
+        bool ok = pixels && width == 137 && height == 1 && format == SimdPixelFormatGray8;
+        for (size_t i = 0; ok && i < width; ++i)
+            ok = pixels[i] == (i < 128 ? 0 : i - 128);
+        SimdFree(pixels);
+        if (!ok)
+            TEST_LOG_SS(Error, loader.desc << " PNG Huffman block transition failed.");
+        return ok;
+    }
+
+    static bool PngFiltersAutoTest(const FuncLM& loader)
+    {
+        // Two Average rows, then three Paeth rows. The last two repeat a row and change only its last byte.
+        static const uint8_t png[] = {
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00, 0x05, 0x08, 0x02, 0x00, 0x00, 0x00, 0x95, 0x5C, 0x16,
+            0x68, 0x00, 0x00, 0x00, 0x3C, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x66, 0x30, 0xCD, 0x9A,
+            0xBF, 0xEB, 0xCA, 0x7B, 0xCE, 0x25, 0x0F, 0xFF, 0x88, 0x0D, 0x51, 0x06, 0xB3, 0xAA, 0x43, 0x54,
+            0x52, 0xD2, 0xA3, 0x47, 0x8F, 0x92, 0xBE, 0x7C, 0xF9, 0x32, 0x44, 0x19, 0x2C, 0xAA, 0x10, 0x30,
+            0x5F, 0xF5, 0xF9, 0xF3, 0xE7, 0x43, 0x94, 0xC1, 0xC2, 0x30, 0xF4, 0xC1, 0x30, 0xF0, 0x03, 0x23,
+            0x00, 0xBA, 0x98, 0x5F, 0x77, 0x48, 0x25, 0x5B, 0x69, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
+            0x44, 0xAE, 0x42, 0x60, 0x82
+        };
+        for (View::Format format : { View::Rgb24, View::Rgba32 })
+        {
+            SimdPixelFormatType dst = (SimdPixelFormatType)format;
+            size_t stride = 0, width = 0, height = 0, channels = format == View::Rgb24 ? 3 : 4;
+            uint8_t* pixels = loader.func(png, sizeof(png), &stride, &width, &height, &dst);
+            bool ok = pixels && width == 65 && height == 5 && dst == (SimdPixelFormatType)format;
+            for (size_t y = 0; ok && y < height; ++y)
+            {
+                const uint8_t* row = pixels + y * stride;
+                for (size_t x = 0; ok && x < width; ++x)
+                {
+                    for (size_t c = 0; ok && c < 3; ++c)
+                    {
+                        size_t i = x * 3 + c;
+                        uint8_t value = uint8_t((i % 9) * 53 + (y < 2 ? y : 2) * 37 + (y == 4 && i == 194));
+                        ok = row[x * channels + c] == value;
+                    }
+                    if (channels == 4 && row[x * channels + 3] != 255)
+                        ok = false;
+                }
+            }
+            SimdFree(pixels);
+            if (!ok)
+            {
+                TEST_LOG_SS(Error, loader.desc << " PNG Average or Paeth failed for " << ToString(format));
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static bool PngRowsAutoTest(const FuncLM& loader)
+    {
+        const size_t widths[] = { 1, 2, 15, 16, 17, 31, 32, 33, 63, 64, 65, 257 };
+        const View::Format formats[] = { View::Gray8, View::Rgb24, View::Rgba32 };
+        for (size_t width : widths)
+        {
+            for (View::Format format : formats)
+            {
+                View src(width, 3, format);
+                size_t row = width * src.PixelSize();
+                for (size_t y = 0; y < src.height; ++y)
+                {
+                    uint8_t* line = src.data + y * src.stride;
+                    for (size_t x = 0; x < row; ++x)
+                        line[x] = uint8_t((x % 6) * 37 + y * 13);
+                    if (format == View::Rgb24)
+                        line[0] = 0, line[1] = 255, line[2] = 0;
+                }
+                size_t size = 0;
+                uint8_t* png = SimdImageSaveToMemory(src.data, src.stride, width, src.height,
+                    (SimdPixelFormatType)format, SimdImageFilePng, 100, &size);
+                if (!png)
+                    return false;
+                size_t stride = 0, w = 0, h = 0;
+                SimdPixelFormatType dst = (SimdPixelFormatType)format;
+                uint8_t* pixels = loader.func(png, size, &stride, &w, &h, &dst);
+                bool ok = pixels && w == width && h == src.height && dst == (SimdPixelFormatType)format;
+                for (size_t y = 0; ok && y < h; ++y)
+                    ok = memcmp(pixels + y * stride, src.data + y * src.stride, row) == 0;
+                SimdFree(pixels);
+                if (ok && format == View::Rgb24)
+                {
+                    dst = SimdPixelFormatGray8;
+                    pixels = loader.func(png, size, &stride, &w, &h, &dst);
+                    ok = pixels && pixels[0] == 150;
+                    SimdFree(pixels);
+                }
+                SimdFree(png);
+                if (!ok)
+                {
+                    TEST_LOG_SS(Error, loader.desc << " PNG round trip failed for " << width << "x3 " << ToString(format));
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     bool ImageLoadFromMemoryAutoTest(const FuncLM& f1, const FuncLM& f2, const Options & options)
     {
         bool result = true;
+        result = result && PngHuffmanAutoTest(f1) && PngFiltersAutoTest(f1) && PngRowsAutoTest(f1);
         result = result && JpegBitBufferAutoTest(f1);
         result = result && JpegSparseIdctAutoTest(f1, 1) && JpegSparseIdctAutoTest(f1, 9);
         result = result && JpegAcPairAutoTest(f1);

@@ -21,7 +21,7 @@
 * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 * SOFTWARE.
 */
-#include "Simd/SimdImageLoad.h"
+#include "Simd/SimdImageLoadPng.h"
 #include "Simd/SimdImageSavePng.h"
 #include "Simd/SimdArray.h"
 #include "Simd/SimdCpu.h"
@@ -66,7 +66,6 @@ namespace Simd
         const __m128i K8_SHUF_RGB_TO_RGBA = SIMD_MM_SETR_EPI8(0, 1, 2, -1, 3, 4, 5, -1, 6, 7, 8, -1, 9, 10, 11, -1);
         const __m128i K8_PACK3 = SIMD_MM_SETR_EPI8(0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, -1, -1, -1, -1);
         const __m128i K16_MADD_3C = SIMD_MM_SET1_EPI16(0xFF03);
-        const __m128i K8_7F = SIMD_MM_SET1_EPI8(0x7F);
         const __m128i K8_SHUF_RGB1 = SIMD_MM_SETR_EPI8(0, 1, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
         const __m128i K32_FF000000_128 = SIMD_MM_SET1_EPI32(0xFF000000);
         const __m128i K32_FFFF0000_128 = SIMD_MM_SET1_EPI32(0xFFFF0000);
@@ -406,36 +405,6 @@ namespace Simd
         }
 
 
-        // d = 3*c - b does not depend on a. The reconstructed pixel is the next a, so the last blend is the carry.
-        SIMD_INLINE __m128i PaethReconstruct(__m128i a, __m128i b, __m128i diag, __m128i d, __m128i filt)
-        {
-            __m128i lo = _mm_min_epi16(a, b);
-            __m128i hi = _mm_max_epi16(a, b);
-            __m128i thr = _mm_sub_epi16(d, a);
-            __m128i mid = _mm_blendv_epi8(_mm_add_epi8(lo, filt), diag, _mm_cmpgt_epi16(hi, thr));
-            return _mm_blendv_epi8(_mm_add_epi8(hi, filt), mid, _mm_cmpgt_epi16(thr, lo));
-        }
-
-        // Byte predictor. Ties prefer a, then b, then c. pa = |b - c| does not depend on a.
-        SIMD_INLINE int PaethPred(int a, int b, int c)
-        {
-            int db = b - c;
-            int da = a - c;
-            int pa = db < 0 ? -db : db;
-            int pb = da < 0 ? -da : da;
-            int pc = db + da;
-            pc = pc < 0 ? -pc : pc;
-            int pred = a;
-            if (pb < pa)
-            {
-                pa = pb;
-                pred = b;
-            }
-            if (pc < pa)
-                pred = c;
-            return pred;
-        }
-
         // Four 4-byte pixels. The left pixel is four channels, so the blend stays in an xmm.
         SIMD_INLINE __m128i PaethRun4(__m128i above, __m128i filtered, __m128i& a, __m128i prevTail)
         {
@@ -449,10 +418,10 @@ namespace Simd
             __m128i g1 = _mm_cvtepu8_epi16(_mm_srli_si128(diagonal, 8));
             __m128i f0 = _mm_cvtepu8_epi16(filtered);
             __m128i f1 = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 8));
-            __m128i p0 = PaethReconstruct(a, b0, g0, d0, f0);
-            __m128i p1 = PaethReconstruct(p0, _mm_srli_si128(b0, 8), _mm_srli_si128(g0, 8), _mm_srli_si128(d0, 8), _mm_srli_si128(f0, 8));
-            __m128i p2 = PaethReconstruct(p1, b1, g1, d1, f1);
-            a = PaethReconstruct(p2, _mm_srli_si128(b1, 8), _mm_srli_si128(g1, 8), _mm_srli_si128(d1, 8), _mm_srli_si128(f1, 8));
+            __m128i p0 = Sse41::PaethReconstruct(a, b0, g0, d0, f0);
+            __m128i p1 = Sse41::PaethReconstruct(p0, _mm_srli_si128(b0, 8), _mm_srli_si128(g0, 8), _mm_srli_si128(d0, 8), _mm_srli_si128(f0, 8));
+            __m128i p2 = Sse41::PaethReconstruct(p1, b1, g1, d1, f1);
+            a = Sse41::PaethReconstruct(p2, _mm_srli_si128(b1, 8), _mm_srli_si128(g1, 8), _mm_srli_si128(d1, 8), _mm_srli_si128(f1, 8));
             return _mm_packus_epi16(_mm_unpacklo_epi64(p0, p1), _mm_unpacklo_epi64(p2, a));
         }
 
@@ -468,8 +437,8 @@ namespace Simd
             __m128i g1 = _mm_cvtepu8_epi16(_mm_srli_si128(diagonal, 8));
             __m128i f0 = _mm_cvtepu8_epi16(filtered);
             __m128i f1 = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 8));
-            __m128i p0 = PaethReconstruct(a, b0, g0, d0, f0);
-            a = PaethReconstruct(p0, b1, g1, d1, f1);
+            __m128i p0 = Sse41::PaethReconstruct(a, b0, g0, d0, f0);
+            a = Sse41::PaethReconstruct(p0, b1, g1, d1, f1);
             return _mm_packus_epi16(p0, a);
         }
 
@@ -487,7 +456,7 @@ namespace Simd
             for (int i = 0; i < width; ++i)
             {
                 int b = prev[i];
-                a = (uint8_t)(curr[i] + PaethPred(a, b, c));
+                a = (uint8_t)(curr[i] + Base::PngPaeth(a, b, c));
                 dst[i] = (uint8_t)a;
                 c = b;
             }
@@ -501,8 +470,8 @@ namespace Simd
                 int i = x * 2;
                 int b0 = prev[i];
                 int b1 = prev[i + 1];
-                a0 = (uint8_t)(curr[i] + PaethPred(a0, b0, c0));
-                a1 = (uint8_t)(curr[i + 1] + PaethPred(a1, b1, c1));
+                a0 = (uint8_t)(curr[i] + Base::PngPaeth(a0, b0, c0));
+                a1 = (uint8_t)(curr[i + 1] + Base::PngPaeth(a1, b1, c1));
                 dst[i] = (uint8_t)a0;
                 dst[i + 1] = (uint8_t)a1;
                 c0 = b0;
@@ -522,22 +491,22 @@ namespace Simd
                 __m128i b = _mm_cvtepu8_epi16(above);
                 __m128i f = _mm_cvtepu8_epi16(filtered);
                 __m128i d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
-                __m128i p0 = PaethReconstruct(a, b, _mm_add_epi8(c, f), d, f);
+                __m128i p0 = Sse41::PaethReconstruct(a, b, _mm_add_epi8(c, f), d, f);
                 c = b;
                 b = _mm_cvtepu8_epi16(_mm_srli_si128(above, 3));
                 f = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 3));
                 d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
-                __m128i p1 = PaethReconstruct(p0, b, _mm_add_epi8(c, f), d, f);
+                __m128i p1 = Sse41::PaethReconstruct(p0, b, _mm_add_epi8(c, f), d, f);
                 c = b;
                 b = _mm_cvtepu8_epi16(_mm_srli_si128(above, 6));
                 f = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 6));
                 d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
-                __m128i p2 = PaethReconstruct(p1, b, _mm_add_epi8(c, f), d, f);
+                __m128i p2 = Sse41::PaethReconstruct(p1, b, _mm_add_epi8(c, f), d, f);
                 c = b;
                 b = _mm_cvtepu8_epi16(_mm_srli_si128(above, 9));
                 f = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 9));
                 d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
-                a = PaethReconstruct(p2, b, _mm_add_epi8(c, f), d, f);
+                a = Sse41::PaethReconstruct(p2, b, _mm_add_epi8(c, f), d, f);
                 c = b;
                 __m128i packed = _mm_shuffle_epi8(_mm_packus_epi16(_mm_unpacklo_epi64(p0, p1), _mm_unpacklo_epi64(p2, a)), K8_PACK3);
                 _mm_storel_epi64((__m128i*)(dst + i), packed);
@@ -575,13 +544,13 @@ namespace Simd
                 __m128i b = _mm_cvtepu8_epi16(above);
                 __m128i f = _mm_cvtepu8_epi16(filtered);
                 __m128i d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
-                a = PaethReconstruct(a, b, _mm_add_epi8(c, f), d, f);
+                a = Sse41::PaethReconstruct(a, b, _mm_add_epi8(c, f), d, f);
                 Store6(a, dst + i);
                 c = b;
                 b = _mm_cvtepu8_epi16(_mm_srli_si128(above, 6));
                 f = _mm_cvtepu8_epi16(_mm_srli_si128(filtered, 6));
                 d = _mm_sub_epi16(_mm_add_epi16(c, _mm_add_epi16(c, c)), b);
-                a = PaethReconstruct(a, b, _mm_add_epi8(c, f), d, f);
+                a = Sse41::PaethReconstruct(a, b, _mm_add_epi8(c, f), d, f);
                 Store6(a, dst + i + 6);
                 c = b;
             }
@@ -611,7 +580,7 @@ namespace Simd
             for (int x = 0; x < width; ++x)
             {
                 int b = prev[2 * x];
-                a = (uint8_t)(curr[x] + PaethPred(a, b, c));
+                a = (uint8_t)(curr[x] + Base::PngPaeth(a, b, c));
                 dst[2 * x] = (uint8_t)a;
                 dst[2 * x + 1] = 0xFF;
                 c = b;
@@ -684,19 +653,12 @@ namespace Simd
                 ScalarLine(PngPaeth, curr, prev, 0, width, srcN, dstN, dst);
         }
 
-        // floor((left + above) / 2) + filt, per byte. The filtered-byte add overlaps the round-down
-        // correction, so the next pixel is three dependent ops away. Upper bytes are not part of the carry.
-        SIMD_INLINE __m128i AvgAdd(__m128i left, __m128i above, __m128i filt)
+        // Keep the carry inverted: 255 - floor((a + b) / 2) = avg(255 - a, 255 - b).
+        // Only the rounded average and subtraction depend on the preceding pixel.
+        SIMD_INLINE __m128i AvgAdd(__m128i& inverted, __m128i above, __m128i filt)
         {
-            return _mm_sub_epi8(_mm_add_epi8(filt, _mm_avg_epu8(left, above)),
-                _mm_and_si128(_mm_xor_si128(left, above), Sse41::K8_01));
-        }
-
-        // First row of Average: above is zero, so the predictor is left >> 1. srli_epi16 pulls in the
-        // next byte's low bit; 0x7F in every byte drops it, which is a byte shift.
-        SIMD_INLINE __m128i HalfAdd(__m128i left, __m128i filt)
-        {
-            return _mm_add_epi8(filt, _mm_and_si128(_mm_srli_epi16(left, 1), K8_7F));
+            inverted = _mm_sub_epi8(_mm_avg_epu8(inverted, _mm_xor_si128(above, Sse41::K_INV_ZERO)), filt);
+            return _mm_xor_si128(inverted, Sse41::K_INV_ZERO);
         }
 
         template<int n> SIMD_INLINE __m128i LoadPixel(const uint8_t* p);
@@ -737,12 +699,11 @@ namespace Simd
         template<int n, bool usePrev> void DecodeAvgExact(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
         {
             int size = width * n, i = 0;
-            __m128i left = _mm_setzero_si128();
+            __m128i inverted = Sse41::K_INV_ZERO;
             for (; i < size; i += n)
             {
                 __m128i filt = LoadPixel<n>(curr + i);
-                __m128i pix = usePrev ? AvgAdd(left, LoadPixel<n>(prev + i), filt) : HalfAdd(left, filt);
-                left = pix;
+                __m128i pix = AvgAdd(inverted, usePrev ? LoadPixel<n>(prev + i) : _mm_setzero_si128(), filt);
                 StorePixel<n>(pix, dst + i);
             }
         }
@@ -766,12 +727,11 @@ namespace Simd
         template<bool usePrev> void DecodeAvg3(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
         {
             int size = width * 3, i = 0;
-            __m128i left = _mm_setzero_si128();
+            __m128i inverted = Sse41::K_INV_ZERO;
             for (; i + 4 <= size; i += 3)
             {
                 __m128i filt = _mm_cvtsi32_si128(*(const uint32_t*)(curr + i));
-                __m128i pix = usePrev ? AvgAdd(left, _mm_cvtsi32_si128(*(const uint32_t*)(prev + i)), filt) : HalfAdd(left, filt);
-                left = pix;
+                __m128i pix = AvgAdd(inverted, usePrev ? _mm_cvtsi32_si128(*(const uint32_t*)(prev + i)) : _mm_setzero_si128(), filt);
                 *(uint16_t*)(dst + i) = (uint16_t)_mm_cvtsi128_si32(pix);
                 dst[i + 2] = (uint8_t)_mm_extract_epi8(pix, 2);
             }
@@ -782,49 +742,25 @@ namespace Simd
         template<bool usePrev> void DecodeAvg6(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
         {
             int size = width * 6, i = 0;
-            __m128i left = _mm_setzero_si128();
+            __m128i inverted = Sse41::K_INV_ZERO;
             for (; i + 8 <= size; i += 6)
             {
                 __m128i filt = _mm_loadl_epi64((const __m128i*)(curr + i));
-                __m128i pix = usePrev ? AvgAdd(left, _mm_loadl_epi64((const __m128i*)(prev + i)), filt) : HalfAdd(left, filt);
-                left = pix;
+                __m128i pix = AvgAdd(inverted, usePrev ? _mm_loadl_epi64((const __m128i*)(prev + i)) : _mm_setzero_si128(), filt);
                 *(uint32_t*)(dst + i) = (uint32_t)_mm_cvtsi128_si32(pix);
                 *(uint16_t*)(dst + i + 4) = (uint16_t)_mm_extract_epi16(pix, 2);
             }
             AvgTail<usePrev>(curr, prev, 6, i, size, dst);
         }
 
-        // Gray stays in a register. Reading the stored byte back adds a store-forward to every pixel.
-        template<bool usePrev> void DecodeAvg1(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
-        {
-            int a = 0;
-            if (usePrev)
-            {
-                for (int i = 0; i < width; ++i)
-                {
-                    a = (uint8_t)(curr[i] + ((a + prev[i]) >> 1));
-                    dst[i] = (uint8_t)a;
-                }
-            }
-            else
-            {
-                for (int i = 0; i < width; ++i)
-                {
-                    a = (uint8_t)(curr[i] + (a >> 1));
-                    dst[i] = (uint8_t)a;
-                }
-            }
-        }
-
         // 8-bit gray -> gray+alpha. The source byte is the low byte; the stored alpha is 0xFF.
         template<bool usePrev> void DecodeAvgExpand1to2(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
         {
-            __m128i left = _mm_setzero_si128();
+            __m128i inverted = Sse41::K_INV_ZERO;
             for (int x = 0; x < width; ++x)
             {
                 __m128i filt = _mm_cvtsi32_si128(curr[x]);
-                __m128i pix = usePrev ? AvgAdd(left, _mm_cvtsi32_si128(*(const uint16_t*)(prev + x * 2)), filt) : HalfAdd(left, filt);
-                left = pix;
+                __m128i pix = AvgAdd(inverted, usePrev ? _mm_cvtsi32_si128(*(const uint16_t*)(prev + x * 2)) : _mm_setzero_si128(), filt);
                 *(uint16_t*)(dst + x * 2) = (uint16_t)(_mm_cvtsi128_si32(pix) | 0xFF00);
             }
         }
@@ -833,12 +769,11 @@ namespace Simd
         template<bool usePrev> void DecodeAvgExpand3to4(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
         {
             int x = 0;
-            __m128i left = _mm_setzero_si128();
+            __m128i inverted = Sse41::K_INV_ZERO;
             for (; x + 1 < width; ++x)
             {
                 __m128i filt = _mm_shuffle_epi8(_mm_cvtsi32_si128(*(const uint32_t*)(curr + x * 3)), K8_SHUF_RGB1);
-                __m128i pix = usePrev ? AvgAdd(left, _mm_cvtsi32_si128(*(const uint32_t*)(prev + x * 4)), filt) : HalfAdd(left, filt);
-                left = pix;
+                __m128i pix = AvgAdd(inverted, usePrev ? _mm_cvtsi32_si128(*(const uint32_t*)(prev + x * 4)) : _mm_setzero_si128(), filt);
                 *(uint32_t*)(dst + x * 4) = (uint32_t)_mm_cvtsi128_si32(pix) | 0xFF000000;
             }
             ScalarLine(usePrev ? PngAvg : PngAvg0, curr + x * 3, usePrev ? prev + x * 4 : NULL, x, width, 3, 4, dst + x * 4);
@@ -847,12 +782,11 @@ namespace Simd
         // 16-bit gray -> gray+alpha. A 2-byte load zero-extends, which is the filtered alpha of zero.
         template<bool usePrev> void DecodeAvgExpand2to4(const uint8_t* curr, const uint8_t* prev, int width, uint8_t* dst)
         {
-            __m128i left = _mm_setzero_si128();
+            __m128i inverted = Sse41::K_INV_ZERO;
             for (int x = 0; x < width; ++x)
             {
                 __m128i filt = _mm_cvtsi32_si128(*(const uint16_t*)(curr + x * 2));
-                __m128i pix = usePrev ? AvgAdd(left, _mm_cvtsi32_si128(*(const uint32_t*)(prev + x * 4)), filt) : HalfAdd(left, filt);
-                left = pix;
+                __m128i pix = AvgAdd(inverted, usePrev ? _mm_cvtsi32_si128(*(const uint32_t*)(prev + x * 4)) : _mm_setzero_si128(), filt);
                 *(uint32_t*)(dst + x * 4) = (uint32_t)_mm_cvtsi128_si32(pix) | 0xFFFF0000;
             }
         }
@@ -863,7 +797,7 @@ namespace Simd
             {
                 switch (srcN)
                 {
-                case 1: DecodeAvg1<true>(curr, prev, width, dst); break;
+                case 1: Base::DecodeAvg1<true>(curr, prev, width, dst); break;
                 case 2: DecodeAvgExact<2, true>(curr, prev, width, dst); break;
                 case 3: DecodeAvg3<true>(curr, prev, width, dst); break;
                 case 4: DecodeAvgExact<4, true>(curr, prev, width, dst); break;
@@ -893,7 +827,7 @@ namespace Simd
             {
                 switch (srcN)
                 {
-                case 1: DecodeAvg1<false>(curr, prev, width, dst); break;
+                case 1: Base::DecodeAvg1<false>(curr, prev, width, dst); break;
                 case 2: DecodeAvgExact<2, false>(curr, prev, width, dst); break;
                 case 3: DecodeAvg3<false>(curr, prev, width, dst); break;
                 case 4: DecodeAvgExact<4, false>(curr, prev, width, dst); break;
