@@ -216,7 +216,7 @@ namespace Simd
             b = zip.val[1];
         }
 
-        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride)
+        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride, int)
         {
             JpegIdctRotConst rot;
             rot.rot00 = JpegIdctSetInt16(Base::JpegIdctK00, Base::JpegIdctK00 + Base::JpegIdctK01);
@@ -440,7 +440,7 @@ namespace Simd
             JpegIdctInterleave16(b6, b7);
         }
 
-        static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride)
+        static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride, int)
         {
             JpegIdctRotConst rot;
             int32x4_t bias0, bias1;

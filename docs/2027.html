@@ -56,6 +56,7 @@
  <li>Base implementation of class ImageJpegLoader (IDCT handlers for 2 and 4 blocks 8x8).</li>
  <li>SSE4.1, AVX2, AVX-512BW, NEON optimizations of class ImageJpegLoader (IDCT of 2 and 4 blocks 8x8).</li>
  <li>ImageJpegLoader IDCT dispatch calls idctBlock, idctBlock2 and idctBlock4 only when the handler is set.</li>
+ <li>Fast EOB decoding and adaptive AC Huffman tables in Base, SSE4.1, AVX2 and AVX-512BW optimizations of DC-only block detection in ImageJpegLoader.</li>
 </ul>
 <h5>Removing</h5>
 <ul>
@@ -98,6 +99,7 @@
  <li>Tests for verifying functionality of SynetFloatBinaryOperation framework.</li>
  <li>Tests for NHWC grouped case of SynetDeconvolution32f framework.</li>
  <li>FP16 tests of SynetFloatScale framework.</li>
+ <li>Tests of ImageLoadFromMemory for JPEG images with mixed DC-only and AC blocks.</li>
 </ul>
 <h5>Bug fixing</h5>
 <ul>

@@ -176,12 +176,16 @@ namespace Simd
             return _mm512_or_si512(ac, _mm512_loadu_si512(src + 32));
         }
 
-        static void JpegIdctBlock4(const int16_t* src, uint8_t* dst, int stride)
+        static void JpegIdctBlock4(const int16_t* src, uint8_t* dst, int stride, int acMask)
         {
-            __m512i ac01 = _mm512_or_si512(JpegAcOr(src), JpegAcOr(src + 64));
-            __m512i ac23 = _mm512_or_si512(JpegAcOr(src + 128), JpegAcOr(src + 192));
-            __m512i ac = _mm512_or_si512(ac01, ac23);
-            if (!_mm512_test_epi16_mask(ac, ac))
+            if (acMask < 0)
+            {
+                __m512i ac01 = _mm512_or_si512(JpegAcOr(src), JpegAcOr(src + 64));
+                __m512i ac23 = _mm512_or_si512(JpegAcOr(src + 128), JpegAcOr(src + 192));
+                __m512i ac = _mm512_or_si512(ac01, ac23);
+                acMask = _mm512_test_epi16_mask(ac, ac);
+            }
+            if (!acMask)
             {
                 __m512i dc = _mm512_setr_epi32(src[0], src[0], src[0], src[0],
                     src[64], src[64], src[64], src[64], src[128], src[128], src[128], src[128],

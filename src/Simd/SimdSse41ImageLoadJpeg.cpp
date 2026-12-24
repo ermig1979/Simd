@@ -176,9 +176,9 @@ namespace Simd
                 _mm_storel_epi64((__m128i*)dst, pixels);
         }
 
-        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride)
+        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride, int acMask)
         {
-            if (JpegIdctIsDcOnly(src))
+            if (acMask == 0 || (acMask < 0 && JpegIdctIsDcOnly(src)))
             {
                 JpegIdctStoreDc(src, dst, stride);
                 return;
@@ -398,12 +398,14 @@ namespace Simd
             JpegIdctInterleave16(b6, b7);
         }
 
-        static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride)
+        void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride, int acMask)
         {
-            if (JpegIdctIsDcOnly(src) || JpegIdctIsDcOnly(src + 64))
+            if (acMask < 0)
+                acMask = int(!JpegIdctIsDcOnly(src)) | (int(!JpegIdctIsDcOnly(src + 64)) << 1);
+            if (acMask != 3)
             {
-                JpegIdctBlock(src, dst, stride);
-                JpegIdctBlock(src + 64, dst + 8, stride);
+                JpegIdctBlock(src, dst, stride, acMask & 1);
+                JpegIdctBlock(src + 64, dst + 8, stride, acMask >> 1);
                 return;
             }
             JpegIdctRotConst rot;

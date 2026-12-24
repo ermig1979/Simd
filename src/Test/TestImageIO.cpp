@@ -681,9 +681,44 @@ namespace Test
         return result;
     }
 
+    bool JpegBlockAutoTest(size_t width, size_t height, const FuncLM& loader)
+    {
+        View src(width, height, View::Gray8);
+        for (size_t y = 0; y < height; ++y)
+        {
+            for (size_t x = 0; x < width; ++x)
+            {
+                // Exercise all four pairs of flat and textured blocks.
+                size_t mask = (x / 16 + y / 8) & 3;
+                bool ac = (mask & (1 << ((x / 8) & 1))) != 0;
+                src.At<uint8_t>(x, y) = ac ? ((x + y) & 1 ? 224 : 32) : (x & 8 ? 192 : 64);
+            }
+        }
+        size_t size = 0;
+        uint8_t* jpeg = SimdImageSaveToMemory(src.data, src.stride, width, height, SimdPixelFormatGray8, SimdImageFileJpeg, 100, &size);
+        if (!jpeg)
+            return false;
+        size_t stride = 0, w = 0, h = 0;
+        SimdPixelFormatType format = SimdPixelFormatGray8;
+        uint8_t* data = loader.func(jpeg, size, &stride, &w, &h, &format);
+        bool result = data && w == width && h == height && format == SimdPixelFormatGray8;
+        if (result)
+        {
+            View dst(w, h, stride, View::Gray8, data);
+            result = Compare(src, dst, 2, true, 16, 0, loader.desc);
+        }
+        SimdFree(data);
+        SimdFree(jpeg);
+        return result;
+    }
+
     bool ImageLoadFromMemoryAutoTest(const FuncLM& f1, const FuncLM& f2, const Options & options)
     {
         bool result = true;
+        result = result && JpegBlockAutoTest(1, 1, f1);
+        result = result && JpegBlockAutoTest(71, 9, f1);
+        result = result && JpegBlockAutoTest(383, 385, f1);
+        result = result && JpegBlockAutoTest(384, 384, f1);
 
         //result = result && ImageLoadFromMemoryAutoTest(W, H, View::Rgb24, SimdImageFileJpeg, 100, f1, f2, options);
 

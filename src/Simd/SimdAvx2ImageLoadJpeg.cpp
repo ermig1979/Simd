@@ -172,10 +172,16 @@ namespace Simd
             return ac;
         }
 
-        static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride)
+        static void JpegIdctBlock2(const int16_t* src, uint8_t* dst, int stride, int acMask)
         {
-            __m256i ac = _mm256_or_si256(JpegAcOr(src), JpegAcOr(src + 64));
-            if (_mm256_testz_si256(ac, ac))
+            if (acMask == 1 || acMask == 2)
+                return Sse41::JpegIdctBlock2(src, dst, stride, acMask);
+            if (acMask < 0)
+            {
+                __m256i ac = _mm256_or_si256(JpegAcOr(src), JpegAcOr(src + 64));
+                acMask = !_mm256_testz_si256(ac, ac);
+            }
+            if (!acMask)
             {
                 __m128i lo = _mm_set1_epi16(((src[0] + 4) >> 3) + 128);
                 __m128i hi = _mm_set1_epi16(((src[64] + 4) >> 3) + 128);
