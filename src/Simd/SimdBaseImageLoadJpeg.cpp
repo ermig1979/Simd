@@ -940,9 +940,6 @@ namespace Simd
                 z->img_comp[i].bufD.Resize(z->img_comp[i].w2 * z->img_comp[i].h2);
                 if (z->img_comp[i].bufD.Empty())
                     return JpegLoadError("outofmem", "Out of memory");
-                // Scans are not guaranteed to write every block (no SOS before EOI, a component
-                // missing from all scans, a restart interval without RST markers), so start from zero.
-                z->img_comp[i].bufD.Clear();
                 z->img_comp[i].data = z->img_comp[i].bufD.data;
                 if (z->progressive) 
                 {
@@ -989,18 +986,44 @@ namespace Simd
             return 1;
         }
 
+        static void JpegClearComponents(JpegContext* j)
+        {
+            for (int i = 0; i < j->img_n; ++i)
+                j->img_comp[i].bufD.Clear();
+        }
+
+        static bool JpegScanCoversFrame(const JpegContext* j)
+        {
+            // A missing restart marker can terminate a scan before the last block.
+            if (j->progressive || j->restart_interval)
+                return false;
+            // Repeated component selectors do not cover the missing components.
+            int mask = 0;
+            for (int i = 0; i < j->scan_n; ++i)
+                mask |= 1 << j->order[i];
+            return mask == (1 << j->img_n) - 1;
+        }
+
         static int JpegDecode(JpegContext* j)
         {
             j->restart_interval = 0;
             if (!DecodeJpegHeader(j, 0)) 
                 return 0;
             int m = JpegGetMarker(j);
+            bool firstScan = true;
             while (m != JpegMarkerEoi)
             {
                 if (m == JpegMarkerSos)
                 {
                     if (!JpegProcessScanHeader(j)) 
                         return 0;
+                    // A complete sequential scan overwrites every output pixel.
+                    if (firstScan)
+                    {
+                        if (!JpegScanCoversFrame(j))
+                            JpegClearComponents(j);
+                        firstScan = false;
+                    }
                     if (!JpegParseEntropyCodedData(j))
                         return 0;
                     if (j->marker == JpegMarkerNone) 
@@ -1032,6 +1055,8 @@ namespace Simd
                 }
                 m = JpegGetMarker(j);
             }
+            if (firstScan) // EOI without SOS.
+                JpegClearComponents(j);
             if (j->progressive)
                 JpegFinish(j);
             return 1;

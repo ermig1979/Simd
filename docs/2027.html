@@ -61,6 +61,7 @@
  <li>Base optimization of ImageJpegLoader decoding two AC coefficients per Huffman lookup for large sequential JPEG images.</li>
  <li>SSE4.1 optimization of ImageJpegLoader inverse DCT for single blocks with coefficients confined to the upper-left 4x4 square.</li>
  <li>AVX2 (BMI2) optimization of ImageJpegLoader entropy decoding for sequential JPEG images.</li>
+ <li>Base optimization of ImageJpegLoader to skip clearing component buffers for complete sequential JPEG scans.</li>
 </ul>
 <h5>Removing</h5>
 <ul>
@@ -108,6 +109,7 @@
  <li>Test of ImageLoadFromMemory for paired JPEG AC decoding at the last coefficient of a block.</li>
  <li>Test of ImageLoadFromMemory for sparse JPEG blocks at the 4x4 inverse DCT boundary.</li>
  <li>Test of ImageLoadFromMemory for positive and negative JPEG AC coefficients outside the fast Huffman table.</li>
+ <li>Test of ImageLoadFromMemory for JPEG images with a missing restart marker or no scan.</li>
 </ul>
 <h5>Bug fixing</h5>
 <ul>

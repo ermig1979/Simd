@@ -692,22 +692,36 @@ namespace Test
             0xFF, 0xC4, 0, 38,
             0x00, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 8,
             0x10, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            0xFF, 0xDD, 0, 4, 0, 3,
+            0xFF, 0xDD, 0, 4, 0, 3 });
+        const size_t sos = jpeg.size();
+        jpeg.insert(jpeg.end(), {
             0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0,
-            0, 128, 0, 0, 128, 0, 0, 0, 0, 0xFF, 0xD0,
-            0, 0xFF, 0, 0, 0, 0, 0, 0xFF, 0xD9 });
-        const uint8_t expected[] = { 144, 160, 128, 160, 128 };
-        size_t stride = 0, w = 0, h = 0;
-        SimdPixelFormatType format = SimdPixelFormatGray8;
-        uint8_t* data = loader.func(jpeg.data(), jpeg.size(), &stride, &w, &h, &format);
-        bool result = data && w == 40 && h == 8 && format == SimdPixelFormatGray8;
-        for (size_t y = 0; result && y < h; ++y)
-            for (size_t x = 0; result && x < w; ++x)
-                result = data[y * stride + x] == expected[x / 8];
-        if (!result)
-            TEST_LOG_SS(Error, loader.desc << " failed JPEG bit buffer test.");
-        SimdFree(data);
-        return result;
+            0, 128, 0, 0, 128, 0, 0, 0, 0 });
+        const size_t rst = jpeg.size();
+        jpeg.insert(jpeg.end(), { 0xFF, 0xD0, 0, 0xFF, 0, 0, 0, 0, 0, 0xFF, 0xD9 });
+
+        // End the image before RST or SOS. Unwritten blocks must stay zero.
+        const size_t ends[] = { jpeg.size() - 2, rst, sos };
+        const uint8_t expected[][5] = { { 144, 160, 128, 160, 128 }, { 144, 160, 128, 0, 0 }, { 0, 0, 0, 0, 0 } };
+        for (size_t i = 0; i < 3; ++i)
+        {
+            jpeg.resize(ends[i]);
+            jpeg.insert(jpeg.end(), { 0xFF, 0xD9 });
+            size_t stride = 0, w = 0, h = 0;
+            SimdPixelFormatType format = SimdPixelFormatGray8;
+            uint8_t* data = loader.func(jpeg.data(), jpeg.size(), &stride, &w, &h, &format);
+            bool result = data && w == 40 && h == 8 && format == SimdPixelFormatGray8;
+            for (size_t y = 0; result && y < h; ++y)
+                for (size_t x = 0; result && x < w; ++x)
+                    result = data[y * stride + x] == expected[i][x / 8];
+            SimdFree(data);
+            if (!result)
+            {
+                TEST_LOG_SS(Error, loader.desc << " failed JPEG bit buffer test at EOI offset " << ends[i]);
+                return false;
+            }
+        }
+        return true;
     }
 
     bool JpegSparseIdctAutoTest(const FuncLM& loader, int bits)
