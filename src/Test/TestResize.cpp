@@ -451,6 +451,8 @@ namespace Test
         {
             result = result && ResizerAutoTest(SimdResizeMethodBicubic, SimdResizeChannelByte, 1, 16, 2, widths[w], 40, f1, f2);
             result = result && ResizerAutoTest(SimdResizeMethodBicubic, SimdResizeChannelByte, 1, 2, 16, widths[w], 40, f1, f2);
+            result = result && ResizerAutoTest(SimdResizeMethodBilinear, SimdResizeChannelByte, 1, widths[w], 31, 257, 47, f1, f2);
+            result = result && ResizerAutoTest(SimdResizeMethodBilinearOpenCv, SimdResizeChannelByte, 1, widths[w], 31, 257, 47, f1, f2);
         }
 
         return result;
