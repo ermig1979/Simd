@@ -303,8 +303,8 @@ namespace Simd
             const DeconvParam & p = _param;
             _alg.microD = F;
             _alg.macroC = Simd::Min(L1 / sizeof(float) / p.kernelX / _alg.microD, p.srcC);
-            _alg.macroH = Simd::Min(L2 / sizeof(float) / _alg.macroC / p.srcW, p.srcH);
-            _alg.macroD = Simd::Min(AlignLoAny(L3 / sizeof(float) / p.kernelY / _alg.macroC, _alg.microD), AlignHiAny(p.dstC, _alg.microD));
+            _alg.macroH = Simd::RestrictRange(L2 / sizeof(float) / _alg.macroC / p.srcW, size_t(1), p.srcH);
+            _alg.macroD = Simd::RestrictRange(AlignLoAny(L3 / sizeof(float) / p.kernelY / _alg.macroC, _alg.microD), _alg.microD, AlignHiAny(p.dstC, _alg.microD));
             _rWeight.Resize(AlignHiAny(p.dstC, _alg.microD) * p.kernelY * p.kernelX * p.srcC);
             _rBias.Resize(AlignHiAny(p.dstC, _alg.microD), true);
             if (p.activation == SimdConvolutionActivationLeakyRelu || p.activation == SimdConvolutionActivationPrelu)
