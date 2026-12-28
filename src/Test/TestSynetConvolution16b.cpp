@@ -283,6 +283,8 @@ namespace Test
 #if 1
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 511, 16, 16, 512, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 255, 16, 16, 256, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4200, 9, 15, 300, _1, _1, _1, _0, _0, 1, aId, tF, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 300, 9, 15, 1200, _1, _1, _1, _0, _0, 1, aId, tF, b16, f32), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 127, 16, 16, 128, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 512, 16, 16, 511, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 256, 16, 16, 145, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
