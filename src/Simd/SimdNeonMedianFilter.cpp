@@ -73,6 +73,7 @@ namespace Simd
 
             size_t size = step*width;
             size_t bodySize = Simd::AlignHi(size, A) - A;
+            size_t bodyLast = size - A - step;
 
             for (size_t row = 0; row < height; ++row, dst += dstStride)
             {
@@ -90,9 +91,10 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodyRhomb3x3<align, step>(y, col, a);
+                    size_t pos = Simd::Min(col, bodyLast);
+                    LoadBodyRhomb3x3<align, step>(y, pos, a);
                     PartialSort5(a);
-                    Store<align>(dst + col, a[2]);
+                    Store<align>(dst + pos, a[2]);
                 }
 
                 size_t col = size - A;
@@ -173,6 +175,7 @@ namespace Simd
 
             size_t size = step*width;
             size_t bodySize = Simd::AlignHi(size, A) - A;
+            size_t bodyLast = size - A - step;
 
             for (size_t row = 0; row < height; ++row, dst += dstStride)
             {
@@ -190,9 +193,10 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodySquare3x3<align, step>(y, col, a);
+                    size_t pos = Simd::Min(col, bodyLast);
+                    LoadBodySquare3x3<align, step>(y, pos, a);
                     PartialSort9(a);
-                    Store<align>(dst + col, a[4]);
+                    Store<align>(dst + pos, a[4]);
                 }
 
                 size_t col = size - A;
@@ -290,6 +294,7 @@ namespace Simd
 
             size_t size = step*width;
             size_t bodySize = Simd::AlignHi(size, A) - A;
+            size_t bodyLast = size - A - 2 * step;
 
             for (size_t row = 0; row < height; ++row, dst += dstStride)
             {
@@ -317,9 +322,10 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodyRhomb5x5<align, step>(y, col, a);
+                    size_t pos = Simd::Min(col, bodyLast);
+                    LoadBodyRhomb5x5<align, step>(y, pos, a);
                     PartialSort13(a);
-                    Store<align>(dst + col, a[6]);
+                    Store<align>(dst + pos, a[6]);
                 }
 
                 size_t col = size - A;
@@ -546,6 +552,7 @@ namespace Simd
 
             size_t size = step * width;
             size_t bodySize = Simd::AlignHi(size, A) - A;
+            size_t bodyLast = size - A - 2 * step;
 
             size_t row = 0;
             for (row = 0; row < height - 1; row += 2, dst += dstStride * 2)
@@ -574,10 +581,11 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodySquare5x6<align, step>(y, col, a);
+                    size_t pos = Simd::Min(col, bodyLast);
+                    LoadBodySquare5x6<align, step>(y, pos, a);
                     Sort25x2(a);
-                    Store<align>(dst + col, a[0]);
-                    Store<align>(dst + dstStride + col, a[1]);
+                    Store<align>(dst + pos, a[0]);
+                    Store<align>(dst + dstStride + pos, a[1]);
                 }
 
                 size_t col = size - A;
@@ -613,9 +621,10 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodySquare5x5<align, step>(y, col, a);
+                    size_t pos = Simd::Min(col, bodyLast);
+                    LoadBodySquare5x5<align, step>(y, pos, a);
                     PartialSort25(a);
-                    Store<align>(dst + col, a[12]);
+                    Store<align>(dst + pos, a[12]);
                 }
 
                 size_t col = size - A;
