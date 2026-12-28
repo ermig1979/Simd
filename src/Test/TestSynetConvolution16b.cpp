@@ -21,6 +21,7 @@
 * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 * SOFTWARE.
 */
+#include "Test/TestUtils.h"
 #include "Test/TestCompare.h"
 #include "Test/TestPerformance.h"
 #include "Test/TestTensor.h"
@@ -137,12 +138,14 @@ namespace Test
         }
 
         Tensor8u buf8u1, buf8u2;
-        buf8u1.Extend({ ::SimdSynetConvolution16bExternalBufferSize(context1) });
-        buf8u2.Extend({ ::SimdSynetConvolution16bExternalBufferSize(context2) });
+        buf8u1.Extend({ ::SimdSynetConvolution16bExternalBufferSize(context1) + EXTERNAL_BUFFER_GAP });
+        buf8u2.Extend({ ::SimdSynetConvolution16bExternalBufferSize(context2) + EXTERNAL_BUFFER_GAP });
         Fill(buf8u1, uint8_t(1));
         Fill(buf8u2, uint8_t(-1));
         FillRandom(buf8u1);
         FillRandom(buf8u2);
+        FillExternalBufferGap(buf8u1);
+        FillExternalBufferGap(buf8u2);
 
         ::SimdSynetConvolution16bSetParams(context1, weight.Data(), bias.Data(), params.Data());
         ::SimdSynetConvolution16bSetParams(context2, weight.Data(), bias.Data(), params.Data());
@@ -164,6 +167,7 @@ namespace Test
             SimdBFloat16ToFloat32(dst16u1.Data(), dst16u1.Size(), dst32f1.Data());
             SimdBFloat16ToFloat32(dst16u2.Data(), dst16u2.Size(), dst32f2.Data());
         }
+        result = result && CheckExternalBufferGap(buf8u1) && CheckExternalBufferGap(buf8u2);
         result = result && Compare(dst32f1, dst32f2, eps, true, 64, DifferenceBoth);
 
         if(0)

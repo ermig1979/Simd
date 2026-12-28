@@ -144,10 +144,12 @@ namespace Test
         if (context1 == NULL || context2 == NULL)
             return result;
 
-        buf8u1.Extend({ ::SimdSynetMergedConvolution16bExternalBufferSize(context1) });
-        buf8u2.Extend({ ::SimdSynetMergedConvolution16bExternalBufferSize(context2) });
+        buf8u1.Extend({ ::SimdSynetMergedConvolution16bExternalBufferSize(context1) + EXTERNAL_BUFFER_GAP });
+        buf8u2.Extend({ ::SimdSynetMergedConvolution16bExternalBufferSize(context2) + EXTERNAL_BUFFER_GAP });
         Fill(buf8u1, uint8_t(1));
         Fill(buf8u2, uint8_t(2));
+        FillExternalBufferGap(buf8u1);
+        FillExternalBufferGap(buf8u2);
 
         ::SimdSynetMergedConvolution16bSetParams(context1, p.weight, p.bias, p.params);
         ::SimdSynetMergedConvolution16bSetParams(context2, p.weight, p.bias, p.params);
@@ -183,6 +185,7 @@ namespace Test
             SimdBFloat16ToFloat32(dst16u1.Data(), dst16u1.Size(), dst32f1.Data());
             SimdBFloat16ToFloat32(dst16u2.Data(), dst16u2.Size(), dst32f2.Data());
         }
+        result = result && CheckExternalBufferGap(buf8u1) && CheckExternalBufferGap(buf8u2);
         result = result && Compare(dst32f1, dst32f2, eps, true, 64, DifferenceBoth);
 
         if (1)

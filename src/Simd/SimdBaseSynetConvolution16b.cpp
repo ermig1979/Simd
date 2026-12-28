@@ -158,11 +158,11 @@ namespace Simd
         {
             size_t size = 0;
             if (!_src16b)
-                size += _sizeS * sizeof(uint16_t);
+                size += AlignHi(_sizeS * sizeof(uint16_t), SIMD_ALIGN);
             if (!_is1x1)
-                size += _sizeB * sizeof(uint16_t);
+                size += AlignHi(_sizeB * sizeof(uint16_t), SIMD_ALIGN);
             if (_dst16b)
-                size += _sizeD * sizeof(float);
+                size += AlignHi(_sizeD * sizeof(float), SIMD_ALIGN);
             return size;
         }
 

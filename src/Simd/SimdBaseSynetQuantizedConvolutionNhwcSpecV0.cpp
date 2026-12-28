@@ -106,8 +106,8 @@ namespace Simd
         {
             const AlgParam& a = _alg;
             size_t size = 0;
-            size += a.bufS * sizeof(uint8_t);
-            size += a.bufD * sizeof(int32_t);
+            size += AlignHi(a.bufS * sizeof(uint8_t), SIMD_ALIGN);
+            size += AlignHi(a.bufD * sizeof(int32_t), SIMD_ALIGN);
             return size;
         }
 

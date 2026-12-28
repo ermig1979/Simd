@@ -161,4 +161,23 @@ namespace Test
             }            
         }
     }
+
+    void FillExternalBufferGap(Tensor8u& buf)
+    {
+        memset(buf.Data() + buf.Size() - EXTERNAL_BUFFER_GAP, 0xA5, EXTERNAL_BUFFER_GAP);
+    }
+
+    bool CheckExternalBufferGap(const Tensor8u& buf)
+    {
+        const uint8_t* gap = buf.Data() + buf.Size() - EXTERNAL_BUFFER_GAP;
+        for (size_t i = 0; i < EXTERNAL_BUFFER_GAP; ++i)
+        {
+            if (gap[i] != 0xA5)
+            {
+                TEST_LOG_SS(Error, "External buffer is overrun at byte " << i << " after its end.");
+                return false;
+            }
+        }
+        return true;
+    }
 }
