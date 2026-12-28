@@ -440,6 +440,12 @@ namespace Test
         for (size_t c = 1; c <= 4; ++c)
             result = result && ResizerAreaBoundsAutoTest(SimdResizeMethodBicubic, c, 64, 200, 33, 50, f1);
 
+        for (size_t c = 1; c <= 3; ++c)
+        {
+            result = result && ResizerAutoTest(SimdResizeMethodNearest, SimdResizeChannelByte, c, 43, 31, 65, 47, f1, f2);
+            result = result && ResizerAutoTest(SimdResizeMethodNearest, SimdResizeChannelByte, c, 333, 31, 257, 47, f1, f2);
+        }
+
         const size_t widths[] = { 12, 24, 48, 100, 200 };
         for (size_t w = 0; w < 5; ++w)
         {
