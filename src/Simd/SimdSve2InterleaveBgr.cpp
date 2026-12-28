@@ -32,7 +32,8 @@ namespace Simd
         SIMD_INLINE bool InitInterleaveBgrIndex(uint8_t index[3][2][SIMD_SVE2_VECTOR_SIZE_MAX])
         {
             size_t A = svlen(svuint8_t());
-            assert(A <= SIMD_SVE2_VECTOR_SIZE_MAX);
+            if (A > SIMD_SVE2_VECTOR_SIZE_MAX)
+                return false;
             for (size_t part = 0; part < 3; ++part)
             {
                 for (size_t i = 0; i < A; ++i)

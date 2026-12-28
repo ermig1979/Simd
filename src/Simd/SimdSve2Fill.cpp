@@ -31,7 +31,8 @@ namespace Simd
         SIMD_INLINE bool InitFillBgrIndex(uint8_t index[3][SIMD_SVE2_VECTOR_SIZE_MAX])
         {
             size_t A = svlen(svuint8_t());
-            assert(A <= SIMD_SVE2_VECTOR_SIZE_MAX);
+            if (A > SIMD_SVE2_VECTOR_SIZE_MAX)
+                return false;
             for (size_t k = 0; k < 3; ++k)
             {
                 size_t offset = k * A;

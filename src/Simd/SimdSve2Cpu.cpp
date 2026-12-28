@@ -48,7 +48,8 @@ namespace Simd
 #elif defined(__GNUC__)
             long hwcaps = getauxval(AT_HWCAP);
             long hwcaps2 = getauxval(AT_HWCAP2);
-            return (hwcaps & HWCAP_SVE) && (hwcaps2 & HWCAP2_SVE2) && (hwcaps2 & HWCAP2_SVEI8MM) && (hwcaps2 & HWCAP2_SVEBF16);
+            return (hwcaps & HWCAP_SVE) && (hwcaps2 & HWCAP2_SVE2) && (hwcaps2 & HWCAP2_SVEI8MM) && (hwcaps2 & HWCAP2_SVEBF16)
+                && svcntb() <= SIMD_SVE2_VECTOR_SIZE_MAX;
 #else
 #error Do not know how to detect SVE2 support!
 #endif

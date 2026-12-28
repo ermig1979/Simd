@@ -39,7 +39,8 @@ namespace Simd
         SIMD_INLINE bool InitBgraToBayerIndex(uint8_t index[4][2][SIMD_SVE2_VECTOR_SIZE_MAX])
         {
             size_t A = svlen(svuint8_t());
-            assert(A <= SIMD_SVE2_VECTOR_SIZE_MAX);
+            if (A > SIMD_SVE2_VECTOR_SIZE_MAX)
+                return false;
             for (size_t i = 0; i < A; ++i)
             {
                 size_t offset = 4 * i, half = 2 * A;

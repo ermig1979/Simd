@@ -42,7 +42,8 @@ namespace Simd
             uint8_t shuffleHi[SIMD_SVE2_VECTOR_SIZE_MAX], uint8_t compact[SIMD_SVE2_VECTOR_SIZE_MAX])
         {
             size_t A = svlen(svuint8_t());
-            assert(A <= SIMD_SVE2_VECTOR_SIZE_MAX && (A % 16) == 0);
+            if (A > SIMD_SVE2_VECTOR_SIZE_MAX)
+                return false;
             for (size_t i = 0; i < A; ++i)
             {
                 size_t lane = i / 16, j = i % 16;

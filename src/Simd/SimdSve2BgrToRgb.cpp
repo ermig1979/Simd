@@ -42,7 +42,8 @@ namespace Simd
         SIMD_INLINE bool InitBgrToRgbIndex(uint8_t index[4][SIMD_SVE2_VECTOR_SIZE_MAX])
         {
             size_t A = svlen(svuint8_t());
-            assert(A <= SIMD_SVE2_VECTOR_SIZE_MAX);
+            if (A > SIMD_SVE2_VECTOR_SIZE_MAX)
+                return false;
             for (size_t i = 0; i < A; ++i)
             {
                 size_t src0 = BgrToRgbSrc(i);

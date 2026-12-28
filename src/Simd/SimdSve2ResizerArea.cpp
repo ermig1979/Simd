@@ -204,7 +204,8 @@ namespace Simd
         SIMD_INLINE bool InitResizerByteArea2x2Index(uint8_t index[4][SIMD_SVE2_VECTOR_SIZE_MAX])
         {
             const size_t A = svcntb();
-            assert(A <= SIMD_SVE2_VECTOR_SIZE_MAX);
+            if (A > SIMD_SVE2_VECTOR_SIZE_MAX)
+                return false;
             for (size_t i = 0; i < A; ++i)
             {
                 index[0][i] = uint8_t((i & 0xFC) + ((i & 1) << 1) + ((i & 2) >> 1));
