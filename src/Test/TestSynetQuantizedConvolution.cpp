@@ -464,6 +464,7 @@ namespace Test
         //result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 8, 30, 40, 16, _3, _1, _1, _1, _1, 1, aId, t, u8, u8), o, f1, f2);
 
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 16, 10, 10, 16, _1, _1, _1, _0, _0, 1, aId, f, u8, u8), o, f1, f2);
+        result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 128, 130, 64, 16, Size(1, 15), _1, _1, Size(0, 7), Size(0, 7), 1, aId, t, u8, u8), o, f1, f2);
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 64, 56, 56, 512, _3, _1, _2, _1, _1, 1, aId, t, u8, u8), o, f1, f2);
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 224, 56, 56, 512, _3, _1, _2, _1, _1, 1, aId, t, u8, u8), o, f1, f2);
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 3, 1200, 1200, 64, _7, _1, _2, _3, _3, 1, aId, f, u8, u8), o, f1, f2);
