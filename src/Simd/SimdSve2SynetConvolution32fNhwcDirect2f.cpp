@@ -57,12 +57,13 @@ namespace Simd
                 }
                 else
                 {
-                    d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + F);
-                    d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + F);
-                    d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + F);
-                    d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + F);
-                    d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + F);
-                    d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + F);
+                    const svbool_t tail = svwhilelt_b32(F, dstC);
+                    d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0), d01 = svld1_f32(tail, dst + 0 * dD + F);
+                    d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0), d11 = svld1_f32(tail, dst + 1 * dD + F);
+                    d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0), d21 = svld1_f32(tail, dst + 2 * dD + F);
+                    d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0), d31 = svld1_f32(tail, dst + 3 * dD + F);
+                    d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0), d41 = svld1_f32(tail, dst + 4 * dD + F);
+                    d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0), d51 = svld1_f32(tail, dst + 5 * dD + F);
                 }
                 for (size_t ky = 0; ky < kernelH; ++ky)
                 {
@@ -150,12 +151,13 @@ namespace Simd
                 }
                 else
                 {
-                    d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0);
-                    d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0);
-                    d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0);
-                    d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0);
-                    d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0);
-                    d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0);
+                    const svbool_t tail = svwhilelt_b32((size_t)0, dstC);
+                    d00 = svld1_f32(tail, dst + 0 * dD + 0);
+                    d10 = svld1_f32(tail, dst + 1 * dD + 0);
+                    d20 = svld1_f32(tail, dst + 2 * dD + 0);
+                    d30 = svld1_f32(tail, dst + 3 * dD + 0);
+                    d40 = svld1_f32(tail, dst + 4 * dD + 0);
+                    d50 = svld1_f32(tail, dst + 5 * dD + 0);
                 }
                 for (size_t ky = 0; ky < kernelH; ++ky)
                 {
@@ -230,9 +232,10 @@ namespace Simd
                 }
                 else
                 {
-                    d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + F);
-                    d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + F);
-                    d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + F);
+                    const svbool_t tail = svwhilelt_b32(F, dstC);
+                    d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0), d01 = svld1_f32(tail, dst + 0 * dD + F);
+                    d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0), d11 = svld1_f32(tail, dst + 1 * dD + F);
+                    d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0), d21 = svld1_f32(tail, dst + 2 * dD + F);
                 }
                 for (size_t ky = 0; ky < kernelH; ++ky)
                 {
@@ -290,9 +293,10 @@ namespace Simd
                 }
                 else
                 {
-                    d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0);
-                    d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0);
-                    d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0);
+                    const svbool_t tail = svwhilelt_b32((size_t)0, dstC);
+                    d00 = svld1_f32(tail, dst + 0 * dD + 0);
+                    d10 = svld1_f32(tail, dst + 1 * dD + 0);
+                    d20 = svld1_f32(tail, dst + 2 * dD + 0);
                 }
                 for (size_t ky = 0; ky < kernelH; ++ky)
                 {
@@ -342,7 +346,7 @@ namespace Simd
                 if (first)
                     d00 = svdup_n_f32(0.0f), d01 = svdup_n_f32(0.0f);
                 else
-                    d00 = svld1_f32(svptrue_b32(), dst + 0), d01 = svld1_f32(svptrue_b32(), dst + F);
+                    d00 = svld1_f32(svptrue_b32(), dst + 0), d01 = svld1_f32(svwhilelt_b32(F, dstC), dst + F);
                 for (size_t ky = 0; ky < kernelH; ++ky)
                 {
                     for (size_t kx = 0; kx < kernelW; ++kx)
@@ -375,7 +379,7 @@ namespace Simd
                 if (first)
                     d00 = svdup_n_f32(0.0f);
                 else
-                    d00 = svld1_f32(svptrue_b32(), dst + 0);
+                    d00 = svld1_f32(svwhilelt_b32((size_t)0, dstC), dst + 0);
                 for (size_t ky = 0; ky < kernelH; ++ky)
                 {
                     for (size_t kx = 0; kx < kernelW; ++kx)
@@ -519,12 +523,13 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0x0) d00 = svld1_f32(svptrue_b32(), dst + 0x0 * dD + 0), d01 = svld1_f32(svptrue_b32(), dst + 0x0 * dD + F);
-                    if (M > 0x1) d10 = svld1_f32(svptrue_b32(), dst + 0x1 * dD + 0), d11 = svld1_f32(svptrue_b32(), dst + 0x1 * dD + F);
-                    if (M > 0x2) d20 = svld1_f32(svptrue_b32(), dst + 0x2 * dD + 0), d21 = svld1_f32(svptrue_b32(), dst + 0x2 * dD + F);
-                    if (M > 0x3) d30 = svld1_f32(svptrue_b32(), dst + 0x3 * dD + 0), d31 = svld1_f32(svptrue_b32(), dst + 0x3 * dD + F);
-                    if (M > 0x4) d40 = svld1_f32(svptrue_b32(), dst + 0x4 * dD + 0), d41 = svld1_f32(svptrue_b32(), dst + 0x4 * dD + F);
-                    if (M > 0x5) d50 = svld1_f32(svptrue_b32(), dst + 0x5 * dD + 0), d51 = svld1_f32(svptrue_b32(), dst + 0x5 * dD + F);
+                    const svbool_t tail = svwhilelt_b32(F, dstC);
+                    if (M > 0x0) d00 = svld1_f32(svptrue_b32(), dst + 0x0 * dD + 0), d01 = svld1_f32(tail, dst + 0x0 * dD + F);
+                    if (M > 0x1) d10 = svld1_f32(svptrue_b32(), dst + 0x1 * dD + 0), d11 = svld1_f32(tail, dst + 0x1 * dD + F);
+                    if (M > 0x2) d20 = svld1_f32(svptrue_b32(), dst + 0x2 * dD + 0), d21 = svld1_f32(tail, dst + 0x2 * dD + F);
+                    if (M > 0x3) d30 = svld1_f32(svptrue_b32(), dst + 0x3 * dD + 0), d31 = svld1_f32(tail, dst + 0x3 * dD + F);
+                    if (M > 0x4) d40 = svld1_f32(svptrue_b32(), dst + 0x4 * dD + 0), d41 = svld1_f32(tail, dst + 0x4 * dD + F);
+                    if (M > 0x5) d50 = svld1_f32(svptrue_b32(), dst + 0x5 * dD + 0), d51 = svld1_f32(tail, dst + 0x5 * dD + F);
                 } 
                 for (size_t offset = 0; offset < srcC; ++offset)
                 {
@@ -571,12 +576,13 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0x0) d00 = svld1_f32(svptrue_b32(), dst + 0x0 * dD + 0);
-                    if (M > 0x1) d10 = svld1_f32(svptrue_b32(), dst + 0x1 * dD + 0);
-                    if (M > 0x2) d20 = svld1_f32(svptrue_b32(), dst + 0x2 * dD + 0);
-                    if (M > 0x3) d30 = svld1_f32(svptrue_b32(), dst + 0x3 * dD + 0);
-                    if (M > 0x4) d40 = svld1_f32(svptrue_b32(), dst + 0x4 * dD + 0);
-                    if (M > 0x5) d50 = svld1_f32(svptrue_b32(), dst + 0x5 * dD + 0);
+                    const svbool_t tail = svwhilelt_b32((size_t)0, dstC);
+                    if (M > 0x0) d00 = svld1_f32(tail, dst + 0x0 * dD + 0);
+                    if (M > 0x1) d10 = svld1_f32(tail, dst + 0x1 * dD + 0);
+                    if (M > 0x2) d20 = svld1_f32(tail, dst + 0x2 * dD + 0);
+                    if (M > 0x3) d30 = svld1_f32(tail, dst + 0x3 * dD + 0);
+                    if (M > 0x4) d40 = svld1_f32(tail, dst + 0x4 * dD + 0);
+                    if (M > 0x5) d50 = svld1_f32(tail, dst + 0x5 * dD + 0);
                 }
                 for (size_t offset = 0; offset < srcC; ++offset)
                 {
