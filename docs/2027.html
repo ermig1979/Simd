@@ -48,6 +48,7 @@
 </ul>
 <h5>Improving</h5>
 <ul>
+ <li>AMX-BF16 optimization of SynetConvolution16b by class SynetConvolution16bNhwcSpecV5 (reuse of input tiles in L1 cache and pipelined bias and activation processing).</li>
  <li>AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV4 (preprocessing zeroes only padding and supports source channel count not multiple of 32).</li>
  <li>NHWC format support in class SynetDeconvolution32fGemmNN for group not equal to 1.</li>
  <li>FP16 input and output tensor support in SynetFloatScale (Base, SSE4.1, AVX2, AVX-512BW, NEON, SVE2).</li>

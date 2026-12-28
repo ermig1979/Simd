@@ -33,6 +33,8 @@ namespace Simd
             ConvParam param(batch, conv, compatibility);
             if (!param.Valid(SimdTensorData32f, SimdTensorData16b))
                 return NULL;
+            if (SynetConvolution16bNhwcSpecV5::Preferable(param))
+                return new AmxBf16::SynetConvolution16bNhwcSpecV5(param);
             if (SynetConvolution16bNhwcSpecV4::Preferable(param))
                 return new AmxBf16::SynetConvolution16bNhwcSpecV4(param);
             if (SynetConvolution16bNhwcSpecV3::Preferable(param))
