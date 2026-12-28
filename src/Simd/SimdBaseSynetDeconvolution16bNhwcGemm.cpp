@@ -155,7 +155,7 @@ namespace Simd
                     size_t macroK = Simd::Min(a.bufK, mak + a.macroK) - mak;
                     for (size_t mam = 0; mam < a.M; mam += a.macroM)
                     {
-                        size_t macroM = Simd::Min(a.bufM, mam + a.macroM) - mam;
+                        size_t macroM = Simd::Min(a.M, mam + a.macroM) - mam;
                         _gemm(src + mam * a.bufK + mak, _param, a, macroM, macroN, macroK, mak == 0 ? 1 : 0, wgt, dst + mam * a.bufN);
                     }
                     wgt += macroK * a.F;
