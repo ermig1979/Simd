@@ -667,7 +667,7 @@ namespace Simd
                             _depthwisePreprocess(dsBuf, _dwSrcZero.data, c1, a, maC, byBeg, byEnd, dbBuf);
 
                             _depthwiseConvolution(dbBuf, c1, a, maC, byBeg, byEnd, _weight[1].data + c * a.dwStep * a.dbE,
-                                _bias[1].data + c, _norm[1].data + c, _ioZero[2], dst);
+                                _bias[1].data + c, _norm[1].data + c, _ioZero[2], dst + c);
 
                             byBeg = byEnd;
                         }
