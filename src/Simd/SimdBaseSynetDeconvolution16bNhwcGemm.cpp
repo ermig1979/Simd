@@ -179,7 +179,7 @@ namespace Simd
                 else
                     src16b = (uint16_t*)src + syBeg * p.srcW * p.srcC;
                 size_t mBeg = syBeg * p.srcW, mEnd = syEnd * p.srcW;
-                _gemm(src16b, _param, a, mEnd - mBeg, a.N, a.bufK, 1, _weight.data, buf32f);
+                _gemm(src16b, _param, a, mEnd - mBeg, a.N, a.bufK, 1, _weight.data, buf32f + (_is1x1 ? mBeg * a.bufN : 0));
                 if (!_is1x1)
                     _toImg(buf32f, p, a, p.dstC, syBeg, syEnd, dst32f);
                 size_t dyBeg = Simd::Max<ptrdiff_t>(syBeg * p.strideY - p.padY, 0);
