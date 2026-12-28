@@ -108,9 +108,9 @@ namespace Simd
             static SIMD_INLINE float32x4_t RowConv(const float * src, const float32x4_t  * weight)
             {
                 float32x4x2_t s0 = Load2<false>(src + 0);
-                float32x4x2_t s2 = Load2<false>(src + 2);
+                float32x4_t s2 = vextq_f32(s0.val[0], vld1q_dup_f32(src + 8), 1);
                 return vmlaq_f32(vmlaq_f32(vmulq_f32(s0.val[0], weight[0]), 
-                    s0.val[1], weight[1]), s2.val[0], weight[2]);
+                    s0.val[1], weight[1]), s2, weight[2]);
             }
 
             static SIMD_INLINE float32x4_t SynetConvolution32f(const float * src, size_t step, const float32x4_t  * weight)
