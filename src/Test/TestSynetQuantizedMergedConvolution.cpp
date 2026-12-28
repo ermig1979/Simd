@@ -266,18 +266,21 @@ namespace Test
         void * context1 = f1.func(p.batch, p.conv, p.count, p.add);
         void * context2 = f2.func(p.batch, p.conv, p.count, p.add);
 
-        Tensor8u buf8u;
-        buf8u.Extend({ ::SimdSynetQuantizedMergedConvolutionExternalBufferSize(context1) });
-        buf8u.Extend({ ::SimdSynetQuantizedMergedConvolutionExternalBufferSize(context2) });
+        const size_t size1 = ::SimdSynetQuantizedMergedConvolutionExternalBufferSize(context1);
+        const size_t size2 = ::SimdSynetQuantizedMergedConvolutionExternalBufferSize(context2);
+        const size_t gap = 4096;
+        Tensor8u buf8u1({ size1 + gap }), buf8u2({ size2 + gap });
+        Fill(buf8u1, uint8_t(1));
+        Fill(buf8u2, uint8_t(1));
 
         ::SimdSynetQuantizedMergedConvolutionSetParams(context1, p8i.ioScale, p8i.ioZero, p8i.ptrW, p8i.ptrWS, p8i.ptrB);
         ::SimdSynetQuantizedMergedConvolutionSetParams(context2, p8i.ioScale, p8i.ioZero, p8i.ptrW, p8i.ptrWS, p8i.ptrB);
 
         TEST_ALIGN(SIMD_ALIGN);
 
-        TEST_EXECUTE_AT_LEAST_MIN_TIME(f1.Call(context1, p8i.io[0].Data(), buf8u.Data(), p8i.dst1.Data()));
+        TEST_EXECUTE_AT_LEAST_MIN_TIME(f1.Call(context1, p8i.io[0].Data(), buf8u1.Data(), p8i.dst1.Data()));
 
-        TEST_EXECUTE_AT_LEAST_MIN_TIME(f2.Call(context2, p8i.io[0].Data(), buf8u.Data(), p8i.dst2.Data()));
+        TEST_EXECUTE_AT_LEAST_MIN_TIME(f2.Call(context2, p8i.io[0].Data(), buf8u2.Data(), p8i.dst2.Data()));
 
         ::SimdRelease(context1);
         ::SimdRelease(context2);
@@ -287,6 +290,15 @@ namespace Test
 
         int controlDiffMax = 4;
         result = result && Compare(p8i.dst1, p8i.io[p8i.last], controlDiffMax, true, 64, "control");
+
+        for (size_t i = 0; i < gap && result; ++i)
+        {
+            if (buf8u1.Data()[size1 + i] != 1 || buf8u2.Data()[size2 + i] != 1)
+            {
+                TEST_LOG_SS(Error, "External buffer is overrun at byte " << i << " after its end.");
+                result = false;
+            }
+        }
 
         return result;
     }
@@ -336,6 +348,8 @@ namespace Test
         result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 160, 7, 7), Cnv(aId, 1, 1, 960), Cnv(aId, 3, 1), Cnv(aId, 1, 1, 320), f, u8, u8), o, f1, f2);
 #endif
 #if 1
+        result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 1024, 7, 7), Cnv(aId, 1, 1, 2048), Cnv(aId, 3, 1), Cnv(aId, 1, 1, 1009), f, u8, u8), o, f1, f2);
+        result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 2048, 7, 7), Cnv(aId, 3, 1), Cnv(aId, 1, 1, 1009), u8, u8), o, f1, f2);
         result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 112, 14, 14), Cnv(aId, 1, 1, 672), Cnv(aId, 5, 1), Cnv(aId, 1, 1, 112), t, u8, u8), o, f1, f2);
         result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 160, 14, 14), Cnv(aId, 1, 1, 960), Cnv(aId, 5, 1), Cnv(aId, 1, 1, 160), t, u8, u8), o, f1, f2);
         result = result && SynetQuantizedMergedConvolutionForwardAutoTest(e, Param(Shp(1, 160, 14, 14), Cnv(aId, 1, 1, 960), Cnv(aId, 5, 2), Cnv(aId, 1, 1, 272), f, u8, u8), o, f1, f2);
