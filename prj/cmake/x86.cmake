@@ -61,7 +61,15 @@ endif()
 
 if(((CMAKE_CXX_COMPILER_ID MATCHES "GNU") OR (CMAKE_CXX_COMPILER MATCHES "gnu")) AND (NOT(CMAKE_CXX_COMPILER_VERSION VERSION_LESS "13.0.0")))    
 	file(GLOB_RECURSE SIMD_AMXBF16_SRC ${SIMD_ROOT}/src/Simd/SimdAmxBf16*.cpp)
-	set_source_files_properties(${SIMD_AMXBF16_SRC} PROPERTIES COMPILE_FLAGS "${COMMON_CXX_FLAGS} -mavx512f -mavx512cd -mavx512bw -mavx512vl -mavx512dq -mavx512vnni -mavx512vbmi -mavx512bf16 -mamx-tile -mamx-int8 -mamx-bf16 -mavx512fp16")
+	# GCC -g (-O0) on these TUs peaks around 19GB. AWS-hosted ubuntu-24.04
+	# runners have 16GB and no swap, so the OOM killer stops the runner while
+	# they compile. -g1 is last, so it replaces -g, keeps line numbers, and
+	# peaks around 8GB. The Debug gcc job also builds these one at a time.
+	set(SIMD_AMXBF16_FLAGS "${COMMON_CXX_FLAGS} -mavx512f -mavx512cd -mavx512bw -mavx512vl -mavx512dq -mavx512vnni -mavx512vbmi -mavx512bf16 -mamx-tile -mamx-int8 -mamx-bf16 -mavx512fp16")
+	if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+		set(SIMD_AMXBF16_FLAGS "${SIMD_AMXBF16_FLAGS} -g1")
+	endif()
+	set_source_files_properties(${SIMD_AMXBF16_SRC} PROPERTIES COMPILE_FLAGS "${SIMD_AMXBF16_FLAGS}")
 
 	if(UNIX AND ((SIMD_AMXBF16 AND (NOT(BINUTILS_VERSION VERSION_LESS "2.34"))) OR SIMD_AMX_EMULATE))
 		set(SIMD_LIB_FLAGS "${SIMD_LIB_FLAGS} -mamx-tile -mamx-int8 -mamx-bf16 -mavx512bf16 -mavx512vbmi -mavx512fp16")

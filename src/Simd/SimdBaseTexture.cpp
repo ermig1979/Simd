@@ -38,8 +38,12 @@ namespace Simd
         {
             assert(int(2)*saturation*boost <= 0xFF);
 
+            if (height == 0)
+                return;
             memset(dx, 0, width);
             memset(dy, 0, width);
+            if (height == 1)
+                return;
             src += srcStride;
             dx += dxStride;
             dy += dyStride;

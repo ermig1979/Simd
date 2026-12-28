@@ -92,6 +92,8 @@ namespace Test
         for (int i = 0; i < 4; ++i)
             result = result && ShiftAutoTest(format, width, height, x0 + i * dx, y0 + i * dy, i * 3, f1, f2);
 
+        result = result && ShiftAutoTest(format, width, height, -double(width) - 0.5, -double(height) - 0.5, 0, f1, f2);
+
         return result;
     }
 
@@ -265,5 +267,43 @@ namespace Test
             std::cout << "Can't find shift for current image!" << std::endl;
 
         return true;
+    }
+
+    bool ShiftDetectorBoundsAutoTest(const Options & options)
+    {
+        typedef Simd::ShiftDetector<Simd::Allocator> ShiftDetector;
+
+        bool result = true;
+
+        if (TestBase(options))
+        {
+            TEST_LOG_SS(Info, "Test ShiftDetector bounds for a region which ends outside of the background.");
+
+            Srand(1);
+
+            View background(256, 256, View::Gray8);
+            FillRandom(background);
+
+            View current(200, 200, View::Gray8);
+            FillRandom(current);
+
+            ShiftDetector shiftDetector;
+            shiftDetector.InitBuffers(background.Size(), 4);
+            shiftDetector.SetBackground(background);
+
+            if (shiftDetector.Estimate(current, Rect(64, 64, 264, 264), 8))
+            {
+                TEST_LOG_SS(Error, "A region which ends outside of the background was accepted!");
+                result = false;
+            }
+
+            if (!shiftDetector.Estimate(background, Rect(background.Size()), 8))
+            {
+                TEST_LOG_SS(Error, "A region which fits the background was rejected!");
+                result = false;
+            }
+        }
+
+        return result;
     }
 }

@@ -441,6 +441,9 @@ namespace Simd
 
             if (_impl->_current[0].width < current.width || _impl->_current[0].height < current.height)
                 return SimdFalse;
+            Point size = _impl->_current[0].Size();
+            if (region.left < 0 || region.top < 0 || region.right > size.x || region.bottom > size.y)
+                return SimdFalse;
             if (region.Area() < regionAreaMin)
                 return SimdFalse;
 

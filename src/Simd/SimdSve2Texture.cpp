@@ -57,8 +57,12 @@ namespace Simd
             svuint8_t _saturation = svdup_n_u8(saturation);
             svuint8_t _boost = svdup_n_u8(boost);
 
+            if (height == 0)
+                return;
             memset(dx, 0, width);
             memset(dy, 0, width);
+            if (height == 1)
+                return;
             src += srcStride;
             dx += dxStride;
             dy += dyStride;

@@ -72,8 +72,12 @@ namespace Simd
             __m512i _saturation = _mm512_set1_epi16(saturation);
             __m512i _boost = _mm512_set1_epi16(boost);
 
+            if (height == 0)
+                return;
             memset(dx, 0, width);
             memset(dy, 0, width);
+            if (height == 1)
+                return;
             src += srcStride;
             dx += dxStride;
             dy += dyStride;

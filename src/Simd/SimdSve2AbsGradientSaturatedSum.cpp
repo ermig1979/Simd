@@ -41,7 +41,11 @@ namespace Simd
             const size_t widthA = AlignLo(width, A);
             const svbool_t body = svptrue_b8();
             const svbool_t tail = svwhilelt_b8(widthA, width);
+            if (height == 0)
+                return;
             memset(dst, 0, width);
+            if (height == 1)
+                return;
             src += srcStride;
             dst += dstStride;
             for (size_t row = 2; row < height; ++row)

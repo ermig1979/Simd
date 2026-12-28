@@ -363,7 +363,11 @@ namespace Test
         bool result = true;
 
         if (TestBase(options))
+        {
             result = result && ConditionalSumAutoTest(FUNC_S(Simd::Base::ConditionalSquareGradientSum), FUNC_S(SimdConditionalSquareGradientSum));
+            for (SimdCompareType type = SimdCompareEqual; type <= SimdCompareLesserOrEqual && result; type = SimdCompareType(type + 1))
+                result = result && ConditionalSumAutoTest(ARGS_S(12, H, type, FUNC_S(Simd::Base::ConditionalSquareGradientSum), FUNC_S(SimdConditionalSquareGradientSum)));
+        }
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options) && W >= Simd::Sse41::A + 2)

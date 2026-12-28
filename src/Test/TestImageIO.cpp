@@ -232,12 +232,47 @@ namespace Test
         return result;
     }
 
+    bool ImageSaveUnsupportedFormatAutoTest(View::Format format, SimdImageFileType file, const FuncSM& f)
+    {
+        TEST_LOG_SS(Info, "Test " << f.desc << " for unsupported " << ToString(format) << " and " << ToString(file) << ".");
+
+        View src(W, H, format, NULL, TEST_ALIGN(W));
+        Simd::Fill(src, 0);
+
+        size_t size = 0;
+        uint8_t* data = f.func(src.data, src.stride, src.width, src.height, (SimdPixelFormatType)format, file, 65, &size);
+        if (data)
+        {
+            SimdFree(data);
+            TEST_LOG_SS(Error, "No saver encodes " << ToString(format) << ", so it has to be rejected!");
+            return false;
+        }
+
+        return true;
+    }
+
+    bool ImageSaveUnsupportedFormatAutoTest(const FuncSM& f)
+    {
+        bool result = true;
+
+        std::vector<View::Format> formats({ View::Uv16, View::Int16, View::Int32, View::Int64, View::Float,
+            View::Double, View::BayerGrbg, View::BayerGbrg, View::BayerRggb, View::BayerBggr, View::Hsv24, View::Hsl24 });
+        for (int format = 0; format < (int)formats.size(); format++)
+            for (int file = (int)SimdImageFilePgmTxt; file <= (int)SimdImageFileBmp; file++)
+                result = result && ImageSaveUnsupportedFormatAutoTest(formats[format], (SimdImageFileType)file, f);
+
+        return result;
+    }
+
     bool ImageSaveToMemoryAutoTest(const Options & options)
     {
         bool result = true;
 
         if (TestBase(options))
+        {
             result = result && ImageSaveToMemoryAutoTest(FUNC_SM(Simd::Base::ImageSaveToMemory), FUNC_SM(SimdImageSaveToMemory), options);
+            result = result && ImageSaveUnsupportedFormatAutoTest(FUNC_SM(SimdImageSaveToMemory));
+        }
 
 #ifdef SIMD_SSE41_ENABLE
         if (Simd::Sse41::Enable && TestSse41(options))

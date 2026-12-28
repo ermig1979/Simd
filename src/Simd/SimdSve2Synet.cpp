@@ -281,7 +281,7 @@ namespace Simd
                 }
                 sum00 = svadd_f32_x(body, sum00, sum10);
                 sum01 = svadd_f32_x(body, sum01, sum11);
-                if (j < size)
+                for (; j < size; j += F)
                     SynetInnerProductLayerForward(src, weight0, weight1, j, svwhilelt_b32(j, size), sum00, sum01);
                 dst[i + 0] = svaddv_f32(body, sum00) + (bias ? bias[i + 0] : 0);
                 dst[i + 1] = svaddv_f32(body, sum01) + (bias ? bias[i + 1] : 0);

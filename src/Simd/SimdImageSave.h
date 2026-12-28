@@ -77,7 +77,14 @@ namespace Simd
                 return false;
             if (yuvType == SimdYuvUnknown)
             {
-                if (format < SimdPixelFormatGray8 || format > SimdPixelFormatRgba32)
+                // The [Gray8, Rgba32] range also holds Uv16, Int16, Int32, Int64, Float, Double, the four
+                // Bayer formats, Hsv24 and Hsl24, which no saver implements: the per-format switch in each
+                // saver falls through to its default branch and leaves ImageBmpSaver::_pixel unassigned,
+                // ImagePxmSaver::_convert null and ImageJpegSaver::_buffer unwritten. Accept only the five
+                // formats the savers handle, as ImageLoaderParam::Validate already does.
+                if (!(format == SimdPixelFormatGray8 || format == SimdPixelFormatBgr24 ||
+                    format == SimdPixelFormatBgra32 || format == SimdPixelFormatRgb24 ||
+                    format == SimdPixelFormatRgba32))
                     return false;
             }
             else

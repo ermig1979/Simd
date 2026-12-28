@@ -250,6 +250,7 @@ namespace Test
         result = result && SynetInnerProductLayerForwardAutoTest(H - O, W + O, ARGS_IPLF(true, f1, f2));
         result = result && SynetInnerProductLayerForwardAutoTest(H, W, ARGS_IPLF(false, f1, f2));
         result = result && SynetInnerProductLayerForwardAutoTest(H - O, W + O, ARGS_IPLF(false, f1, f2));
+        result = result && SynetInnerProductLayerForwardAutoTest(H, 127, ARGS_IPLF(true, f1, f2));
 
         return result;
     }

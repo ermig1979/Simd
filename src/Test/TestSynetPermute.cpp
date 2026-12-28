@@ -117,9 +117,45 @@ namespace Test
         return result;
     }
 
+    bool SynetPermuteInvalidOrderAutoTest(const Shape& srcShape, const Shape& order, const FuncSP& f)
+    {
+        TEST_LOG_SS(Info, "Test " << f.desc << " for an order which is not a permutation.");
+
+        void* context = f.func(srcShape.data(), order.data(), order.size(), SimdTensorData32f);
+        if (context)
+        {
+            ::SimdRelease(context);
+            size_t srcSize = 1, dstSize = 1;
+            for (size_t i = 0; i < order.size(); ++i)
+            {
+                srcSize *= srcShape[i];
+                dstSize *= srcShape[order[i]];
+            }
+            TEST_LOG_SS(Error, "An order with a repeated dimension has to be rejected: it asks for "
+                << dstSize << " destination elements out of " << srcSize << " source ones!");
+            return false;
+        }
+
+        return true;
+    }
+
+    bool SynetPermuteInvalidOrderAutoTest(const FuncSP& f)
+    {
+        bool result = true;
+
+        result = result && SynetPermuteInvalidOrderAutoTest(Shp(1, 1, 8), Shp(2, 2, 2), f);
+        result = result && SynetPermuteInvalidOrderAutoTest(Shp(3, 5, 7), Shp(2, 0, 2), f);
+        result = result && SynetPermuteInvalidOrderAutoTest(Shp(1, 1, 1, 16), Shp(3, 3, 3, 3), f);
+        result = result && SynetPermuteInvalidOrderAutoTest(Shp(4, 1, 1, 1, 7), Shp(4, 4, 0, 0, 4), f);
+
+        return result;
+    }
+
     bool SynetPermuteAutoTest(const FuncSP& f1, const FuncSP& f2)
     {
         bool result = true;
+
+        result = result && SynetPermuteInvalidOrderAutoTest(f1);
 
 #ifdef NDEBUG
         result = result && SynetPermuteAutoTest(Shp(333, 444), Shp(1, 0), f1, f2);

@@ -163,7 +163,7 @@ namespace Simd
                     for (size_t yBeg = 0; yBeg < dstH;)
                     {
                         size_t yEnd = Simd::Min(yBeg + a.macroH, dstH);
-                        size_t bufOffs = (a.macroK < a.bufK || _convert == NULL) ?
+                        size_t bufOffs = (a.macroK < a.bufK || a.macroD < p.dstC || _convert == NULL) ?
                             yBeg * (_convert ? AlignHi(p.dstW, a.F) : p.dstW) * a.bufK + (a.reorderType ? mak * a.F : mak) : 0;
                         size_t sumOffs = a.macroK < a.bufK ? yBeg * (a.microK > 4 ? AlignHi(p.dstW, a.F) : p.dstW) * a.dB : 0;
                         size_t dstOffs = yBeg * p.dstW * p.dstC * _elemD;

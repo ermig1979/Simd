@@ -490,7 +490,7 @@ namespace Simd
             else
             {
                 a.obStep = a.owStep;
-                a.odB = count > 1 ? _sizeD : 0;
+                a.odB = count > 1 ? a.owStep * c2.dstH * c2.dstW : 0;
             }
         }
 
@@ -667,7 +667,7 @@ namespace Simd
                             _depthwisePreprocess(dsBuf, _dwSrcZero.data, c1, a, maC, byBeg, byEnd, dbBuf);
 
                             _depthwiseConvolution(dbBuf, c1, a, maC, byBeg, byEnd, _weight[1].data + c * a.dwStep * a.dbE,
-                                _bias[1].data + c, _norm[1].data + c, _ioZero[2], dst);
+                                _bias[1].data + c, _norm[1].data + c, _ioZero[2], dst + c);
 
                             byBeg = byEnd;
                         }
@@ -753,7 +753,7 @@ namespace Simd
             else
             {
                 a.obStep = a.owStep;
-                a.odB = count > 1 ? _sizeD : 0;
+                a.odB = count > 1 ? a.owStep * c1.dstH * c1.dstW : 0;
             }
         }
 
