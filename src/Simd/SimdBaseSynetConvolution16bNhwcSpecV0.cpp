@@ -228,6 +228,8 @@ namespace Simd
                     for (size_t dyBeg = 0, dyN = 0; dyBeg < dstH; dyN++)
                     {
                         size_t dyEnd = Simd::Min(dyBeg + a.macroH, dstH);
+                        if (dyEnd + p.padH > dstH)
+                            dyEnd = dstH;
                         if (mad == 0 && mac == 0)
                         {
                             if (a.batch > 1)
