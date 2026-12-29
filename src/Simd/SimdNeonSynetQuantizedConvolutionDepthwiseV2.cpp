@@ -46,6 +46,12 @@ namespace Simd
             return vreinterpretq_s32_u32(vmovl_u16(vget_low_u16(vmovl_u8(u8))));
         }
 
+        SIMD_INLINE int32x4_t UnpackU8x4(const uint8_t* src, size_t tail)
+        {
+            uint8_t buf[F] = { src[0], uint8_t(tail > 1 ? src[1] : 0), uint8_t(tail > 2 ? src[2] : 0), 0 };
+            return UnpackU8x4(buf);
+        }
+
         SIMD_INLINE int32x4_t PackRows(int32x4_t s0, int32x4_t s1)
         {
             return vorrq_s32(s0, vshlq_n_s32(s1, 16));
@@ -86,7 +92,7 @@ namespace Simd
         static void QuantizedConvolutionNhwcDepthwiseV2_Preprocess(const uint8_t* src, const uint8_t* zero, const ConvParam& p, const AlgParam& a, size_t dyBeg, size_t dyEnd, int16_t* dst)
         {
             int16x8_t _zero = vdupq_n_s16(zero[0]);
-            size_t srcC = p.srcC, srcCF = Simd::AlignLo(p.srcC, a.F), byMask = a.bufH - 1;
+            size_t srcC = p.srcC, srcCF = Simd::AlignLo(p.srcC, a.F), tail = srcC - srcCF, byMask = a.bufH - 1;
             size_t byPad = p.kernelY - 1, srcR = p.srcW * p.srcC, bufR = a.bufW * a.bufC;
             size_t byBeg = dyBeg ? dyBeg * p.strideY + byPad : 0, byEnd = dyEnd * p.strideY + byPad;
             if (a.reorderType == 0)
@@ -107,11 +113,18 @@ namespace Simd
                     for (size_t sx = 0; sx < p.srcW; sx++)
                     {
                         size_t sc = 0;
-                        for (; sc < srcC; sc += F, pd += DF)
+                        for (; sc < srcCF; sc += F, pd += DF)
                         {
                             int32x4_t s0 = UnpackU8x4(ps0 + sc);
                             int32x4_t s1 = UnpackU8x4(ps1 + sc);
                             vst1q_s32((int32_t*)pd, PackRows(s0, s1));
+                        }
+                        if (tail)
+                        {
+                            int32x4_t s0 = UnpackU8x4(ps0 + sc, tail);
+                            int32x4_t s1 = UnpackU8x4(ps1 + sc, tail);
+                            vst1q_s32((int32_t*)pd, PackRows(s0, s1));
+                            pd += DF;
                         }
                         ps0 += p.srcC;
                         ps1 += p.srcC;
@@ -141,10 +154,17 @@ namespace Simd
                     }
                     for (size_t sx = 0; sx < p.srcW; sx++, pd += DF)
                     {
-                        for (size_t sc = 0; sc < bC; sc += F)
+                        size_t sc = 0;
+                        for (; sc < srcCF; sc += F)
                         {
                             int32x4_t s0 = UnpackU8x4(ps0 + sc);
                             int32x4_t s1 = UnpackU8x4(ps1 + sc);
+                            vst1q_s32((int32_t*)(pd + sc * bW), PackRows(s0, s1));
+                        }
+                        if (tail)
+                        {
+                            int32x4_t s0 = UnpackU8x4(ps0 + sc, tail);
+                            int32x4_t s1 = UnpackU8x4(ps1 + sc, tail);
                             vst1q_s32((int32_t*)(pd + sc * bW), PackRows(s0, s1));
                         }
                         ps0 += p.srcC;
