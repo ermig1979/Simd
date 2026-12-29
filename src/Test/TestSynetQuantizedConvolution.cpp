@@ -289,9 +289,10 @@ namespace Test
         void * context1 = f1.func(p.batch, &p.conv);
         void * context2 = f2.func(p.batch, &p.conv);
 
-        Tensor8u buf8u;
-        buf8u.Extend({ ::SimdSynetQuantizedConvolutionExternalBufferSize(context1) });
-        buf8u.Extend({ ::SimdSynetQuantizedConvolutionExternalBufferSize(context2) });
+        Tensor8u buf8u1({ ::SimdSynetQuantizedConvolutionExternalBufferSize(context1) + EXTERNAL_BUFFER_GAP });
+        Tensor8u buf8u2({ ::SimdSynetQuantizedConvolutionExternalBufferSize(context2) + EXTERNAL_BUFFER_GAP });
+        FillExternalBufferGap(buf8u1);
+        FillExternalBufferGap(buf8u2);
 
         ::SimdSynetQuantizedConvolutionSetParams(context1, p8i.scale, p8i.zero, p8i.weight.Data(), p8i.weightScale.Data(), p8i.bias.Data(), p32f.params.Data());
         ::SimdSynetQuantizedConvolutionSetParams(context2, p8i.scale, p8i.zero, p8i.weight.Data(), p8i.weightScale.Data(), p8i.bias.Data(), p32f.params.Data());
@@ -302,12 +303,14 @@ namespace Test
 
         TEST_ALIGN(SIMD_ALIGN);
 
-        TEST_EXECUTE_AT_LEAST_MIN_TIME(f1.Call(context1, src, buf8u.Data(), dst1));
+        TEST_EXECUTE_AT_LEAST_MIN_TIME(f1.Call(context1, src, buf8u1.Data(), dst1));
 
-        TEST_EXECUTE_AT_LEAST_MIN_TIME(f2.Call(context2, src, buf8u.Data(), dst2));
+        TEST_EXECUTE_AT_LEAST_MIN_TIME(f2.Call(context2, src, buf8u2.Data(), dst2));
 
         ::SimdRelease(context1);
         ::SimdRelease(context2);
+
+        result = result && CheckExternalBufferGap(buf8u1) && CheckExternalBufferGap(buf8u2);
 
         if (p.conv.dstT == SimdTensorData32f)
         {
@@ -464,6 +467,7 @@ namespace Test
         //result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 8, 30, 40, 16, _3, _1, _1, _1, _1, 1, aId, t, u8, u8), o, f1, f2);
 
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 16, 10, 10, 16, _1, _1, _1, _0, _0, 1, aId, f, u8, u8), o, f1, f2);
+        result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 128, 130, 64, 16, Size(1, 15), _1, _1, Size(0, 7), Size(0, 7), 1, aId, t, u8, u8), o, f1, f2);
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 64, 56, 56, 512, _3, _1, _2, _1, _1, 1, aId, t, u8, u8), o, f1, f2);
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 224, 56, 56, 512, _3, _1, _2, _1, _1, 1, aId, t, u8, u8), o, f1, f2);
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 3, 1200, 1200, 64, _7, _1, _2, _3, _3, 1, aId, f, u8, u8), o, f1, f2);

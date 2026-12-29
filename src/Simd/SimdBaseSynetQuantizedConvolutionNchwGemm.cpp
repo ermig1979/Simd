@@ -339,9 +339,9 @@ namespace Simd
             const AlgParam& a = _alg;
             size_t size = 0;
             if (!_is1x1)
-                size += a.N * a.K * sizeof(uint8_t);
-            size += a.bufN * a.bufK * sizeof(uint8_t);
-            size += a.bufD * a.bufN * sizeof(int32_t);
+                size += AlignHi(a.N * a.K * sizeof(uint8_t), SIMD_ALIGN);
+            size += AlignHi(a.bufN * a.bufK * sizeof(uint8_t), SIMD_ALIGN);
+            size += AlignHi(a.bufD * a.bufN * sizeof(int32_t), SIMD_ALIGN);
             if (a.microK == 64)
                 size += 4096;
             return size;

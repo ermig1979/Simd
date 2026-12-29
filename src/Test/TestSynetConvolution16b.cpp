@@ -21,6 +21,7 @@
 * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 * SOFTWARE.
 */
+#include "Test/TestUtils.h"
 #include "Test/TestCompare.h"
 #include "Test/TestPerformance.h"
 #include "Test/TestTensor.h"
@@ -137,12 +138,14 @@ namespace Test
         }
 
         Tensor8u buf8u1, buf8u2;
-        buf8u1.Extend({ ::SimdSynetConvolution16bExternalBufferSize(context1) });
-        buf8u2.Extend({ ::SimdSynetConvolution16bExternalBufferSize(context2) });
+        buf8u1.Extend({ ::SimdSynetConvolution16bExternalBufferSize(context1) + EXTERNAL_BUFFER_GAP });
+        buf8u2.Extend({ ::SimdSynetConvolution16bExternalBufferSize(context2) + EXTERNAL_BUFFER_GAP });
         Fill(buf8u1, uint8_t(1));
         Fill(buf8u2, uint8_t(-1));
         FillRandom(buf8u1);
         FillRandom(buf8u2);
+        FillExternalBufferGap(buf8u1);
+        FillExternalBufferGap(buf8u2);
 
         ::SimdSynetConvolution16bSetParams(context1, weight.Data(), bias.Data(), params.Data());
         ::SimdSynetConvolution16bSetParams(context2, weight.Data(), bias.Data(), params.Data());
@@ -164,6 +167,7 @@ namespace Test
             SimdBFloat16ToFloat32(dst16u1.Data(), dst16u1.Size(), dst32f1.Data());
             SimdBFloat16ToFloat32(dst16u2.Data(), dst16u2.Size(), dst32f2.Data());
         }
+        result = result && CheckExternalBufferGap(buf8u1) && CheckExternalBufferGap(buf8u2);
         result = result && Compare(dst32f1, dst32f2, eps, true, 64, DifferenceBoth);
 
         if(0)
@@ -309,12 +313,16 @@ namespace Test
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 257, 13, 19, 257, _3, _1, _1, _1, _1, 1, aPr, tT, b16, f32), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 511, 16, 16, 512, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 255, 16, 16, 256, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4200, 9, 15, 300, _1, _1, _1, _0, _0, 1, aId, tF, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 300, 9, 15, 1200, _1, _1, _1, _0, _0, 1, aId, tF, b16, f32), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 127, 16, 16, 128, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 512, 16, 16, 511, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 256, 16, 16, 145, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 16, 16, 136, _3, _1, _1, _0, _0, 1, aRe, tT, f32, f32), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 16, 16, 145, _3, _1, _1, _0, _0, 1, aPr, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 512, 32, 32, 1024, _1, _1, _1, _0, _0, 1, aId, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 130, 64, 16, Size(1, 15), _1, _1, Size(0, 7), Size(0, 7), 1, aId, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 130, 64, 16, Size(1, 15), _1, _1, Size(0, 7), Size(0, 7), 1, aId, tT, b16, f32), c, f1, f2);
         //result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 512, 32, 32, 512, _3, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
         //result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 256, 32, 32, 256, _3, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
         //result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 32, 32, 128, _3, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);

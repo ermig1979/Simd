@@ -106,8 +106,8 @@ namespace Simd
         {
             const AlgParam& a = _alg;
             size_t size = 0;
-            size += a.bufS * sizeof(uint8_t);
-            size += a.bufD * sizeof(int32_t);
+            size += AlignHi(a.bufS * sizeof(uint8_t), SIMD_ALIGN);
+            size += AlignHi(a.bufD * sizeof(int32_t), SIMD_ALIGN);
             return size;
         }
 
@@ -187,6 +187,8 @@ namespace Simd
                     for (size_t dyBeg = 0, dyN = 0; dyBeg < dstH; dyN++)
                     {
                         size_t dyEnd = Simd::Min(dyBeg + a.macroH, dstH);
+                        if (dyEnd + p.padH > dstH)
+                            dyEnd = dstH;
                         if (mad == 0 && mac == 0)
                         {
                             if (a.batch > 1)

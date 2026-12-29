@@ -21,6 +21,7 @@
 * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 * SOFTWARE.
 */
+#include "Test/TestUtils.h"
 #include "Test/TestCompare.h"
 #include "Test/TestPerformance.h"
 #include "Test/TestTensor.h"
@@ -125,10 +126,12 @@ namespace Test
         void* context2 = f2.func(p.batch, &p.conv, comp);
 
         Tensor8u buf8u1, buf8u2;
-        buf8u1.Extend({ ::SimdSynetDeconvolution16bExternalBufferSize(context1) });
-        buf8u2.Extend({ ::SimdSynetDeconvolution16bExternalBufferSize(context2) });
+        buf8u1.Extend({ ::SimdSynetDeconvolution16bExternalBufferSize(context1) + EXTERNAL_BUFFER_GAP });
+        buf8u2.Extend({ ::SimdSynetDeconvolution16bExternalBufferSize(context2) + EXTERNAL_BUFFER_GAP });
         Fill(buf8u1, uint8_t(1));
         Fill(buf8u2, uint8_t(2));
+        FillExternalBufferGap(buf8u1);
+        FillExternalBufferGap(buf8u2);
 
         ::SimdSynetDeconvolution16bSetParams(context1, weight.Data(), bias.Data(), params.Data());
         ::SimdSynetDeconvolution16bSetParams(context2, weight.Data(), bias.Data(), params.Data());
@@ -150,6 +153,7 @@ namespace Test
             SimdBFloat16ToFloat32(dst16u1.Data(), dst16u1.Size(), dst32f1.Data());
             SimdBFloat16ToFloat32(dst16u2.Data(), dst16u2.Size(), dst32f2.Data());
         }
+        result = result && CheckExternalBufferGap(buf8u1) && CheckExternalBufferGap(buf8u2);
         result = result && Compare(dst32f1, dst32f2, eps, true, 64, DifferenceBoth);
 
         if (0)
@@ -194,7 +198,11 @@ namespace Test
         result = result && SynetDeconvolution16bForwardAutoTest(eps, Param(1, 1024, 32, 256, 128, _4, _1, _2, _1, _1, 1, aId, tT, b16, b16), c, f1, f2);
 #endif
 #if 1
+        result = result && SynetDeconvolution16bForwardAutoTest(eps, Param(1, 10, 5, 5, 8, _2, _1, _2, _0, _0, 1, aId, tT, f32, b16), c, f1, f2);
         result = result && SynetDeconvolution16bForwardAutoTest(eps, Param(1, 256, 17, 15, 256, _1, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
+        result = result && SynetDeconvolution16bForwardAutoTest(eps, Param(1, 128, 96, 128, 128, _1, _1, _1, _0, _0, 1, aId, tT, b16, f32), c, f1, f2);
+        result = result && SynetDeconvolution16bForwardAutoTest(eps, Param(1, 1200, 32, 17, 512, _1, _1, _1, _0, _0, 1, aId, tT, b16, f32), c, f1, f2);
+        result = result && SynetDeconvolution16bForwardAutoTest(eps, Param(1, 300, 64, 17, 128, _1, _1, _1, _0, _0, 1, aId, tT, b16, f32), c, f1, f2);
 #endif
 #else
 #if 1

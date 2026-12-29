@@ -85,7 +85,7 @@ namespace Simd
 
         bool IsByteBicubic() const
         {
-            return type == SimdResizeChannelByte && method == SimdResizeMethodBicubic;
+            return type == SimdResizeChannelByte && method == SimdResizeMethodBicubic && srcW > 2 && srcH > 2;
         }
 
         bool IsByteArea1x1() const

@@ -368,7 +368,8 @@ namespace Simd
 
         size_t SynetMergedConvolution16b::ExternalBufferSize() const
         {
-            return (_sizeB[0] + _sizeB[2]) * 2 + (_sizeB[1] + _sizeB[3] + _sizeB[4]) * 4 + SIMD_ALIGN * 3;
+            return AlignHi(_sizeB[0] * 2, SIMD_ALIGN) + AlignHi(_sizeB[1] * 4, SIMD_ALIGN) + AlignHi(_sizeB[2] * 2, SIMD_ALIGN) +
+                AlignHi(_sizeB[3] * 4, SIMD_ALIGN) + AlignHi(_sizeB[4] * 4, SIMD_ALIGN) + SIMD_ALIGN * 3;
         }
 
         size_t SynetMergedConvolution16b::InternalBufferSize() const
