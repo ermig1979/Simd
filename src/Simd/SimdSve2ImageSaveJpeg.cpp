@@ -96,14 +96,14 @@ namespace Simd
             svfloat32_t r0, svfloat32_t r1, svfloat32_t r2, svfloat32_t r3,
             svfloat32_t& c0, svfloat32_t& c1, svfloat32_t& c2, svfloat32_t& c3)
         {
-            svfloat32_t t0 = svzip1_f32(r0, r2);
-            svfloat32_t t1 = svzip2_f32(r0, r2);
-            svfloat32_t t2 = svzip1_f32(r1, r3);
-            svfloat32_t t3 = svzip2_f32(r1, r3);
-            c0 = svzip1_f32(t0, t2);
-            c1 = svzip2_f32(t0, t2);
-            c2 = svzip1_f32(t1, t3);
-            c3 = svzip2_f32(t1, t3);
+            svfloat64_t t0 = svreinterpret_f64_f32(svtrn1_f32(r0, r1));
+            svfloat64_t t1 = svreinterpret_f64_f32(svtrn2_f32(r0, r1));
+            svfloat64_t t2 = svreinterpret_f64_f32(svtrn1_f32(r2, r3));
+            svfloat64_t t3 = svreinterpret_f64_f32(svtrn2_f32(r2, r3));
+            c0 = svreinterpret_f32_f64(svtrn1_f64(t0, t2));
+            c1 = svreinterpret_f32_f64(svtrn1_f64(t1, t3));
+            c2 = svreinterpret_f32_f64(svtrn2_f64(t0, t2));
+            c3 = svreinterpret_f32_f64(svtrn2_f64(t1, t3));
         }
 
         SIMD_INLINE svfloat32_t Zip128Lo(const svfloat32_t& a, const svfloat32_t& b)
