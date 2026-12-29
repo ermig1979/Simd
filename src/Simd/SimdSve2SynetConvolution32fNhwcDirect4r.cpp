@@ -55,7 +55,7 @@ namespace Simd
                 if (first)
                     d00 = svdup_n_f32(0.0f), d01 = svdup_n_f32(0.0f), d02 = svdup_n_f32(0.0f), d03 = svdup_n_f32(0.0f);
                 else
-                    d00 = svld1_f32(svptrue_b32(), dst + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 1 * F), d02 = svld1_f32(svptrue_b32(), dst + 2 * F), d03 = svld1_f32(svptrue_b32(), dst + 3 * F);
+                    d00 = svld1_f32(svptrue_b32(), dst + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 1 * F), d02 = svld1_f32(svptrue_b32(), dst + 2 * F), d03 = svld1_f32(svwhilelt_b32(3 * F, dstC), dst + 3 * F);
                 for (size_t ky = 0; ky < kY; ky += dilY)
                 {
                     size_t beg = (sy + ky) * dY + sx * dX;
@@ -86,7 +86,7 @@ namespace Simd
                 if (first)
                     d00 = svdup_n_f32(0.0f), d01 = svdup_n_f32(0.0f), d02 = svdup_n_f32(0.0f);
                 else
-                    d00 = svld1_f32(svptrue_b32(), dst + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 1 * F), d02 = svld1_f32(svptrue_b32(), dst + 2 * F);
+                    d00 = svld1_f32(svptrue_b32(), dst + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 1 * F), d02 = svld1_f32(svwhilelt_b32(2 * F, dstC), dst + 2 * F);
                 for (size_t ky = 0; ky < kY; ky += dilY)
                 {
                     size_t beg = (sy + ky) * dY + sx * dX;
@@ -116,7 +116,7 @@ namespace Simd
                 if (first)
                     d00 = svdup_n_f32(0.0f), d01 = svdup_n_f32(0.0f);
                 else
-                    d00 = svld1_f32(svptrue_b32(), dst + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 1 * F);
+                    d00 = svld1_f32(svptrue_b32(), dst + 0 * F), d01 = svld1_f32(svwhilelt_b32(F, dstC), dst + 1 * F);
                 for (size_t ky = 0; ky < kY; ky += dilY)
                 {
                     size_t beg = (sy + ky) * dY + sx * dX;
@@ -145,7 +145,7 @@ namespace Simd
                 if (first)
                     d00 = svdup_n_f32(0.0f);
                 else
-                    d00 = svld1_f32(svptrue_b32(), dst + 0 * F);
+                    d00 = svld1_f32(svwhilelt_b32((size_t)0, dstC), dst + 0 * F);
                 for (size_t ky = 0; ky < kY; ky += dilY)
                 {
                     size_t beg = (sy + ky) * dY + sx * dX;
@@ -200,12 +200,13 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + 1 * F), d02 = svld1_f32(svptrue_b32(), dst + 0 * dD + 2 * F), d03 = svld1_f32(svptrue_b32(), dst + 0 * dD + 3 * F);
-                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + 1 * F), d12 = svld1_f32(svptrue_b32(), dst + 1 * dD + 2 * F), d13 = svld1_f32(svptrue_b32(), dst + 1 * dD + 3 * F);
-                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + 1 * F), d22 = svld1_f32(svptrue_b32(), dst + 2 * dD + 2 * F), d23 = svld1_f32(svptrue_b32(), dst + 2 * dD + 3 * F);
-                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + 1 * F), d32 = svld1_f32(svptrue_b32(), dst + 3 * dD + 2 * F), d33 = svld1_f32(svptrue_b32(), dst + 3 * dD + 3 * F);
-                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + 1 * F), d42 = svld1_f32(svptrue_b32(), dst + 4 * dD + 2 * F), d43 = svld1_f32(svptrue_b32(), dst + 4 * dD + 3 * F);
-                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + 1 * F), d52 = svld1_f32(svptrue_b32(), dst + 5 * dD + 2 * F), d53 = svld1_f32(svptrue_b32(), dst + 5 * dD + 3 * F);
+                    const svbool_t tail = svwhilelt_b32(3 * F, dstC);
+                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + 1 * F), d02 = svld1_f32(svptrue_b32(), dst + 0 * dD + 2 * F), d03 = svld1_f32(tail, dst + 0 * dD + 3 * F);
+                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + 1 * F), d12 = svld1_f32(svptrue_b32(), dst + 1 * dD + 2 * F), d13 = svld1_f32(tail, dst + 1 * dD + 3 * F);
+                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + 1 * F), d22 = svld1_f32(svptrue_b32(), dst + 2 * dD + 2 * F), d23 = svld1_f32(tail, dst + 2 * dD + 3 * F);
+                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + 1 * F), d32 = svld1_f32(svptrue_b32(), dst + 3 * dD + 2 * F), d33 = svld1_f32(tail, dst + 3 * dD + 3 * F);
+                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + 1 * F), d42 = svld1_f32(svptrue_b32(), dst + 4 * dD + 2 * F), d43 = svld1_f32(tail, dst + 4 * dD + 3 * F);
+                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + 1 * F), d52 = svld1_f32(svptrue_b32(), dst + 5 * dD + 2 * F), d53 = svld1_f32(tail, dst + 5 * dD + 3 * F);
                 }
                 for (size_t ky = 0; ky < kY; ky += dilY)
                 {
@@ -268,12 +269,13 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + 1 * F), d02 = svld1_f32(svptrue_b32(), dst + 0 * dD + 2 * F);
-                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + 1 * F), d12 = svld1_f32(svptrue_b32(), dst + 1 * dD + 2 * F);
-                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + 1 * F), d22 = svld1_f32(svptrue_b32(), dst + 2 * dD + 2 * F);
-                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + 1 * F), d32 = svld1_f32(svptrue_b32(), dst + 3 * dD + 2 * F);
-                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + 1 * F), d42 = svld1_f32(svptrue_b32(), dst + 4 * dD + 2 * F);
-                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + 1 * F), d52 = svld1_f32(svptrue_b32(), dst + 5 * dD + 2 * F);
+                    const svbool_t tail = svwhilelt_b32(2 * F, dstC);
+                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + 1 * F), d02 = svld1_f32(tail, dst + 0 * dD + 2 * F);
+                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + 1 * F), d12 = svld1_f32(tail, dst + 1 * dD + 2 * F);
+                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + 1 * F), d22 = svld1_f32(tail, dst + 2 * dD + 2 * F);
+                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + 1 * F), d32 = svld1_f32(tail, dst + 3 * dD + 2 * F);
+                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + 1 * F), d42 = svld1_f32(tail, dst + 4 * dD + 2 * F);
+                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + 1 * F), d52 = svld1_f32(tail, dst + 5 * dD + 2 * F);
                 }
                 for (size_t ky = 0; ky < kY; ky += dilY)
                 {
@@ -335,12 +337,13 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + 1 * F);
-                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + 1 * F);
-                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + 1 * F);
-                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + 1 * F);
-                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + 1 * F);
-                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + 1 * F);
+                    const svbool_t tail = svwhilelt_b32(F, dstC);
+                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(tail, dst + 0 * dD + 1 * F);
+                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(tail, dst + 1 * dD + 1 * F);
+                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(tail, dst + 2 * dD + 1 * F);
+                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(tail, dst + 3 * dD + 1 * F);
+                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(tail, dst + 4 * dD + 1 * F);
+                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(tail, dst + 5 * dD + 1 * F);
                 }
                 for (size_t ky = 0; ky < kY; ky += dilY)
                 {
@@ -401,12 +404,13 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F);
-                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F);
-                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F);
-                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F);
-                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F);
-                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F);
+                    const svbool_t tail = svwhilelt_b32((size_t)0, dstC);
+                    if (M > 0) d00 = svld1_f32(tail, dst + 0 * dD + 0 * F);
+                    if (M > 1) d10 = svld1_f32(tail, dst + 1 * dD + 0 * F);
+                    if (M > 2) d20 = svld1_f32(tail, dst + 2 * dD + 0 * F);
+                    if (M > 3) d30 = svld1_f32(tail, dst + 3 * dD + 0 * F);
+                    if (M > 4) d40 = svld1_f32(tail, dst + 4 * dD + 0 * F);
+                    if (M > 5) d50 = svld1_f32(tail, dst + 5 * dD + 0 * F);
                 }
                 for (size_t ky = 0; ky < kY; ky += dilY)
                 {
@@ -532,12 +536,13 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + 1 * F), d02 = svld1_f32(svptrue_b32(), dst + 0 * dD + 2 * F), d03 = svld1_f32(svptrue_b32(), dst + 0 * dD + 3 * F);
-                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + 1 * F), d12 = svld1_f32(svptrue_b32(), dst + 1 * dD + 2 * F), d13 = svld1_f32(svptrue_b32(), dst + 1 * dD + 3 * F);
-                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + 1 * F), d22 = svld1_f32(svptrue_b32(), dst + 2 * dD + 2 * F), d23 = svld1_f32(svptrue_b32(), dst + 2 * dD + 3 * F);
-                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + 1 * F), d32 = svld1_f32(svptrue_b32(), dst + 3 * dD + 2 * F), d33 = svld1_f32(svptrue_b32(), dst + 3 * dD + 3 * F);
-                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + 1 * F), d42 = svld1_f32(svptrue_b32(), dst + 4 * dD + 2 * F), d43 = svld1_f32(svptrue_b32(), dst + 4 * dD + 3 * F);
-                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + 1 * F), d52 = svld1_f32(svptrue_b32(), dst + 5 * dD + 2 * F), d53 = svld1_f32(svptrue_b32(), dst + 5 * dD + 3 * F);
+                    const svbool_t tail = svwhilelt_b32(3 * F, dstC);
+                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + 1 * F), d02 = svld1_f32(svptrue_b32(), dst + 0 * dD + 2 * F), d03 = svld1_f32(tail, dst + 0 * dD + 3 * F);
+                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + 1 * F), d12 = svld1_f32(svptrue_b32(), dst + 1 * dD + 2 * F), d13 = svld1_f32(tail, dst + 1 * dD + 3 * F);
+                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + 1 * F), d22 = svld1_f32(svptrue_b32(), dst + 2 * dD + 2 * F), d23 = svld1_f32(tail, dst + 2 * dD + 3 * F);
+                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + 1 * F), d32 = svld1_f32(svptrue_b32(), dst + 3 * dD + 2 * F), d33 = svld1_f32(tail, dst + 3 * dD + 3 * F);
+                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + 1 * F), d42 = svld1_f32(svptrue_b32(), dst + 4 * dD + 2 * F), d43 = svld1_f32(tail, dst + 4 * dD + 3 * F);
+                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + 1 * F), d52 = svld1_f32(svptrue_b32(), dst + 5 * dD + 2 * F), d53 = svld1_f32(tail, dst + 5 * dD + 3 * F);
                 }
                 for (size_t offs = 0, offw = 0; offs < srcC; ++offs, offw += F)
                 {
@@ -585,12 +590,13 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + 1 * F), d02 = svld1_f32(svptrue_b32(), dst + 0 * dD + 2 * F);
-                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + 1 * F), d12 = svld1_f32(svptrue_b32(), dst + 1 * dD + 2 * F);
-                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + 1 * F), d22 = svld1_f32(svptrue_b32(), dst + 2 * dD + 2 * F);
-                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + 1 * F), d32 = svld1_f32(svptrue_b32(), dst + 3 * dD + 2 * F);
-                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + 1 * F), d42 = svld1_f32(svptrue_b32(), dst + 4 * dD + 2 * F);
-                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + 1 * F), d52 = svld1_f32(svptrue_b32(), dst + 5 * dD + 2 * F);
+                    const svbool_t tail = svwhilelt_b32(2 * F, dstC);
+                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + 1 * F), d02 = svld1_f32(tail, dst + 0 * dD + 2 * F);
+                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + 1 * F), d12 = svld1_f32(tail, dst + 1 * dD + 2 * F);
+                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + 1 * F), d22 = svld1_f32(tail, dst + 2 * dD + 2 * F);
+                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + 1 * F), d32 = svld1_f32(tail, dst + 3 * dD + 2 * F);
+                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + 1 * F), d42 = svld1_f32(tail, dst + 4 * dD + 2 * F);
+                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + 1 * F), d52 = svld1_f32(tail, dst + 5 * dD + 2 * F);
                 }
                 for (size_t offs = 0, offw = 0; offs < srcC; ++offs, offw += F)
                 {
@@ -637,12 +643,13 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(svptrue_b32(), dst + 0 * dD + 1 * F);
-                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(svptrue_b32(), dst + 1 * dD + 1 * F);
-                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(svptrue_b32(), dst + 2 * dD + 1 * F);
-                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(svptrue_b32(), dst + 3 * dD + 1 * F);
-                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(svptrue_b32(), dst + 4 * dD + 1 * F);
-                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(svptrue_b32(), dst + 5 * dD + 1 * F);
+                    const svbool_t tail = svwhilelt_b32(F, dstC);
+                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F), d01 = svld1_f32(tail, dst + 0 * dD + 1 * F);
+                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F), d11 = svld1_f32(tail, dst + 1 * dD + 1 * F);
+                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F), d21 = svld1_f32(tail, dst + 2 * dD + 1 * F);
+                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F), d31 = svld1_f32(tail, dst + 3 * dD + 1 * F);
+                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F), d41 = svld1_f32(tail, dst + 4 * dD + 1 * F);
+                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F), d51 = svld1_f32(tail, dst + 5 * dD + 1 * F);
                 }
                 for (size_t offs = 0, offw = 0; offs < srcC; ++offs, offw += F)
                 {
@@ -688,12 +695,13 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0) d00 = svld1_f32(svptrue_b32(), dst + 0 * dD + 0 * F);
-                    if (M > 1) d10 = svld1_f32(svptrue_b32(), dst + 1 * dD + 0 * F);
-                    if (M > 2) d20 = svld1_f32(svptrue_b32(), dst + 2 * dD + 0 * F);
-                    if (M > 3) d30 = svld1_f32(svptrue_b32(), dst + 3 * dD + 0 * F);
-                    if (M > 4) d40 = svld1_f32(svptrue_b32(), dst + 4 * dD + 0 * F);
-                    if (M > 5) d50 = svld1_f32(svptrue_b32(), dst + 5 * dD + 0 * F);
+                    const svbool_t tail = svwhilelt_b32((size_t)0, dstC);
+                    if (M > 0) d00 = svld1_f32(tail, dst + 0 * dD + 0 * F);
+                    if (M > 1) d10 = svld1_f32(tail, dst + 1 * dD + 0 * F);
+                    if (M > 2) d20 = svld1_f32(tail, dst + 2 * dD + 0 * F);
+                    if (M > 3) d30 = svld1_f32(tail, dst + 3 * dD + 0 * F);
+                    if (M > 4) d40 = svld1_f32(tail, dst + 4 * dD + 0 * F);
+                    if (M > 5) d50 = svld1_f32(tail, dst + 5 * dD + 0 * F);
                 }
                 for (size_t offs = 0, offw = 0; offs < srcC; ++offs, offw += F)
                 {

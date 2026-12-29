@@ -289,11 +289,12 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0) d00 = svld1_f32(body, buf + 0 * dB + 0), d01 = svld1_f32(body, buf + 0 * dB + F);
-                    if (M > 1) d10 = svld1_f32(body, buf + 1 * dB + 0), d11 = svld1_f32(body, buf + 1 * dB + F);
-                    if (M > 2) d20 = svld1_f32(body, buf + 2 * dB + 0), d21 = svld1_f32(body, buf + 2 * dB + F);
-                    if (M > 3) d30 = svld1_f32(body, buf + 3 * dB + 0), d31 = svld1_f32(body, buf + 3 * dB + F);
-                    if (M > 4) d40 = svld1_f32(body, buf + 4 * dB + 0), d41 = svld1_f32(body, buf + 4 * dB + F);
+                    const svbool_t tail = svwhilelt_b32(F, dstS);
+                    if (M > 0) d00 = svld1_f32(body, buf + 0 * dB + 0), d01 = svld1_f32(tail, buf + 0 * dB + F);
+                    if (M > 1) d10 = svld1_f32(body, buf + 1 * dB + 0), d11 = svld1_f32(tail, buf + 1 * dB + F);
+                    if (M > 2) d20 = svld1_f32(body, buf + 2 * dB + 0), d21 = svld1_f32(tail, buf + 2 * dB + F);
+                    if (M > 3) d30 = svld1_f32(body, buf + 3 * dB + 0), d31 = svld1_f32(tail, buf + 3 * dB + F);
+                    if (M > 4) d40 = svld1_f32(body, buf + 4 * dB + 0), d41 = svld1_f32(tail, buf + 4 * dB + F);
                 }
                 for (size_t k = 0; k < K; k += 2)
                 {
@@ -351,11 +352,12 @@ namespace Simd
                 }
                 else
                 {
-                    if (M > 0) d00 = svld1_f32(body, buf + 0 * dB + 0);
-                    if (M > 1) d10 = svld1_f32(body, buf + 1 * dB + 0);
-                    if (M > 2) d20 = svld1_f32(body, buf + 2 * dB + 0);
-                    if (M > 3) d30 = svld1_f32(body, buf + 3 * dB + 0);
-                    if (M > 4) d40 = svld1_f32(body, buf + 4 * dB + 0);
+                    const svbool_t tail = svwhilelt_b32((size_t)0, dstS);
+                    if (M > 0) d00 = svld1_f32(tail, buf + 0 * dB + 0);
+                    if (M > 1) d10 = svld1_f32(tail, buf + 1 * dB + 0);
+                    if (M > 2) d20 = svld1_f32(tail, buf + 2 * dB + 0);
+                    if (M > 3) d30 = svld1_f32(tail, buf + 3 * dB + 0);
+                    if (M > 4) d40 = svld1_f32(tail, buf + 4 * dB + 0);
                 }
                 for (size_t k = 0; k < K; k += 2)
                 {
