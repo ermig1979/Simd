@@ -195,7 +195,7 @@ namespace Simd
             int n1 = (int)nK - 1, o = offs[0];
             _tile_loadd(4, src0 + o, strideS);
             _tile_stream_loadd(6, weight0, strideW);
-            // A 3x3 kernel has at least 9 K steps. Finish all 32 rows of the previous
+            // Each input channel block has at least 9 K steps. Finish all 32 rows of the previous
             // output block before storing the current tiles, even when prev == buf0.
             int i = 0;
             if (apply)

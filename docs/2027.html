@@ -48,6 +48,8 @@
 </ul>
 <h5>Improving</h5>
 <ul>
+ <li>Improved AMX-BF16 selection between SynetConvolution16bNhwcSpecV3, SpecV4 and SpecV5 for small outputs and 5x5 and 7x7 kernels.</li>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcSpecV5 for dilated and rectangular kernels, asymmetric padding and small output tensors.</li>
  <li>AMX-BF16 optimization of SynetConvolution16b by class SynetConvolution16bNhwcSpecV5 (reuse of input tiles in L1 cache and pipelined bias and activation processing).</li>
  <li>AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV4 (preprocessing zeroes only padding and supports source channel count not multiple of 32).</li>
  <li>NHWC format support in class SynetDeconvolution32fGemmNN for group not equal to 1.</li>
@@ -71,6 +73,10 @@
  <li>Base optimization of ImageJpegLoader to skip clearing component buffers for complete sequential JPEG scans.</li>
  <li>Base optimization of ImageJpegLoader to reuse component buffers between JPEG loads on the same thread.</li>
  <li>AVX2 optimization of ImageJpegLoader to combine the DC store with clearing AC coefficients in sequential JPEG blocks.</li>
+</ul>
+<h5>Bug fixing</h5>
+<ul>
+ <li>Incorrect output at the bottom and right borders of padded convolutions in AMX-BF16 class SynetConvolution16bNhwcSpecV3.</li>
 </ul>
 <h5>Removing</h5>
 <ul>
