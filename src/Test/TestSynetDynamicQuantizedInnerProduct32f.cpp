@@ -171,22 +171,24 @@ namespace Test
         if (context1 == NULL)
             return true;
 
-        Tensor8u buf8u;
-        buf8u.Extend({ ::SimdSynetDynamicQuantizedInnerProduct32fExternalBufferSize(context1) });
-        buf8u.Extend({ ::SimdSynetDynamicQuantizedInnerProduct32fExternalBufferSize(context2) });
+        Tensor8u buf8u1({ ::SimdSynetDynamicQuantizedInnerProduct32fExternalBufferSize(context1) + EXTERNAL_BUFFER_GAP });
+        Tensor8u buf8u2({ ::SimdSynetDynamicQuantizedInnerProduct32fExternalBufferSize(context2) + EXTERNAL_BUFFER_GAP });
+        FillExternalBufferGap(buf8u1);
+        FillExternalBufferGap(buf8u2);
 
         ::SimdSynetDynamicQuantizedInnerProduct32fSetParams(context1, dp.b8i.Data(), dp.scale.Data(), dp.bias.Data(), dp.params.Data());
         ::SimdSynetDynamicQuantizedInnerProduct32fSetParams(context2, dp.b8i.Data(), dp.scale.Data(), dp.bias.Data(), dp.params.Data());
 
         TEST_ALIGN(SIMD_ALIGN);
 
-        TEST_EXECUTE_AT_LEAST_MIN_TIME(f1.Call(context1, dp.a.Data(), buf8u.Data(), dp.c1.Data()));
+        TEST_EXECUTE_AT_LEAST_MIN_TIME(f1.Call(context1, dp.a.Data(), buf8u1.Data(), dp.c1.Data()));
 
-        TEST_EXECUTE_AT_LEAST_MIN_TIME(f2.Call(context2, dp.a.Data(), buf8u.Data(), dp.c2.Data()));
+        TEST_EXECUTE_AT_LEAST_MIN_TIME(f2.Call(context2, dp.a.Data(), buf8u2.Data(), dp.c2.Data()));
 
         ::SimdRelease(context1);
         ::SimdRelease(context2);
 
+        result = result && CheckExternalBufferGap(buf8u1) && CheckExternalBufferGap(buf8u2);
         result = result && Compare(dp.c1, dp.c2, eps, true, 64, DifferenceBoth);
 
         //result = result && Compare(dp.c1, dp.c, 0.020, true, 64, DifferenceBoth, "control");
@@ -220,6 +222,7 @@ namespace Test
         result = result && SynetDynamicQuantizedInnerProduct32fForwardAutoTest(e, Param(1023, 1023, 3071, t, aId), o, f1, f2);
 #endif
 #if 1
+        result = result && SynetDynamicQuantizedInnerProduct32fForwardAutoTest(e, Param(3, 8, 8, t, aId), o, f1, f2);
         result = result && SynetDynamicQuantizedInnerProduct32fForwardAutoTest(e, Param(333, 444, 555, t, aId), o, f1, f2);
 #endif
 #else

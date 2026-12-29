@@ -485,7 +485,7 @@ namespace Simd
         template<Term16bType term, SimdConvolutionActivationType type> static void SetDepthwise(const ConvParam& p, DepthwisePtr& depthwise)
         {
             const size_t F = svcntw();
-            if (IsKernel(p, 3) && IsDilation(p, 1) && Aligned(p.dstC, F))
+            if (IsKernel(p, 3) && IsDilation(p, 1) && Aligned(p.dstC, F) && p.srcH > 1 && p.srcW > 1)
             {
                 if (Base::FmaAvoid(p.compatibility))
                     depthwise = p.srcT == SimdTensorData16b ?
