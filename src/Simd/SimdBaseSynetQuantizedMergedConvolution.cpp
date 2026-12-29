@@ -274,7 +274,8 @@ namespace Simd
         size_t SynetQuantizedMergedConvolution::ExternalBufferSize() const
         {
             const AlgParam& a = _alg;
-            return a.isB + a.idB * 4 + a.dsB + a.dbB + a.ddB + a.odB * 4 + SIMD_ALIGN * 3;
+            return AlignHi(a.isB, SIMD_ALIGN) + AlignHi(a.idB * 4, SIMD_ALIGN) + AlignHi(a.dsB, SIMD_ALIGN) +
+                AlignHi(a.dbB, SIMD_ALIGN) + AlignHi(a.ddB, SIMD_ALIGN) + AlignHi(a.odB * 4, SIMD_ALIGN) + SIMD_ALIGN * 3;
         }
 
         void SynetQuantizedMergedConvolution::SetInput(const int8_t* src, const ConvParam& p, Array8i& dst)

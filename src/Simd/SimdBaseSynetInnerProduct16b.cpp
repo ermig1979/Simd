@@ -58,7 +58,7 @@ namespace Simd
 
         size_t SynetInnerProduct16b::ExternalBufferSize() const
         {
-            return _sizeA * 2 + _sizeB * 2 + _sizeC * 4 + _sizeS * 4;
+            return AlignHi(_sizeA * 2, SIMD_ALIGN) + AlignHi(_sizeB * 2, SIMD_ALIGN) + AlignHi(_sizeC * 4, SIMD_ALIGN) + AlignHi(_sizeS * 4, SIMD_ALIGN);
         }
 
         uint8_t* SynetInnerProduct16b::Buffer(uint8_t* buffer)

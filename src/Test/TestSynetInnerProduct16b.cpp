@@ -21,6 +21,7 @@
 * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 * SOFTWARE.
 */
+#include "Test/TestUtils.h"
 #include "Test/TestCompare.h"
 #include "Test/TestPerformance.h"
 #include "Test/TestTensor.h"
@@ -125,15 +126,16 @@ namespace Test
         ::SimdSynetInnerProduct16bSetParams(context1, Bf.Data(), bias.Data(), params.Data());
         ::SimdSynetInnerProduct16bSetParams(context2, Bf.Data(), bias.Data(), params.Data());
 
-        Tensor8u buf;
-        buf.Extend( Shp(SimdSynetInnerProduct16bExternalBufferSize(context1)) );
-        buf.Extend( Shp(SimdSynetInnerProduct16bExternalBufferSize(context2)) );
+        Tensor8u buf8u1({ ::SimdSynetInnerProduct16bExternalBufferSize(context1) + EXTERNAL_BUFFER_GAP });
+        Tensor8u buf8u2({ ::SimdSynetInnerProduct16bExternalBufferSize(context2) + EXTERNAL_BUFFER_GAP });
+        FillExternalBufferGap(buf8u1);
+        FillExternalBufferGap(buf8u2);
 
         TEST_ALIGN(SIMD_ALIGN);
 
-        TEST_EXECUTE_AT_LEAST_MIN_TIME(f1.Call(context1, A, B, buf.Data(), C1));
+        TEST_EXECUTE_AT_LEAST_MIN_TIME(f1.Call(context1, A, B, buf8u1.Data(), C1));
 
-        TEST_EXECUTE_AT_LEAST_MIN_TIME(f2.Call(context2, A, B, buf.Data(), C2));
+        TEST_EXECUTE_AT_LEAST_MIN_TIME(f2.Call(context2, A, B, buf8u2.Data(), C2));
 
         ::SimdRelease(context1);
         ::SimdRelease(context2);
@@ -144,6 +146,7 @@ namespace Test
             SimdBFloat16ToFloat32(C1b.Data(), C1b.Size(), C1f.Data());
             SimdBFloat16ToFloat32(C2b.Data(), C2b.Size(), C2f.Data());
         }
+        result = result && CheckExternalBufferGap(buf8u1) && CheckExternalBufferGap(buf8u2);
         result = result && Compare(C1f, C2f, eps, true, 64, DifferenceBoth);
 
         if(1)
@@ -244,6 +247,7 @@ namespace Test
 #endif
 #if 1
         result = result && SynetInnerProduct16bForwardAutoTest(eps, Param(128, 128, 128, b16, b16, b16, f, t, t, aRe), f1, f2);
+        result = result && SynetInnerProduct16bForwardAutoTest(eps, Param(3, 64, 6, f32, f32, b16, f, f, t, aId), f1, f2);
         result = result && SynetInnerProduct16bForwardAutoTest(eps, Param(1, 512, 8192, b16, b16, b16, f, t, t, aId), f1, f2);
 #endif
 #else

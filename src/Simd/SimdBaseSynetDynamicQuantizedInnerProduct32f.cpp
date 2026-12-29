@@ -212,9 +212,9 @@ namespace Simd
         size_t SynetDynamicQuantizedInnerProduct32fRef::ExternalBufferSize() const
         {
             size_t size = SynetDynamicQuantizedInnerProduct32f::ExternalBufferSize();
-            size += _sizeA;
-            size += _aN * sizeof(int32_t);
-            size += _aN * sizeof(float);
+            size += AlignHi(_sizeA, SIMD_ALIGN);
+            size += AlignHi(_aN * sizeof(int32_t), SIMD_ALIGN);
+            size += AlignHi(_aN * sizeof(float), SIMD_ALIGN);
             return size;
         }
 

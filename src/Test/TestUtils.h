@@ -33,6 +33,12 @@ namespace Test
 
     void SetDstStat(size_t channels, int negative, SimdSynetCompatibilityType compatibility, 
         const Tensor32f& dst, float* min, float* max, float* scale, float* shift);
+
+    const size_t EXTERNAL_BUFFER_GAP = 4096;
+
+    void FillExternalBufferGap(Tensor8u& buf);
+
+    bool CheckExternalBufferGap(const Tensor8u& buf);
 }
 
 #endif//__TestUtils_h__

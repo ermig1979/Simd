@@ -47,11 +47,11 @@ namespace Simd
             const AlgParam &a = _alg;
             size_t size = 0;
             if (!_src16b || a.bufK != a.K)
-                size += a.bufK * a.bufM * sizeof(uint16_t);
+                size += AlignHi(a.bufK * a.bufM * sizeof(uint16_t), SIMD_ALIGN);
             if (!_is1x1)
-                size += a.bufN * a.bufM * sizeof(float);
+                size += AlignHi(a.bufN * a.bufM * sizeof(float), SIMD_ALIGN);
             if (_dst16b)
-                size += p.dstH * p.dstW * p.dstC * sizeof(float);
+                size += AlignHi(p.dstH * p.dstW * p.dstC * sizeof(float), SIMD_ALIGN);
             return size;
         }
 

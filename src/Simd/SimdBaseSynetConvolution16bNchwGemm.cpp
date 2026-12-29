@@ -255,9 +255,9 @@ namespace Simd
         size_t SynetConvolution16bNchwGemm::ExternalBufferSize() const
         {
             const AlgParam& a = _alg;
-            size_t size = a.bufN * a.bufK * sizeof(uint16_t);
+            size_t size = AlignHi(a.bufN * a.bufK * sizeof(uint16_t), SIMD_ALIGN);
             if (a.sumBuf)
-                size += a.bufD * a.bufN * sizeof(float);
+                size += AlignHi(a.bufD * a.bufN * sizeof(float), SIMD_ALIGN);
             return size;
         }
 
