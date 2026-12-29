@@ -189,9 +189,12 @@ namespace Simd
 
         bool SynetConvolution16bNhwcSpecV5::Preferable(const ConvParam& p)
         {
-            // The pipelined epilogue needs at least nine K steps per input channel block.
-            if (p.trans == 0 || p.group != 1 || !p.IsStride(1) || p.kernelY * p.kernelX < 9 ||
+            // The short epilogue needs at least two K steps per input channel block.
+            if (p.trans == 0 || p.group != 1 || !p.IsStride(1) || p.IsKernel(1) ||
                 p.dstH * p.dstW < 16 || p.srcC < 32 || p.dstC < 32)
+                return false;
+            // Keep SpecV4 for small kernels where its weight panels are already preferred.
+            if (p.kernelY * p.kernelX < 9 && SynetConvolution16bNhwcSpecV4::Preferable(p))
                 return false;
             // Adjacent rows share their horizontal padding. Output rows must not overlap.
             const size_t srcW = p.srcW + Simd::Max(p.padX, p.padW);
@@ -204,10 +207,11 @@ namespace Simd
                 return false;
             const size_t dstS = (p.dstH - 1) * srcW + p.dstW;
             const size_t work5 = AlignHi(dstS, 32);
-            if (srcC == 32 && p.IsKernel(3) && dstS <= 96 && SynetConvolution16bNhwcSpecV3::Preferable(p))
+            if (srcC == 32 && dstS <= 96 && (p.IsKernel(3) || p.kernelY * p.kernelX < 9) &&
+                SynetConvolution16bNhwcSpecV3::Preferable(p))
             {
                 // Xeon Gold 5412U: SpecV3 saves 12% on BF16 by finishing with a 16-position tail.
-                if (p.batch == 1 && dstC <= 128 && p.srcT == SimdTensorData16b && p.dstT == SimdTensorData16b &&
+                if (p.IsKernel(3) && p.batch == 1 && dstC <= 128 && p.srcT == SimdTensorData16b && p.dstT == SimdTensorData16b &&
                     dstS > 32 && dstS <= 48)
                     return false;
                 if (p.batch > 1)
