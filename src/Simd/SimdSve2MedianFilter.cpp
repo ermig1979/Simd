@@ -359,7 +359,10 @@ namespace Simd
 
                 MedianRhomb5x5<step, NoseLoad>(src0, src1, src2, src3, src4, dst, all);
                 for (size_t col = A; col < bodySize; col += A)
-                    MedianRhomb5x5<step, BodyLoad>(src0 + col, src1 + col, src2 + col, src3 + col, src4 + col, dst + col, all);
+                {
+                    svbool_t mask = svwhilelt_b8(col, size - 2 * step);
+                    MedianRhomb5x5<step, BodyLoad>(src0 + col, src1 + col, src2 + col, src3 + col, src4 + col, dst + col, mask);
+                }
                 size_t tail = size - A;
                 MedianRhomb5x5<step, TailLoad>(src0 + tail, src1 + tail, src2 + tail, src3 + tail, src4 + tail, dst + tail, all);
             }
@@ -591,8 +594,11 @@ namespace Simd
 
                 Median2<step, NoseLoad>(src0, src1, src2, src3, src4, src5, dst0, dst1, all);
                 for (size_t col = A; col < bodySize; col += A)
+                {
+                    svbool_t mask = svwhilelt_b8(col, size - 2 * step);
                     Median2<step, BodyLoad>(src0 + col, src1 + col, src2 + col, src3 + col, src4 + col, src5 + col,
-                        dst0 + col, dst1 + col, all);
+                        dst0 + col, dst1 + col, mask);
+                }
                 size_t tail = size - A;
                 Median2<step, TailLoad>(src0 + tail, src1 + tail, src2 + tail, src3 + tail, src4 + tail, src5 + tail,
                     dst0 + tail, dst1 + tail, all);
@@ -609,7 +615,10 @@ namespace Simd
 
                 Median1<step, NoseLoad>(src0, src1, src2, src3, src4, dst0, all);
                 for (size_t col = A; col < bodySize; col += A)
-                    Median1<step, BodyLoad>(src0 + col, src1 + col, src2 + col, src3 + col, src4 + col, dst0 + col, all);
+                {
+                    svbool_t mask = svwhilelt_b8(col, size - 2 * step);
+                    Median1<step, BodyLoad>(src0 + col, src1 + col, src2 + col, src3 + col, src4 + col, dst0 + col, mask);
+                }
                 size_t tail = size - A;
                 Median1<step, TailLoad>(src0 + tail, src1 + tail, src2 + tail, src3 + tail, src4 + tail, dst0 + tail, all);
             }

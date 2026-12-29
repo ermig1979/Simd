@@ -46,6 +46,12 @@ namespace Simd
             return vreinterpretq_s32_u32(vmovl_u16(vget_low_u16(vmovl_u8(u8))));
         }
 
+        SIMD_INLINE int32x4_t LoadAs32i(const uint8_t* src, size_t tail)
+        {
+            uint8_t buf[F] = { src[0], uint8_t(tail > 1 ? src[1] : 0), uint8_t(tail > 2 ? src[2] : 0), 0 };
+            return LoadAs32i(buf);
+        }
+
         SIMD_INLINE void Madd1(int32x4_t& i32, int32x4_t u8, int32x4_t i8)
         {
             i32 = vmlaq_s32(i32, u8, i8);
@@ -56,7 +62,7 @@ namespace Simd
         static void QuantizedConvolutionNhwcDepthwiseV1_Preprocess(const uint8_t* src, uint8_t zero, const ConvParam& p, const AlgParamV1& a, size_t dyBeg, size_t dyEnd, int32_t* dst)
         {
             int32x4_t _zero = vdupq_n_s32(zero);
-            size_t srcC = p.srcC, byMask = a.bufH - 1;
+            size_t srcC = p.srcC, srcCF = AlignLo(srcC, F), tail = srcC - srcCF, byMask = a.bufH - 1;
             size_t byPad = p.kernelY - 1, srcR = p.srcW * p.srcC, bufR = a.bufW * a.bufC;
             size_t byBeg = dyBeg ? dyBeg * p.strideY + byPad : 0, byEnd = dyEnd * p.strideY + byPad;
             if (a.reorderType == 0)
@@ -78,8 +84,10 @@ namespace Simd
                         for (size_t sx = 0; sx < p.srcW; sx++)
                         {
                             size_t sc = 0;
-                            for (; sc < srcC; sc += F)
+                            for (; sc < srcCF; sc += F)
                                 vst1q_s32(pd + sc, LoadAs32i(ps + sc));
+                            if (tail)
+                                vst1q_s32(pd + sc, LoadAs32i(ps + sc, tail));
                             ps += p.srcC;
                             pd += a.bufC;
                         }
@@ -115,8 +123,11 @@ namespace Simd
                         }
                         for (size_t sx = 0; sx < p.srcW; sx++, pd += a.F)
                         {
-                            for (size_t sc = 0; sc < bC; sc += F)
+                            size_t sc = 0;
+                            for (; sc < srcCF; sc += F)
                                 vst1q_s32(pd + sc * bW, LoadAs32i(ps + sc));
+                            if (tail)
+                                vst1q_s32(pd + sc * bW, LoadAs32i(ps + sc, tail));
                             ps += p.srcC;
                         }
                         if (wPad)

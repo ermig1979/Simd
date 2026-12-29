@@ -105,6 +105,8 @@ namespace Simd
             {
                 size_t sR = p.srcW * p.srcC, sC = p.srcC;
                 size_t bW = a.dbW * 2, bC = a.maC, xPad = p.padX * 2, wPad = p.padW * 2, bR = a.dbW * a.maC;
+                size_t maCF = AlignLo(maC, F);
+                const svbool_t tail32 = svwhilelt_b32(maCF, maC);
                 for (size_t by = byBeg; by < byEnd; by += 2)
                 {
                     int16_t* pd = (int16_t*)dst + (by & byMask) * bR;
@@ -119,10 +121,17 @@ namespace Simd
                     }
                     for (size_t sx = 0; sx < p.srcW; sx++, pd += DF)
                     {
-                        for (size_t sc = 0; sc < maC; sc += F)
+                        size_t sc = 0;
+                        for (; sc < maCF; sc += F)
                         {
                             svint32_t s0 = UnpackU8(ps0 + sc, body32);
                             svint32_t s1 = UnpackU8(ps1 + sc, body32);
+                            svst1_s32(body32, (int32_t*)(pd + sc * bW), PackRows(s0, s1, body32));
+                        }
+                        if (sc < maC)
+                        {
+                            svint32_t s0 = UnpackU8(ps0 + sc, tail32);
+                            svint32_t s1 = UnpackU8(ps1 + sc, tail32);
                             svst1_s32(body32, (int32_t*)(pd + sc * bW), PackRows(s0, s1, body32));
                         }
                         ps0 += sC;

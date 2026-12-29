@@ -79,7 +79,7 @@ namespace Simd
             }
             else
             {
-                size_t sR = p.srcW * p.srcC, sC = p.srcC;
+                size_t sR = p.srcW * p.srcC, sC = p.srcC, maCF = AlignLo(maC, F), tail = maC - maCF;
                 size_t bW = a.dbW * 2, bC = a.maC, xPad = p.padX * 2, wPad = p.padW * 2, bR = a.dbW * a.maC;
                 for (size_t by = byBeg; by < byEnd; by += 2)
                 {
@@ -95,10 +95,17 @@ namespace Simd
                     }
                     for (size_t sx = 0; sx < p.srcW; sx++, pd += DF)
                     {
-                        for (size_t sc = 0; sc < maC; sc += F)
+                        size_t sc = 0;
+                        for (; sc < maCF; sc += F)
                         {
                             __m256i s0 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)(ps0 + sc)));
                             __m256i s1 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)(ps1 + sc)));
+                            _mm256_storeu_si256((__m256i*)(pd + sc * bW), _mm256_or_si256(s0, _mm256_slli_epi32(s1, 16)));
+                        }
+                        if (tail)
+                        {
+                            __m256i s0 = _mm256_cvtepu8_epi32(Sse41::Load(ps0 + sc, tail));
+                            __m256i s1 = _mm256_cvtepu8_epi32(Sse41::Load(ps1 + sc, tail));
                             _mm256_storeu_si256((__m256i*)(pd + sc * bW), _mm256_or_si256(s0, _mm256_slli_epi32(s1, 16)));
                         }
                         ps0 += sC;

@@ -46,6 +46,12 @@ namespace Simd
             return vreinterpretq_s32_u32(vmovl_u16(vget_low_u16(vmovl_u8(u8))));
         }
 
+        SIMD_INLINE int32x4_t UnpackU8x4(const uint8_t* src, size_t tail)
+        {
+            uint8_t buf[F] = { src[0], uint8_t(tail > 1 ? src[1] : 0), uint8_t(tail > 2 ? src[2] : 0), 0 };
+            return UnpackU8x4(buf);
+        }
+
         SIMD_INLINE int32x4_t PackRows(int32x4_t s0, int32x4_t s1)
         {
             return vorrq_s32(s0, vshlq_n_s32(s1, 16));
@@ -100,7 +106,7 @@ namespace Simd
             }
             else
             {
-                size_t sR = p.srcW * p.srcC, sC = p.srcC;
+                size_t sR = p.srcW * p.srcC, sC = p.srcC, maCF = AlignLo(maC, F), tail = maC - maCF;
                 size_t bW = a.dbW * 2, bC = a.maC, xPad = p.padX * 2, wPad = p.padW * 2, bR = a.dbW * a.maC;
                 for (size_t by = byBeg; by < byEnd; by += 2)
                 {
@@ -116,10 +122,17 @@ namespace Simd
                     }
                     for (size_t sx = 0; sx < p.srcW; sx++, pd += DF)
                     {
-                        for (size_t sc = 0; sc < maC; sc += F)
+                        size_t sc = 0;
+                        for (; sc < maCF; sc += F)
                         {
                             int32x4_t s0 = UnpackU8x4(ps0 + sc);
                             int32x4_t s1 = UnpackU8x4(ps1 + sc);
+                            vst1q_s32((int32_t*)(pd + sc * bW), PackRows(s0, s1));
+                        }
+                        if (tail)
+                        {
+                            int32x4_t s0 = UnpackU8x4(ps0 + sc, tail);
+                            int32x4_t s1 = UnpackU8x4(ps1 + sc, tail);
                             vst1q_s32((int32_t*)(pd + sc * bW), PackRows(s0, s1));
                         }
                         ps0 += sC;

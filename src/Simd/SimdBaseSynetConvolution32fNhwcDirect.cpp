@@ -178,7 +178,7 @@ namespace Simd
             const ConvParam& p = _param;
             alg.F = F;
             alg.microD = F*N;
-            alg.macroC = Simd::Min(Base::AlgCacheL1() / sizeof(float) / p.kernelY / p.kernelX / alg.microD, p.srcC);
+            alg.macroC = Simd::RestrictRange(Base::AlgCacheL1() / sizeof(float) / p.kernelY / p.kernelX / alg.microD, size_t(1), p.srcC);
             for (size_t macroH = p.dstH; macroH >= 1; macroH--)
             {
                 alg.macroH = macroH;
@@ -224,7 +224,7 @@ namespace Simd
             AlgParam & a = _old.alg;
             a.F = F;
             a.microD = a.F*2;
-            a.macroC = Simd::Min(Base::AlgCacheL1() / sizeof(float) / p.kernelY / p.kernelX / a.microD, p.srcC);
+            a.macroC = Simd::RestrictRange(Base::AlgCacheL1() / sizeof(float) / p.kernelY / p.kernelX / a.microD, size_t(1), p.srcC);
             for (size_t macroH = p.dstH; macroH >= 1; macroH--)
             {
                 a.macroH = macroH;

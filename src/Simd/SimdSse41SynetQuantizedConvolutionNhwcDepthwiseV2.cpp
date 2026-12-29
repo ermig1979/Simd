@@ -50,7 +50,7 @@ namespace Simd
         static void QuantizedConvolutionNhwcDepthwiseV2_Preprocess(const uint8_t* src, const uint8_t* zero, const ConvParam& p, const AlgParam& a, size_t dyBeg, size_t dyEnd, int16_t* dst)
         {
             __m128i _zero = _mm_set1_epi16(zero[0]);
-            size_t srcC = p.srcC, srcCF = Simd::AlignLo(p.srcC, a.F), byMask = a.bufH - 1;
+            size_t srcC = p.srcC, srcCF = Simd::AlignLo(p.srcC, a.F), tail = srcC - srcCF, byMask = a.bufH - 1;
             size_t byPad = p.kernelY - 1, srcR = p.srcW * p.srcC, bufR = a.bufW * a.bufC;
             size_t byBeg = dyBeg ? dyBeg * p.strideY + byPad : 0, byEnd = dyEnd * p.strideY + byPad;
             if (a.reorderType == 0)
@@ -71,11 +71,18 @@ namespace Simd
                     for (size_t sx = 0; sx < p.srcW; sx++)
                     {
                         size_t sc = 0;
-                        for (; sc < srcC; sc += F, pd += DF)
+                        for (; sc < srcCF; sc += F, pd += DF)
                         {
                             __m128i s0 = _mm_cvtepu8_epi32(_mm_cvtsi32_si128(*(int32_t*)(ps0 + sc)));
                             __m128i s1 = _mm_cvtepu8_epi32(_mm_cvtsi32_si128(*(int32_t*)(ps1 + sc)));
                             _mm_storeu_si128((__m128i*)pd, _mm_or_si128(s0, _mm_slli_epi32(s1, 16)));
+                        }
+                        if (tail)
+                        {
+                            __m128i s0 = _mm_cvtepu8_epi32(Sse41::Load(ps0 + sc, tail));
+                            __m128i s1 = _mm_cvtepu8_epi32(Sse41::Load(ps1 + sc, tail));
+                            _mm_storeu_si128((__m128i*)pd, _mm_or_si128(s0, _mm_slli_epi32(s1, 16)));
+                            pd += DF;
                         }
                         ps0 += p.srcC;
                         ps1 += p.srcC;
@@ -105,10 +112,17 @@ namespace Simd
                     }
                     for (size_t sx = 0; sx < p.srcW; sx++, pd += DF)
                     {
-                        for (size_t sc = 0; sc < bC; sc += F)
+                        size_t sc = 0;
+                        for (; sc < srcCF; sc += F)
                         {
                             __m128i s0 = _mm_cvtepu8_epi32(_mm_cvtsi32_si128(*(int32_t*)(ps0 + sc)));
                             __m128i s1 = _mm_cvtepu8_epi32(_mm_cvtsi32_si128(*(int32_t*)(ps1 + sc)));
+                            _mm_storeu_si128((__m128i*)(pd + sc * bW), _mm_or_si128(s0, _mm_slli_epi32(s1, 16)));
+                        }
+                        if (tail)
+                        {
+                            __m128i s0 = _mm_cvtepu8_epi32(Sse41::Load(ps0 + sc, tail));
+                            __m128i s1 = _mm_cvtepu8_epi32(Sse41::Load(ps1 + sc, tail));
                             _mm_storeu_si128((__m128i*)(pd + sc * bW), _mm_or_si128(s0, _mm_slli_epi32(s1, 16)));
                         }
                         ps0 += p.srcC;

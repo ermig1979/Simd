@@ -110,6 +110,14 @@ namespace Simd
             return _mm_loadl_epi64((__m128i*)ptr);
         }
 
+        SIMD_INLINE __m128i Load(const uint8_t* ptr, size_t size)
+        {
+            SIMD_ALIGNED(16) uint8_t buf[A] = { 0 };
+            assert(size <= A);
+            memcpy(buf, ptr, size);
+            return _mm_load_si128((const __m128i*)buf);
+        }
+
         SIMD_INLINE __m128i Load(const uint16_t* ptr, size_t size)
         {
             SIMD_ALIGNED(16) uint16_t buf[DF] = { 0 };

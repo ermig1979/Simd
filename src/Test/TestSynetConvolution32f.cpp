@@ -267,6 +267,7 @@ namespace Test
 #if 1
         result = result && SynetConvolution32fForwardAutoTest(eps, Param(1, 128, 32, 32, 128, _3, _1, _1, _0, _0, 1, aId, tT), f1, f2);
         result = result && SynetConvolution32fForwardAutoTest(eps, Param(1, 128, 32, 31, 128, _3, _1, _1, _1, _1, 1, aId, tT), f1, f2);
+        result = result && SynetConvolution32fForwardAutoTest(eps, Param(1, 4, 47, 60, 8, Size(47, 47), _1, _1, _0, _0, 1, aId, tT), f1, f2);
 #endif
 #if 0
         result = result && SynetConvolution32fForwardAutoTest(eps, Param(1, 128, 32, 32, 128, _7, _1, _1, _3, _3, 128, aRe, tT), f1, f2);

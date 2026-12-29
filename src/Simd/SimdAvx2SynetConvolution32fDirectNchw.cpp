@@ -108,10 +108,10 @@ namespace Simd
                 __m256 s00 = _mm256_loadu_ps(src);
                 __m256 s10 = _mm256_loadu_ps(src + F);
                 __m256 s02 = _mm256_loadu_ps(src + 2);
-                __m256 s12 = _mm256_loadu_ps(src + 2 + F);
+                __m256 s11 = _mm256_loadu_ps(src + 1 + F);
                 return _mm256_fmadd_ps(_mm256_shuffle_ps(s00, s10, 0x88), weight[0],
                     _mm256_fmadd_ps(_mm256_shuffle_ps(s00, s10, 0xDD), weight[1],
-                        _mm256_mul_ps(_mm256_shuffle_ps(s02, s12, 0x88), weight[2])));
+                        _mm256_mul_ps(_mm256_shuffle_ps(s02, s11, 0xD8), weight[2])));
             }
 
             static SIMD_INLINE __m256 SynetConvolution32f(const float * src, size_t step, const __m256  * weight)

@@ -382,7 +382,6 @@ namespace Simd
 			size_t srcC, size_t yBeg, size_t yEnd, const size_t bufH[2], const float* weight, const float* bias, const float* params, float* dst, int first)
 		{
 			const size_t F = svcntw();
-			const svbool_t mask = svptrue_b32();
 			size_t strideY = p.strideY, strideX = p.strideX, padY = p.padY, padX = p.padX, padH = p.padH, padW = p.padW, dstC = srcC;
 			size_t sM = (bufH[0] - 1), sD = bufH[0] ? bufH[0] * p.srcW * F : F, sX = bufH[0] ? F : p.srcC, sY = sX * p.srcW;
 			size_t dM = (bufH[1] - 1), dX = (bufH[1] ? F : p.dstC), dY = p.dstW * dX, dy0 = bufH[1] ? yBeg : 0, dD = bufH[1] ? bufH[1] * dY : F;
@@ -391,6 +390,7 @@ namespace Simd
 
 			for (size_t c = 0; c < srcC; c += F)
 			{
+				const svbool_t mask = svwhilelt_b32(c, srcC);
 				const float* _weight = weight;
 				svfloat32_t _bias = bias ? svld1_f32(mask, bias + c) : svdup_n_f32(0.0f);
 				const float* pParams = (type == ::SimdConvolutionActivationPrelu) ? params + c : params;

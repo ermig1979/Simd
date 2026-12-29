@@ -91,9 +91,10 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodyRhomb3x3<step>(y, col, a);
+                    size_t pos = Simd::Min(col, size - A - step);
+                    LoadBodyRhomb3x3<step>(y, pos, a);
                     PartialSort5(a);
-                    _mm_storeu_si128((__m128i*)(dst + col), a[2]);
+                    _mm_storeu_si128((__m128i*)(dst + pos), a[2]);
                 }
 
                 size_t col = size - A;
@@ -184,9 +185,10 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodySquare3x3<step>(y, col, a);
+                    size_t pos = Simd::Min(col, size - A - step);
+                    LoadBodySquare3x3<step>(y, pos, a);
                     PartialSort9(a);
-                    _mm_storeu_si128((__m128i*)(dst + col), a[4]);
+                    _mm_storeu_si128((__m128i*)(dst + pos), a[4]);
                 }
 
                 size_t col = size - A;
@@ -304,9 +306,10 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodyRhomb5x5<step>(y, col, a);
+                    size_t pos = Simd::Min(col, size - A - 2 * step);
+                    LoadBodyRhomb5x5<step>(y, pos, a);
                     PartialSort13(a);
-                    _mm_storeu_si128((__m128i*)(dst + col), a[6]);
+                    _mm_storeu_si128((__m128i*)(dst + pos), a[6]);
                 }
 
                 size_t col = size - A;
@@ -554,10 +557,11 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodySquare5x6<step>(y, col, a);
+                    size_t pos = Simd::Min(col, size - A - 2 * step);
+                    LoadBodySquare5x6<step>(y, pos, a);
                     Sort25x2(a);
-                    _mm_storeu_si128((__m128i*)(dst + col), a[0]);
-                    _mm_storeu_si128((__m128i*)(dst + dstStride + col), a[1]);
+                    _mm_storeu_si128((__m128i*)(dst + pos), a[0]);
+                    _mm_storeu_si128((__m128i*)(dst + dstStride + pos), a[1]);
                 }
 
                 size_t col = size - A;
@@ -593,9 +597,10 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodySquare5x5<step>(y, col, a);
+                    size_t pos = Simd::Min(col, size - A - 2 * step);
+                    LoadBodySquare5x5<step>(y, pos, a);
                     PartialSort25(a);
-                    _mm_storeu_si128((__m128i*)(dst + col), a[12]);
+                    _mm_storeu_si128((__m128i*)(dst + pos), a[12]);
                 }
 
                 size_t col = size - A;
