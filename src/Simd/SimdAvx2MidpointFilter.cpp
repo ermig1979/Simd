@@ -93,9 +93,10 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodySquare3x3<step>(y, col, a);
+                    size_t pos = Simd::Min(col, size - A - step);
+                    LoadBodySquare3x3<step>(y, pos, a);
                     Midpoint9(a);
-                    _mm256_storeu_si256((__m256i*)(dst + col), a[0]);
+                    _mm256_storeu_si256((__m256i*)(dst + pos), a[0]);
                 }
 
                 size_t col = size - A;
@@ -242,10 +243,11 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodySquare5x6<step>(y, col, a);
+                    size_t pos = Simd::Min(col, size - A - 2 * step);
+                    LoadBodySquare5x6<step>(y, pos, a);
                     Midpoint25x2(a);
-                    _mm256_storeu_si256((__m256i*)(dst + col), a[0]);
-                    _mm256_storeu_si256((__m256i*)(dst + dstStride + col), a[1]);
+                    _mm256_storeu_si256((__m256i*)(dst + pos), a[0]);
+                    _mm256_storeu_si256((__m256i*)(dst + dstStride + pos), a[1]);
                 }
 
                 size_t col = size - A;
@@ -281,9 +283,10 @@ namespace Simd
 
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBodySquare5x5<step>(y, col, a);
+                    size_t pos = Simd::Min(col, size - A - 2 * step);
+                    LoadBodySquare5x5<step>(y, pos, a);
                     Midpoint25(a);
-                    _mm256_storeu_si256((__m256i*)(dst + col), a[0]);
+                    _mm256_storeu_si256((__m256i*)(dst + pos), a[0]);
                 }
 
                 size_t col = size - A;
