@@ -47,7 +47,7 @@ namespace Simd
             if (_ax.data)
                 return;
             const size_t A = svcntb();
-            if (_param.channels == 1 && _param.srcW < 4 * _param.dstW)
+            if (_param.channels == 1 && _param.srcW < 4 * _param.dstW && _param.srcW >= A)
                 _blocks = BlockCountMax(A);
             float scale = (float)_param.srcW / _param.dstW;
             _ax.Resize(AlignHi(_param.dstW, A) * _param.channels * 2, false, _param.align);

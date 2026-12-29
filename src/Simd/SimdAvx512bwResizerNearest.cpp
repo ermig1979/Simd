@@ -64,10 +64,10 @@ namespace Simd
                     int srcIndex = _ix[dstIndex] / (int)pixelSize;
                     int dst = dstIndex * (int)pixelSize - _ix32x2[block].dst;
                     int src = srcIndex * (int)pixelSize - _ix32x2[block].src;
-                    if (src >= int(A - pixelSize) || dst >= int(A - pixelSize))
+                    if (src > int(A - pixelSize) || dst >= int(A - pixelSize))
                     {
                         block++;
-                        _ix32x2[block].src = srcIndex * (int)pixelSize;
+                        _ix32x2[block].src = Simd::Min(srcIndex * (int)pixelSize, int(_param.srcW * pixelSize - A));
                         _ix32x2[block].dst = dstIndex * (int)pixelSize;
                         if (_ix32x2[block].dst > int(dstRowSize - A))
                         {
