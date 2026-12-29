@@ -516,7 +516,7 @@ namespace Simd
         static void QuantizedConvolutionNhwcDepthwiseV1_Preprocess(const uint8_t* src, uint8_t zero, const ConvParam& p, const AlgParamV1& a, size_t dyBeg, size_t dyEnd, int32_t* dst)
         {
             __m256i _zero = _mm256_set1_epi32(zero);
-            size_t srcC = p.srcC, srcCF = Simd::AlignLo(p.srcC, a.F), byMask = a.bufH - 1;
+            size_t srcC = p.srcC, srcCF = Simd::AlignLo(p.srcC, a.F), tail = srcC - srcCF, byMask = a.bufH - 1;
             size_t byPad = p.kernelY - 1, srcR = p.srcW * p.srcC, bufR = a.bufW * a.bufC;
             size_t byBeg = dyBeg ? dyBeg * p.strideY + byPad : 0, byEnd = dyEnd * p.strideY + byPad;
             if (a.reorderType == 0)
@@ -538,8 +538,10 @@ namespace Simd
                         for (size_t sx = 0; sx < p.srcW; sx++)
                         {
                             size_t sc = 0;
-                            for (; sc < srcC; sc += F)
+                            for (; sc < srcCF; sc += F)
                                 _mm256_storeu_si256((__m256i*)(pd + sc), _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)(ps + sc))));
+                            if (tail)
+                                _mm256_storeu_si256((__m256i*)(pd + sc), _mm256_cvtepu8_epi32(Sse41::Load(ps + sc, tail)));
                             ps += p.srcC;
                             pd += a.bufC;
                         }
@@ -575,8 +577,11 @@ namespace Simd
                         }
                         for (size_t sx = 0; sx < p.srcW; sx++, pd += a.F)
                         {
-                            for (size_t sc = 0; sc < bC; sc += F)
+                            size_t sc = 0;
+                            for (; sc < srcCF; sc += F)
                                 _mm256_storeu_si256((__m256i*)(pd + sc * bW), _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)(ps + sc))));
+                            if (tail)
+                                _mm256_storeu_si256((__m256i*)(pd + sc * bW), _mm256_cvtepu8_epi32(Sse41::Load(ps + sc, tail)));
                             ps += p.srcC;
                         }
                         if (wPad)

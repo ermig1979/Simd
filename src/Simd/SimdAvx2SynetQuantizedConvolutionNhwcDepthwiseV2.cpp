@@ -51,7 +51,7 @@ namespace Simd
         static void QuantizedConvolutionNhwcDepthwiseV2_Preprocess(const uint8_t* src, const uint8_t* zero, const ConvParam& p, const AlgParam& a, size_t dyBeg, size_t dyEnd, int16_t* dst)
         {
             __m256i _zero = _mm256_set1_epi16(zero[0]);
-            size_t srcC = p.srcC, srcCF = Simd::AlignLo(p.srcC, a.F), byMask = a.bufH - 1;
+            size_t srcC = p.srcC, srcCF = Simd::AlignLo(p.srcC, a.F), tail = srcC - srcCF, byMask = a.bufH - 1;
             size_t byPad = p.kernelY - 1, srcR = p.srcW * p.srcC, bufR = a.bufW * a.bufC;
             size_t byBeg = dyBeg ? dyBeg * p.strideY + byPad : 0, byEnd = dyEnd * p.strideY + byPad;
             if (a.reorderType == 0)
@@ -72,11 +72,18 @@ namespace Simd
                     for (size_t sx = 0; sx < p.srcW; sx++)
                     {
                         size_t sc = 0;
-                        for (; sc < srcC; sc += F, pd += DF)
+                        for (; sc < srcCF; sc += F, pd += DF)
                         {
                             __m256i s0 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)(ps0 + sc)));
                             __m256i s1 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)(ps1 + sc)));
                             _mm256_storeu_si256((__m256i*)pd, _mm256_or_si256(s0, _mm256_slli_epi32(s1, 16)));
+                        }
+                        if (tail)
+                        {
+                            __m256i s0 = _mm256_cvtepu8_epi32(Sse41::Load(ps0 + sc, tail));
+                            __m256i s1 = _mm256_cvtepu8_epi32(Sse41::Load(ps1 + sc, tail));
+                            _mm256_storeu_si256((__m256i*)pd, _mm256_or_si256(s0, _mm256_slli_epi32(s1, 16)));
+                            pd += DF;
                         }
                         ps0 += p.srcC;
                         ps1 += p.srcC;
@@ -106,10 +113,17 @@ namespace Simd
                     }
                     for (size_t sx = 0; sx < p.srcW; sx++, pd += DF)
                     {
-                        for (size_t sc = 0; sc < bC; sc += F)
+                        size_t sc = 0;
+                        for (; sc < srcCF; sc += F)
                         {
                             __m256i s0 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)(ps0 + sc)));
                             __m256i s1 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)(ps1 + sc)));
+                            _mm256_storeu_si256((__m256i*)(pd + sc * bW), _mm256_or_si256(s0, _mm256_slli_epi32(s1, 16)));
+                        }
+                        if (tail)
+                        {
+                            __m256i s0 = _mm256_cvtepu8_epi32(Sse41::Load(ps0 + sc, tail));
+                            __m256i s1 = _mm256_cvtepu8_epi32(Sse41::Load(ps1 + sc, tail));
                             _mm256_storeu_si256((__m256i*)(pd + sc * bW), _mm256_or_si256(s0, _mm256_slli_epi32(s1, 16)));
                         }
                         ps0 += p.srcC;
