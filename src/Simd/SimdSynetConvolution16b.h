@@ -338,6 +338,7 @@ namespace Simd
             virtual String Ext() const { return "Base"; }
             virtual String Desc() const;
             virtual size_t ExternalBufferSize() const;
+            virtual size_t InternalBufferSize() const;
             virtual void SetParams(const float* weight, const float* bias, const float* params);
             virtual void Forward(const uint8_t* src, uint8_t* buf, uint8_t* dst);
 
@@ -347,6 +348,7 @@ namespace Simd
             {
                 size_t srcH, srcW, srcC;
                 size_t bufS, weightStep, elem;
+                Array<size_t> srcOffs;
             };
 
             typedef void(*PreprocessPtr)(const uint8_t* src, const ConvParam& p, const AlgParam& a, uint16_t* dst);

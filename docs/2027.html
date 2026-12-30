@@ -48,6 +48,8 @@
 </ul>
 <h5>Improving</h5>
 <ul>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcSpecV4 using precomputed source offsets and double buffering to overlap convolution with bias and activation processing.</li>
+ <li>Improved AMX-BF16 selection between SynetConvolution16bNhwcSpecV4 and SpecV5 for single images with output widths of 16 and 32.</li>
  <li>Improved AMX-BF16 selection of SynetConvolution16bNhwcSpecV5 for small channel counts, packed BF16 batches and partially filled spatial tiles.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcSpecV5 for small kernels with 2 to 8 reduction steps in the last input channel block.</li>
  <li>Improved AMX-BF16 selection between SynetConvolution16bNhwcSpecV3, SpecV4 and SpecV5 for small outputs, batched convolutions with small kernels, and 5x5 and 7x7 kernels.</li>

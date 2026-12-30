@@ -55,7 +55,12 @@ namespace Simd
             a.srcW = p.srcW + p.padX + p.padW;
             a.srcC = AlignHi(p.srcC, 32);
             a.bufS = a.srcH * a.srcW * a.srcC;
-            a.weightStep = p.kernelY * p.kernelX * (a.srcC / 32) * 1024;
+            a.srcOffs.Resize(p.kernelY * p.kernelX * (a.srcC / 32));
+            for (size_t y = 0, i = 0; y < p.kernelY; ++y)
+                for (size_t x = 0; x < p.kernelX; ++x)
+                    for (size_t c = 0; c < a.srcC; c += 32)
+                        a.srcOffs[i++] = (y * a.srcW + x) * a.srcC + c;
+            a.weightStep = a.srcOffs.size * 1024;
             a.elem = _elemD;
 
             _stepS = p.srcH * p.srcW * p.srcC * _elemS;
@@ -65,6 +70,11 @@ namespace Simd
         size_t SynetConvolution16bNhwcSpecV4::ExternalBufferSize() const
         {
             return _alg.bufS * sizeof(uint16_t);
+        }
+
+        size_t SynetConvolution16bNhwcSpecV4::InternalBufferSize() const
+        {
+            return SynetConvolution16b::InternalBufferSize() + _alg.srcOffs.RawSize();
         }
 
         void SynetConvolution16bNhwcSpecV4::SetParams(const float* weight, const float* bias, const float* params)
@@ -136,10 +146,18 @@ namespace Simd
             const size_t srcC = AlignHi(p.srcC, 32);
             const size_t dstC = AlignHi(p.dstC, 32);
             const size_t K = p.kernelY * p.kernelX * srcC;
-            // AMX-BF16: SpecV4 is faster once K is long enough. For dstW >= 32 the weight panel is
-            // reloaded, so the bf16 weight volume (2*K*dstC) is kept at or below 1.5 MB.
-            if (K < 768 || p.batch <= 1)
+            if (K < 768)
                 return false;
+            if (p.batch == 1)
+            {
+                // Xeon Gold 5412U: at widths 16 and 32 SpecV4 saves 9% when SpecV5 computes extra positions.
+                if ((p.dstW != 16 && p.dstW != 32) || !(p.IsKernel(3) || p.IsKernel(5) || p.IsKernel(7)))
+                    return false;
+                const size_t srcW = p.srcW + Simd::Max(p.padX, p.padW);
+                const size_t work5 = AlignHi((p.dstH - 1) * srcW + p.dstW, 32);
+                return p.dstH * p.dstW < work5 && dstC <= (768 * 1024) / K;
+            }
+            // Wide rows reload the weight panel, so keep BF16 weights within 1.5 MiB.
             if (p.dstW < 32)
                 return p.dstW >= 10 && K <= 16 * 1024;
             return dstC <= (768 * 1024) / K;

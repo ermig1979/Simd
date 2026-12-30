@@ -325,6 +325,16 @@ namespace Test
         // SpecV4 saves less than 10% of the positions for these 5x5 and 7x7 kernels.
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 14, 32, 64, _5, _1, _1, _2, _2, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 14, 30, 96, _7, _1, _1, _3, _3, 1, aRe, tT, f32, f32), c, f1, f2);
+        // SpecV4: single images with extra SpecV5 positions, equal work, and weights above 1.5 MiB.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 95, 7, 16, 65, _3, _1, _1, _1, _1, 1, aPr, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 6, 32, 97, _5, _1, _1, _2, _2, 1, aGe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 64, 5, 16, 32, _7, _1, _1, _3, _3, 1, aSw, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 96, 8, 14, 96, _3, _1, _1, Size(2, 1), Size(2, 1), 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 4, 32, 128, _7, _1, _1, _3, _3, 1, aRe, tT, b16, f32), c, f1, f2);
+        // SpecV4: odd row pairs, partial tiles and a channel tail after two complete blocks.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 63, 7, 15, 47, _5, _1, _1, _2, _2, 1, aMi, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 9, 31, 95, _7, _1, _1, _3, _3, 1, aHs, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 256, 4, 49, 79, Size(1, 3), _1, _1, Size(0, 1), Size(0, 1), 1, aPr, tT, b16, f32), c, f1, f2);
         // SpecV5: shared padding, dilated and rectangular kernels, and a single spatial tile above L2.
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 5, 5, 96, _3, _1, _1, _2, _2, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 65, 7, 9, 97, _5, _1, _1, _1, _3, 1, aPr, tT, f32, b16), c, f1, f2);

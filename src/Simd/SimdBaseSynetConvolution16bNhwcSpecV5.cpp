@@ -201,6 +201,8 @@ namespace Simd
             const size_t dstC = AlignHi(p.dstC, 32);
             const size_t area = p.kernelY * p.kernelX;
             const bool spec4 = SynetConvolution16bNhwcSpecV4::Preferable(p);
+            if (p.batch == 1 && spec4)
+                return false;
             // Xeon Gold 5412U: even one output block pays off for 5x5 and 7x7 against SpecV3.
             if ((srcC == 32 && dstC < 96) || (srcC == 64 && dstC < 64))
             {
