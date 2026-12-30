@@ -48,9 +48,14 @@ namespace Simd
 
 #if defined(SIMD_INIT_AS_CHAR)
 
+    // Keep x86 vector constants statically initialized before CPU dispatch.
+#ifdef SIMD_CPP_2011_ENABLE
+    template <class T> SIMD_INLINE constexpr char GetChar(T value, size_t index)
+#else
     template <class T> SIMD_INLINE char GetChar(T value, size_t index)
+#endif
     {
-        return ((char*)&value)[index];
+        return char((uint64_t(value) >> (8 * index)) & 0xFF);
     }
 
 #define SIMD_AS_CHAR(a) char(a)
