@@ -37,6 +37,7 @@
 #include "Simd/SimdFrame.hpp"
 #include "Simd/SimdPyramid.hpp"
 #include "Simd/SimdDefs.h"
+#include "Simd/SimdInit.h"
 #include "Simd/SimdSynet.hpp"
 
 #include <cstring>
@@ -45,6 +46,13 @@
 
 namespace Test
 {
+#if defined(SIMD_INIT_AS_CHAR) && defined(SIMD_CPP_2011_ENABLE)
+    static_assert(Simd::GetChar(int16_t(0x1234), 0) == 0x34 &&
+        Simd::GetChar(int32_t(0x12345678), 3) == 0x12 &&
+        uint8_t(Simd::GetChar(int64_t(-2), 7)) == 0xFF,
+        "SIMD constants must use compile-time little-endian byte extraction.");
+#endif
+
     static void TestCpuInfo()
     {
         std::cout << "Simd Library : " << SimdVersion() << std::endl;
