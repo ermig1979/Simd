@@ -483,6 +483,13 @@ namespace Test
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 4, 30, 30, 64, _7, _1, _2, _3, _3, 1, aId, f, u8, u8), o, f1, f2);
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 3, 30, 30, 64, _7, _1, _2, _3, _3, 1, aId, f, u8, u8), o, f1, f2);
 #endif
+        // YOLOv9-t grouped convolutions (#1174).
+        for (SimdConvolutionActivationType activation : { aId, aSw })
+        {
+            result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 64, 16, 88, 64, _3, _1, _1, _1, _1, 4, activation, t, u8, u8), o, f1, f2);
+            result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 64, 8, 44, 64, _3, _1, _1, _1, _1, 4, activation, t, u8, u8), o, f1, f2);
+            result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 64, 4, 22, 64, _3, _1, _1, _1, _1, 4, activation, t, u8, u8), o, f1, f2);
+        }
 
         return result;
     }
