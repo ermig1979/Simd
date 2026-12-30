@@ -48,6 +48,7 @@
 </ul>
 <h5>Improving</h5>
 <ul>
+ <li>AMX-BF16 optimization of bias and activation processing in class SynetConvolution16bNhwcSpecV4 for full and partial output channel blocks.</li>
  <li>Improved AMX-BF16 selection of SynetConvolution16bNhwcSpecV4 for shorter reductions at output widths of 32 and 64.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcSpecV4 using precomputed source offsets and double buffering to overlap convolution with bias and activation processing.</li>
  <li>Improved AMX-BF16 selection between SynetConvolution16bNhwcSpecV4 and SpecV5 for single images with output widths of 16 and 32.</li>

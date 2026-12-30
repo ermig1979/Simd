@@ -346,6 +346,11 @@ namespace Test
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 64, 5, 16, 32, _7, _1, _1, _3, _3, 1, aSw, tT, f32, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 96, 8, 14, 96, _3, _1, _1, Size(2, 1), Size(2, 1), 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 4, 32, 128, _7, _1, _1, _3, _3, 1, aRe, tT, b16, f32), c, f1, f2);
+        // SpecV4: PReLU and GELU with full output blocks and tails of 16, 17 and 1 channels.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 7, 15, 48, _5, _1, _1, _2, _2, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 7, 32, 81, _3, _1, _1, _1, _1, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 7, 32, 96, _3, _1, _1, _1, _1, 1, aGe, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 128, 3, 64, 97, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aGe, tT, f32, b16), c, f1, f2);
         // SpecV4: odd row pairs, partial tiles and a channel tail after two complete blocks.
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 63, 7, 15, 47, _5, _1, _1, _2, _2, 1, aMi, tT, b16, f32), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 9, 31, 95, _7, _1, _1, _3, _3, 1, aHs, tT, f32, b16), c, f1, f2);
