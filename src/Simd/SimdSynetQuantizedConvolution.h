@@ -28,6 +28,9 @@
 #include "Simd/SimdArray.h"
 #include "Simd/SimdPerformance.h"
 
+#include <memory>
+#include <vector>
+
 #ifdef _N
 #undef _N
 #endif
@@ -102,6 +105,46 @@ namespace Simd
             float _srcScale, _intScale, _dstScale;
             bool _src8u, _dst8u, _is1x1;
             size_t _merge, _sizeS, _sizeD, _elemS, _elemD;
+        };
+
+        //------------------------------------------------------------------------------------------------
+
+        class SynetQuantizedConvolutionNhwcGroup : public SynetQuantizedConvolution
+        {
+        public:
+            static bool Preferable(const ConvParam& p);
+
+            template<class Spec, class Gemm> static SynetQuantizedConvolution* Create(const ConvParam& p, size_t F)
+            {
+                ConvParam part = p;
+                part.srcC /= p.group;
+                part.dstC /= p.group;
+                part.group = part.batch = 1;
+                // SpecV0 pads the input channels to 4 * F.
+                bool spec = part.srcC >= 2 * F && Spec::Preferable(part);
+                std::unique_ptr<SynetQuantizedConvolutionNhwcGroup> group(new SynetQuantizedConvolutionNhwcGroup(p));
+                for (size_t g = 0; g < p.group; ++g)
+                {
+                    if (spec)
+                        group->_groups[g].reset(new Spec(part));
+                    else
+                        group->_groups[g].reset(new Gemm(part));
+                }
+                return group.release();
+            }
+
+            virtual String Ext() const { return _groups[0]->Ext(); }
+            virtual String Desc() const { return Ext() + "::NhwcGroup"; }
+            virtual size_t ExternalBufferSize() const;
+            virtual size_t InternalBufferSize() const;
+            virtual void SetParams(const float* ioScale, const uint8_t* ioZero, const int8_t* weight, const float* weightScale, const int32_t* bias, const float* params);
+            virtual void Forward(const uint8_t* src, uint8_t* buf, uint8_t* dst);
+
+        private:
+            SynetQuantizedConvolutionNhwcGroup(const ConvParam& p) : SynetQuantizedConvolution(p), _groups(p.group) {}
+            virtual void SetWeight(const int8_t*) { assert(0); }
+
+            std::vector<std::unique_ptr<SynetQuantizedConvolution> > _groups;
         };
 
         //------------------------------------------------------------------------------------------------

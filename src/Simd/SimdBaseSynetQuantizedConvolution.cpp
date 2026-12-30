@@ -301,6 +301,76 @@ namespace Simd
 
         //------------------------------------------------------------------------------------------------
 
+        bool SynetQuantizedConvolutionNhwcGroup::Preferable(const ConvParam& p)
+        {
+            if (!p.trans || p.group <= 1 || p.IsDepthwise() || p.srcC % p.group || p.dstC % p.group)
+                return false;
+            size_t C = p.srcC / p.group, D = p.dstC / p.group;
+            return C >= 4 && C % 4 == 0 && D >= 4;
+        }
+
+        size_t SynetQuantizedConvolutionNhwcGroup::ExternalBufferSize() const
+        {
+            return AlignHi(_sizeS / _param.group, SIMD_ALIGN) + AlignHi(_sizeD / _param.group, SIMD_ALIGN)
+                + _groups[0]->ExternalBufferSize();
+        }
+
+        size_t SynetQuantizedConvolutionNhwcGroup::InternalBufferSize() const
+        {
+            size_t size = SynetQuantizedConvolution::InternalBufferSize();
+            for (size_t g = 0; g < _param.group; ++g)
+                size += _groups[g]->InternalBufferSize();
+            return size;
+        }
+
+        void SynetQuantizedConvolutionNhwcGroup::SetParams(const float* ioScale, const uint8_t* ioZero, const int8_t* weight,
+            const float* weightScale, const int32_t* bias, const float* params)
+        {
+            const ConvParam& p = _param;
+            size_t K = p.kernelY * p.kernelX * (p.srcC / p.group), D = p.dstC / p.group;
+            Array8i packed(K * D);
+            for (size_t g = 0; g < p.group; ++g)
+            {
+                size_t d = g * D;
+                for (size_t k = 0; k < K; ++k)
+                    memcpy(packed.data + k * D, weight + k * p.dstC + d, D);
+                const float* activation = params && p.activation == SimdConvolutionActivationPrelu ? params + d : params;
+                _groups[g]->SetParams(ioScale, ioZero, packed.data, weightScale + d, bias ? bias + d : NULL, activation);
+            }
+        }
+
+        static void CopyGroup(const uint8_t* src, size_t srcStride, uint8_t* dst, size_t dstStride, size_t channels, size_t spatial)
+        {
+            if (channels == 16)
+                for (size_t i = 0; i < spatial; ++i)
+                    memcpy(dst + i * dstStride, src + i * srcStride, 16);
+            else
+                for (size_t i = 0; i < spatial; ++i)
+                    memcpy(dst + i * dstStride, src + i * srcStride, channels);
+        }
+
+        void SynetQuantizedConvolutionNhwcGroup::Forward(const uint8_t* src, uint8_t* buf, uint8_t* dst)
+        {
+            const ConvParam& p = _param;
+            size_t C = p.srcC / p.group, D = p.dstC / p.group;
+            buf = Buffer(buf);
+            uint8_t* input = Allocate<uint8_t>(buf, _sizeS / p.group);
+            uint8_t* output = Allocate<uint8_t>(buf, _sizeD / p.group);
+            for (size_t b = 0; b < p.batch; ++b)
+            {
+                for (size_t g = 0; g < p.group; ++g)
+                {
+                    CopyGroup(src + g * C, p.srcC, input, C, C, p.srcH * p.srcW);
+                    _groups[g]->Forward(input, buf, output);
+                    CopyGroup(output, D, dst + g * D, p.dstC, D, p.dstH * p.dstW);
+                }
+                src += _sizeS;
+                dst += _sizeD;
+            }
+        }
+
+        //------------------------------------------------------------------------------------------------
+
         SynetQuantizedConvolutionGemm::SynetQuantizedConvolutionGemm(const ConvParam& p)
             : SynetQuantizedConvolution(p)
         {
