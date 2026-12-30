@@ -326,7 +326,7 @@ namespace Simd
 
         template<> SIMD_INLINE float32x4_t Activate<::SimdConvolutionActivationMish>(float32x4_t value, const float* params, size_t offset)
         {
-            return Neon::Mish<1>(value, vld1q_dup_f32(params + 0));
+            return Neon::Mish<2>(value, vld1q_dup_f32(params + 0));
         }
 
         template<> SIMD_INLINE float32x4_t Activate<::SimdConvolutionActivationHardSigmoid>(float32x4_t value, const float* params, size_t offset)

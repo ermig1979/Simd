@@ -405,7 +405,7 @@ namespace Simd
                             for (; i < aligned; i += F)
                             {
                                 float32x4_t value = vaddq_f32(Load<false>(dst + i), Load<false>(bias + i));
-                                Store<false>(dst + i, Neon::Mish<1>(value, _threshold));
+                                Store<false>(dst + i, Neon::Mish<2>(value, _threshold));
                             }
                             for (; i < count; ++i)
                                 dst[i] = Base::SynetMish32f(dst[i] + bias[i], threshold);
@@ -421,7 +421,7 @@ namespace Simd
                             for (; j < aligned; j += F)
                             {
                                 float32x4_t value = vaddq_f32(Load<false>(dst + j), _bias);
-                                Store<false>(dst + j, Neon::Mish<1>(value, _threshold));
+                                Store<false>(dst + j, Neon::Mish<2>(value, _threshold));
                             }
                             for (; j < size; ++j)
                                 dst[j] = Base::SynetMish32f(dst[j] + bias[i], threshold);
