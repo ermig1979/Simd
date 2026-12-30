@@ -393,6 +393,8 @@ namespace Simd
 #else
                 bool overflow = SimdCpuInfo(SimdCpuInfoAvx512vnni) == 0;
 #endif
+                if (p.IsDepthwise())
+                    overflow = false;
                 for (size_t g = 0; g < p.group; ++g)
                 {
                     if (p.trans)
