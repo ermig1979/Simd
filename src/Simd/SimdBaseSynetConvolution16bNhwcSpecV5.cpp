@@ -193,50 +193,59 @@ namespace Simd
             if (p.trans == 0 || p.group != 1 || !p.IsStride(1) || p.IsKernel(1) ||
                 p.dstH * p.dstW < 16 || p.srcC < 32 || p.dstC < 32)
                 return false;
-            // Keep SpecV4 for small kernels where its weight panels are already preferred.
-            if (p.kernelY * p.kernelX < 9 && SynetConvolution16bNhwcSpecV4::Preferable(p))
-                return false;
             // Adjacent rows share their horizontal padding. Output rows must not overlap.
             const size_t srcW = p.srcW + Simd::Max(p.padX, p.padW);
             if (p.dstW > srcW)
                 return false;
             const size_t srcC = AlignHi(p.srcC, 32);
             const size_t dstC = AlignHi(p.dstC, 32);
-            // Xeon Gold 5412U: small channel counts need more output blocks to amortize preprocessing.
+            const size_t area = p.kernelY * p.kernelX;
+            const bool spec4 = SynetConvolution16bNhwcSpecV4::Preferable(p);
+            // Xeon Gold 5412U: even one output block pays off for 5x5 and 7x7 against SpecV3.
             if ((srcC == 32 && dstC < 96) || (srcC == 64 && dstC < 64))
-                return false;
+            {
+                if (spec4 || !(p.IsKernel(5) || p.IsKernel(7)))
+                    return false;
+            }
             const size_t dstS = (p.dstH - 1) * srcW + p.dstW;
             const size_t work5 = AlignHi(dstS, 32);
-            if (srcC == 32 && dstS <= 96 && (p.IsKernel(3) || p.kernelY * p.kernelX < 9) &&
-                SynetConvolution16bNhwcSpecV3::Preferable(p))
+            const bool bf16 = p.srcT == SimdTensorData16b && p.dstT == SimdTensorData16b;
+            const bool shortBf16 = bf16 && area <= 3;
+            if (dstS <= 96 && ((srcC == 32 && (p.IsKernel(3) || area < 9)) ||
+                (srcC == 64 && shortBf16 && p.batch > 1)) && SynetConvolution16bNhwcSpecV3::Preferable(p))
             {
                 // Xeon Gold 5412U: SpecV3 saves 12% on BF16 by finishing with a 16-position tail.
-                if (p.IsKernel(3) && p.batch == 1 && dstC <= 128 && p.srcT == SimdTensorData16b && p.dstT == SimdTensorData16b &&
-                    dstS > 32 && dstS <= 48)
+                if (p.IsKernel(3) && p.batch == 1 && dstC <= 128 && bf16 && dstS > 32 && dstS <= 48)
                     return false;
                 if (p.batch > 1)
                 {
                     const size_t srcH = p.srcH + Simd::Max(p.padY, p.padH);
                     const size_t image = srcH * srcW;
-                    // SpecV3 packs the full batch in half of L2. It wins when this saves over 20% of positions.
+                    // SpecV3 packs the full batch in half of L2. On Xeon Gold 5412U short BF16 kernels
+                    // need over 10% fewer positions for 32 inputs and over 30% fewer for 64 inputs.
                     if (p.batch <= Base::AlgCacheL2() / 2 / sizeof(uint16_t) / srcC / image)
                     {
                         const size_t work3 = AlignHi((p.batch - 1) * image + dstS, 16);
-                        if (5 * work3 < 4 * p.batch * work5)
+                        const size_t threshold = shortBf16 ? (srcC == 32 ? 9 : 7) : 8;
+                        if (10 * work3 < threshold * p.batch * work5)
                             return false;
                     }
                 }
             }
-            if (p.batch > 1 && p.dstW >= 10 && p.dstW <= 32 && SynetConvolution16bNhwcSpecV4::Preferable(p))
+            if (spec4)
             {
+                const size_t work4 = AlignHi(p.dstW, 16) * p.dstH;
+                // Xeon Gold 5412U: short kernels save 24% when SpecV5 skips at least a quarter of the work.
+                if (area < 9 && (p.dstW >= 32 || 4 * work5 > 3 * work4))
+                    return false;
                 if (srcC >= 96 && (p.dstW == 16 || p.dstW == 32))
                     return false;
-                // Xeon Gold 5412U: SpecV4 wins with at least 10% fewer positions, except for FP32 5x5 with 32 inputs.
-                const bool keep5x5 = p.IsKernel(5) && srcC == 32 && p.srcT == SimdTensorData32f;
-                if (!keep5x5 && (p.IsKernel(5) || p.IsKernel(7)))
+                // SpecV4 wins with fewer positions for 7x7 and for 5x5 with at least 64 inputs.
+                if (p.dstW <= 32 && work4 < work5)
                 {
-                    const size_t work4 = AlignHi(p.dstW, 16) * p.dstH;
-                    if (10 * work4 <= 9 * work5)
+                    if (p.IsKernel(7) || (p.IsKernel(5) && srcC >= 64))
+                        return false;
+                    if (p.IsKernel(5) && p.srcT != SimdTensorData32f && 10 * work4 <= 9 * work5)
                         return false;
                 }
             }
@@ -245,7 +254,7 @@ namespace Simd
                 return true;
             // Repeated weight scans slow down above 3/4 of L2, or 1/2 for large input panels.
             const size_t limit = Base::AlgCacheL2() * (srcC > 320 ? 2 : 3) / 4;
-            return dstC <= limit / sizeof(uint16_t) / (srcC * p.kernelY * p.kernelX);
+            return dstC <= limit / sizeof(uint16_t) / (srcC * area);
         }
     }
 #endif
