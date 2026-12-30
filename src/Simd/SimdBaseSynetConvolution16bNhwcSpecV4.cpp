@@ -147,7 +147,17 @@ namespace Simd
             const size_t dstC = AlignHi(p.dstC, 32);
             const size_t K = p.kernelY * p.kernelX * srcC;
             if (K < 768)
-                return false;
+            {
+                // Xeon Gold 5412U: full 32-position tiles save 8-9% with at least two rows and 64 outputs.
+                if ((p.dstW != 32 && p.dstW != 64) || p.dstH < 2 || p.dstC < 64)
+                    return false;
+                // FP32 channel tails and two short rows need more K steps to amortize preprocessing.
+                const bool tail32f = p.srcT == SimdTensorData32f && p.srcC != srcC;
+                const bool small = p.dstW == 32 && p.dstH == 2;
+                const size_t minK = tail32f || small ? 576 : (p.dstW == 32 ? 480 : 384);
+                if (K < minK)
+                    return false;
+            }
             if (p.batch == 1)
             {
                 // Xeon Gold 5412U: at widths 16 and 32 SpecV4 saves 9% when SpecV5 computes extra positions.

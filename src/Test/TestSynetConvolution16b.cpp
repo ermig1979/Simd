@@ -325,6 +325,21 @@ namespace Test
         // SpecV4 saves less than 10% of the positions for these 5x5 and 7x7 kernels.
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 14, 32, 64, _5, _1, _1, _2, _2, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 14, 30, 96, _7, _1, _1, _3, _3, 1, aRe, tT, f32, f32), c, f1, f2);
+        // SpecV5 stays below the SpecV4 thresholds at K = 448 and K = 320, respectively.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 3, 32, 96, Size(7, 1), _1, _1, Size(3, 0), Size(3, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 3, 64, 96, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        // SpecV4: K = 480 at width 32, except for height 2 and FP32 input channel tails.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 3, 32, 64, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aRe, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 2, 32, 64, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aRe, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 95, 3, 32, 65, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 95, 3, 32, 65, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aPr, tT, b16, f32), c, f1, f2);
+        // SpecV4: K = 384 at width 64 requires at least two rows and 64 output channels.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 128, 2, 64, 64, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 128, 1, 64, 64, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 128, 2, 64, 63, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        // SpecV4: K = 576 with an FP32 tail for a single image and for two short rows.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 63, 5, 32, 96, _3, _1, _1, _1, _1, 1, aGe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 191, 2, 32, 96, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aHs, tT, f32, b16), c, f1, f2);
         // SpecV4: single images with extra SpecV5 positions, equal work, and weights above 1.5 MiB.
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 95, 7, 16, 65, _3, _1, _1, _1, _1, 1, aPr, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 6, 32, 97, _5, _1, _1, _2, _2, 1, aGe, tT, f32, f32), c, f1, f2);
