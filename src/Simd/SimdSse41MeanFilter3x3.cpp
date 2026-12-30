@@ -75,8 +75,9 @@ namespace Simd
             SumCol(a, src0 + 0);
             for (size_t col = A; col < bodySize; col += A)
             {
-                LoadBody3<step>(src + col, a);
-                SumCol(a, src0 + col);
+                size_t pos = col + A + step > size ? size - A - step : col;
+                LoadBody3<step>(src + pos, a);
+                SumCol(a, src0 + pos);
             }
             LoadTail3<step>(src + size - A, a);
             SumCol(a, src0 + size - A);
@@ -93,14 +94,18 @@ namespace Simd
                 SumCol(a, src2 + 0);
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBody3<step>(s2 + col, a);
-                    SumCol(a, src2 + col);
+                    size_t pos = col + A + step > size ? size - A - step : col;
+                    LoadBody3<step>(s2 + pos, a);
+                    SumCol(a, src2 + pos);
                 }
                 LoadTail3<step>(s2 + size - A, a);
                 SumCol(a, src2 + size - A);
 
                 for (size_t col = 0; col < bodySize; col += A)
-                    _mm_storeu_si128((__m128i*)(dst + col), AverageRow(src0, src1, src2, col));
+                {
+                    size_t pos = col > step && size > A + step && col + A + step > size ? size - A - step : col;
+                    _mm_storeu_si128((__m128i*)(dst + pos), AverageRow(src0, src1, src2, pos));
+                }
                 _mm_storeu_si128((__m128i*)(dst + size - A), AverageRow(src0, src1, src2, size - A));
 
                 Swap(src0, src2);
