@@ -443,6 +443,7 @@ namespace Test
 #endif
 #if 1
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 23, 20, 20, 23, _1, _1, _1, _0, _0, 23, aId, t, u8, u8), o, f1, f2);
+        result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 23, 20, 20, 23, _3, _2, _1, _2, _2, 23, aId, t, u8, u8), o, f1, f2);
 #endif
 #if 0
         result = result && SynetQuantizedConvolutionForwardAutoTest(e, Param(1, 192, 5, 5, 56, _1, _1, _1, _0, _0, 1, aId, t, u8, u8), o, f1, f2);
