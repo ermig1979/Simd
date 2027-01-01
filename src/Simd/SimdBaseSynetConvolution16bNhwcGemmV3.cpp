@@ -33,6 +33,11 @@ namespace Simd
             : SynetConvolution16bNhwcGemmV2(p)
         {
             SetAlgParam();
+            // V3 completes each output tile in one pass, even when the input tile exceeds L1.
+            _alg.macroK = _alg.bufK;
+            _alg.macroD = p.dstC;
+            _alg.sumBuf = 0;
+            _alg.dB = p.dstC;
         }
 
         String SynetConvolution16bNhwcGemmV3::Desc() const
@@ -46,9 +51,26 @@ namespace Simd
                 return false;
             if (!p.IsDilation(1))
                 return false;
-            // Keep one input tile in L1 and the packed weights in half of L2.
+            // Keep the packed weights in half of L2.
             const size_t K = AlignHi(p.srcC * p.kernelY * p.kernelX, 32), M = p.batch * p.dstH * p.dstW;
-            if (K < 96 || K > 576 || K * 32 * 2 > AlgCacheL1() || K * AlignHi(p.dstC, 32) * 2 > AlgCacheL2() / 2)
+            if (K < 96 || K > 1152 || K * AlignHi(p.dstC, 32) * 2 > AlgCacheL2() / 2)
+                return false;
+            if (K > 576)
+            {
+                if (p.dstC < 256)
+                    return false;
+                const bool spatial = p.IsKernel(2) || p.IsKernel(3) || p.IsKernel(4) || p.IsKernel(5) || p.IsKernel(7);
+                // Xeon Gold 5412U: 22-23% faster on short outputs, 26% on large maps beyond the L1 limit.
+                if (p.Is1x1() || (spatial && p.IsStride(2)))
+                    return M <= 49 || (K > 768 && p.dstH * p.dstW >= 1024);
+                if (!spatial || !p.IsStride(1))
+                    return false;
+                // Packing across kernel positions beats NhwcSpec by 1.58x (5x5) and 2.42x (7x7).
+                if ((p.IsKernel(5) && K <= 608) || (p.IsKernel(7) && K <= 992))
+                    return true;
+                return M <= 32 && p.dstW <= 8;
+            }
+            if (K * 32 * 2 > AlgCacheL1())
                 return false;
             // ForwardAny can split a batch at image boundaries, so check the spatial tail per image.
             const bool tail = !Aligned(p.dstH * p.dstW, 32);

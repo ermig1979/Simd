@@ -48,6 +48,7 @@
 </ul>
 <h5>Improving</h5>
 <ul>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for reductions with 19 to 36 AMX steps.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for short reductions with 3 to 7 AMX steps.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for spatial sizes and output channel counts not divisible by 32.</li>
  <li>AMX-BF16 optimization of 1x1 convolutions and larger kernels with strides 1 and 2 by class SynetConvolution16bNhwcGemmV3 using input tiles in L1 cache and weights in L2 cache.</li>

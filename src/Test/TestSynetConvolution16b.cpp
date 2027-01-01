@@ -248,6 +248,13 @@ namespace Test
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 9, 4, 8, 513, _3, _1, _1, _1, _1, 1, aPr, tT, b16, f32), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 3, 5, 257, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 192, 8, 8, 256, _1, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
+        // Long K, including input tiles larger than L1 and partial output tiles.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 577, 7, 7, 257, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 4, 4, 287, _3, _1, _1, _1, _1, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 13, 13, 256, _3, _1, _2, _1, _1, 1, aId, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 24, 8, 8, 256, _5, _1, _1, _2, _2, 1, aRe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 20, 7, 9, 257, _7, _1, _1, _3, _3, 1, aPr, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 800, 32, 32, 256, _1, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
         // Overlapping padded borders in GemmV2 and GemmV3.
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4, 1, 1, 128, _7, _1, _2, _3, _3, 1, aPr, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4, 1, 1, 128, _7, _1, _2, _3, _3, 1, aPr, tT, f32, f32), c, f1, f2);
