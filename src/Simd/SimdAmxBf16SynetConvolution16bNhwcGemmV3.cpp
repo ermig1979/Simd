@@ -555,14 +555,22 @@ namespace Simd
 
         template<Term16bType term, SimdConvolutionActivationType type, bool apply, int step> SIMD_INLINE void Convolution16bNhwcGemmV3_Gemm1x2(
             const uint16_t* src, const ConvParam& p, const AlgParam& a, const uint16_t* weight, const __m512* bias,
-            const __m512* params, float* prev, float* curr, uint8_t* dst, size_t rows)
+            const __m512* params, float* prev, float* curr, uint8_t* dst, size_t rows, size_t K, const float* sum)
         {
             const size_t stepS = a.reorderType ? 512 : 32, strideS = a.reorderType ? 64 : a.bufK * 2;
             const size_t dD = p.dstC * a.elem, strideB = DF * sizeof(float);
             const uint16_t* weight1 = weight + a.bufK * F;
-            _tile_zero(0);
-            _tile_zero(1);
-            for (size_t sc = 0, ds = 0; sc < a.bufK; sc += 32, src += stepS)
+            if (sum)
+            {
+                _tile_loadd(0, sum, strideB);
+                _tile_loadd(1, sum + F, strideB);
+            }
+            else
+            {
+                _tile_zero(0);
+                _tile_zero(1);
+            }
+            for (size_t sc = 0, ds = 0; sc < K; sc += 32, src += stepS)
             {
                 _tile_loadd(4, src, strideS);
                 _tile_stream_loadd(6, weight + sc * F, 64);
@@ -588,9 +596,23 @@ namespace Simd
                 ApplyMxN<term, type, 0, vectors, 1>(dst + ds * dD, dD, buf + ds * DF, bias, params, mask);
         }
 
+        static void Convolution16bNhwcGemmV3_Interim(const uint16_t* src, const ConvParam& p, const AlgParam& a, size_t N,
+            size_t M, size_t K, int zero, const uint16_t* weight, const float*, const float*, float* sum, float*, uint8_t*)
+        {
+            assert(M <= F && a.sumBuf);
+            SetTileConf1x2(M, DF);
+            // Store FP32 sums by channel tile. Bias and activation are applied only in the final K block.
+            for (size_t j = 0; j < N; j += DF)
+            {
+                float* tile = sum + j * M;
+                Convolution16bNhwcGemmV3_Gemm1x2<Term16bInterim, SimdConvolutionActivationIdentity, false, 1>(
+                    src, p, a, weight + j * a.bufK, NULL, NULL, NULL, tile, NULL, M, K, zero ? NULL : tile);
+            }
+        }
+
         template<Term16bType term, SimdConvolutionActivationType type, bool tail, int step> SIMD_INLINE void Convolution16bNhwcGemmV3_Block(
             const uint16_t* src, const ConvParam& p, const AlgParam& a, size_t N, size_t rows, const uint16_t* weight,
-            const float* bias, const float* params, float* buf, uint8_t* dst)
+            const float* bias, const float* params, float* buf, uint8_t* dst, size_t K, const float* sum)
         {
             const size_t dD = p.dstC * a.elem;
             __m512 _bias[2], _params[2];
@@ -600,7 +622,7 @@ namespace Simd
             // Finish the previous 32 channels while computing the next block.
             float* prev = buf, * curr = buf + 1024;
             if (tail && rows <= F)
-                Convolution16bNhwcGemmV3_Gemm1x2<term, type, false, step>(src, p, a, weight, _bias, _params, prev, curr, dst, rows);
+                Convolution16bNhwcGemmV3_Gemm1x2<term, type, false, step>(src, p, a, weight, _bias, _params, prev, curr, dst, rows, K, sum);
             else
                 Convolution16bNhwcGemmV3_Gemm2x2<term, type, false, tail, step>(src, p, a, weight, _bias, _params, prev, curr, dst, rows);
             for (size_t j = 0; j < N; j += DF)
@@ -618,7 +640,8 @@ namespace Simd
                     Swap(prev, curr);
                     weight += DF * a.bufK;
                     if (tail && rows <= F)
-                        Convolution16bNhwcGemmV3_Gemm1x2<term, type, true, step>(src, p, a, weight, _bias, _params, prev, curr, out, rows);
+                        Convolution16bNhwcGemmV3_Gemm1x2<term, type, true, step>(src, p, a, weight, _bias, _params, prev, curr, out,
+                            rows, K, sum ? sum + (j + DF) * rows : NULL);
                     else
                         Convolution16bNhwcGemmV3_Gemm2x2<term, type, true, tail, step>(src, p, a, weight, _bias, _params, prev, curr, out, rows);
                 }
@@ -632,14 +655,14 @@ namespace Simd
         template<Term16bType term, SimdConvolutionActivationType type, int step> void Convolution16bNhwcGemmV3_Gemm(const uint16_t* src, const ConvParam& p,
             const AlgParam& a, size_t N, size_t M, size_t K, int zero, const uint16_t* weight, const float* bias, const float* params, float* sum, float* buf, uint8_t* dst)
         {
-            assert(zero && K >= 96 && K == a.bufK);
+            assert(K >= 96 && (zero ? K == a.bufK : M <= F && a.sumBuf));
             const size_t M32 = AlignLo(M, DF), rows = M - M32;
             if (M32)
             {
                 SetTileConfFull();
                 for (size_t i = 0; i < M32; i += DF)
                 {
-                    Convolution16bNhwcGemmV3_Block<term, type, false, step>(src, p, a, N, DF, weight, bias, params, buf, dst);
+                    Convolution16bNhwcGemmV3_Block<term, type, false, step>(src, p, a, N, DF, weight, bias, params, buf, dst, K, NULL);
                     src += DF * a.bufK;
                     dst += DF * p.dstC * a.elem;
                 }
@@ -650,7 +673,7 @@ namespace Simd
                     SetTileConf1x2(rows, DF);
                 else
                     SetTileConf2x2(rows, DF);
-                Convolution16bNhwcGemmV3_Block<term, type, true, step>(src, p, a, N, rows, weight, bias, params, buf, dst);
+                Convolution16bNhwcGemmV3_Block<term, type, true, step>(src, p, a, N, rows, weight, bias, params, buf, dst, K, zero ? NULL : sum);
             }
         }
 
@@ -665,9 +688,10 @@ namespace Simd
         template<SimdConvolutionActivationType type> void SetGemmV3(const ConvParam& p, const AlgParam& a, GemmPtr& gemm)
         {
             // Short K leaves fewer tile loads to overlap with processing the previous 32 rows.
-            if (a.bufK >= 256)
+            const size_t lastK = a.bufK - AlignLoAny(a.bufK - 1, a.macroK);
+            if (lastK >= 256)
                 SetGemmV3<type, 1>(p, gemm);
-            else if (a.bufK >= 128)
+            else if (lastK >= 128)
                 SetGemmV3<type, 2>(p, gemm);
             else
                 SetGemmV3<type, 4>(p, gemm);
@@ -688,6 +712,8 @@ namespace Simd
                 else
                     _convAny = _src16b ? Convolution16bNhwcGemmV3_ReorderAnyD : Convolution16bNhwcGemmV3_ConvertAnyD;
             }
+            if (a.sumBuf)
+                _gemm[0] = Convolution16bNhwcGemmV3_Interim;
             switch (p.activation)
             {
             case SimdConvolutionActivationIdentity: SetGemmV3<SimdConvolutionActivationIdentity>(p, a, _gemm[1]); break;

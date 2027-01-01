@@ -48,6 +48,7 @@
 </ul>
 <h5>Improving</h5>
 <ul>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for 8 to 16 output positions by splitting long reductions into blocks.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for large weight tensors by blocking output channels to fit L2 cache.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for reductions with 19 to 36 AMX steps.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for short reductions with 3 to 7 AMX steps.</li>

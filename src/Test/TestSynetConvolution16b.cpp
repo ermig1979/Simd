@@ -255,6 +255,12 @@ namespace Test
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 24, 8, 8, 256, _5, _1, _1, _2, _2, 1, aRe, tT, f32, f32), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 20, 7, 9, 257, _7, _1, _1, _3, _3, 1, aPr, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 800, 32, 32, 256, _1, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
+        // Split K with partial and full AMX tiles, including the half-L2 weight boundary.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 1537, 2, 4, 129, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 2048, 3, 5, 256, _1, _1, _1, _0, _0, 1, aId, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4096, 4, 4, 128, _1, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 193, 5, 9, 177, _3, _1, _2, _1, _1, 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 224, 3, 7, 255, _3, _1, _2, _1, _1, 1, aPr, tT, b16, b16), c, f1, f2);
         // Multiple output channel blocks must reuse the entire converted input in GemmV2 and GemmV3.
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 768, 22, 32, 1313, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 80, 47, 63, 1408, _3, _1, _2, _1, _1, 1, aId, tT, b16, f32), c, f1, f2);
