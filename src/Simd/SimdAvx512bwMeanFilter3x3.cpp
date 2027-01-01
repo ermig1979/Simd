@@ -50,8 +50,9 @@ namespace Simd
             SumCol(a, dst);
             for (size_t col = A; col < aligned; col += A)
             {
-                LoadBody3<step>(src + col, a);
-                SumCol(a, dst + col);
+                size_t pos = col + A + step > full ? full - A - step : col;
+                LoadBody3<step>(src + pos, a);
+                SumCol(a, dst + pos);
             }
             LoadTail3<step>(src + full - A, a);
             SumCol(a, dst + aligned);
@@ -95,7 +96,10 @@ namespace Simd
                 SumCol<step>(s2, bodySize, size, src2);
 
                 for (size_t col = 0; col < bodySize; col += A)
-                    _mm512_storeu_si512(dst + col, AverageRow(src0, src1, src2, col));
+                {
+                    size_t pos = col > step && size > A + step && col + A + step > size ? size - A - step : col;
+                    _mm512_storeu_si512(dst + pos, AverageRow(src0, src1, src2, pos));
+                }
                 _mm512_storeu_si512(dst + size - A, AverageRow(src0, src1, src2, bodySize));
 
                 Swap(src0, src2);

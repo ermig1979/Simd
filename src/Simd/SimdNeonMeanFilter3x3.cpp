@@ -84,8 +84,9 @@ namespace Simd
             SumCol<true>(a, src0 + 0);
             for (size_t col = A; col < bodySize; col += A)
             {
-                LoadBody3<align, step>(src + col, a);
-                SumCol<true>(a, src0 + col);
+                size_t pos = col + A + step > size ? size - A - step : col;
+                LoadBody3<align, step>(src + pos, a);
+                SumCol<false>(a, src0 + pos);
             }
             LoadTail3<align, step>(src + size - A, a);
             SumCol<align>(a, src0 + size - A);
@@ -102,14 +103,18 @@ namespace Simd
                 SumCol<true>(a, src2 + 0);
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    LoadBody3<align, step>(s2 + col, a);
-                    SumCol<true>(a, src2 + col);
+                    size_t pos = col + A + step > size ? size - A - step : col;
+                    LoadBody3<align, step>(s2 + pos, a);
+                    SumCol<false>(a, src2 + pos);
                 }
                 LoadTail3<align, step>(s2 + size - A, a);
                 SumCol<align>(a, src2 + size - A);
 
                 for (size_t col = 0; col < bodySize; col += A)
-                    Store<align>(dst + col, AverageRow<true>(src0, src1, src2, col));
+                {
+                    size_t pos = col > step && size > A + step && col + A + step > size ? size - A - step : col;
+                    Store<false>(dst + pos, AverageRow<false>(src0, src1, src2, pos));
+                }
                 Store<align>(dst + size - A, AverageRow<align>(src0, src1, src2, size - A));
 
                 Swap(src0, src2);

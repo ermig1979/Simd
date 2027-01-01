@@ -80,10 +80,11 @@ namespace Simd
             BlurCol(a, src0 + 0);
             for (size_t col = A; col < bodySize; col += A)
             {
-                a[0] = _mm_loadu_si128((__m128i*)(src + col - step));
-                a[1] = _mm_loadu_si128((__m128i*)(src + col));
-                a[2] = _mm_loadu_si128((__m128i*)(src + col + step));
-                BlurCol(a, src0 + col);
+                size_t pos = col + A + step > size ? size - A - step : col;
+                a[0] = _mm_loadu_si128((__m128i*)(src + pos - step));
+                a[1] = _mm_loadu_si128((__m128i*)(src + pos));
+                a[2] = _mm_loadu_si128((__m128i*)(src + pos + step));
+                BlurCol(a, src0 + pos);
             }
             a[0] = _mm_loadu_si128((__m128i*)(src + size - A - step));
             a[1] = _mm_loadu_si128((__m128i*)(src + size - A));
@@ -104,10 +105,11 @@ namespace Simd
                 BlurCol(a, src2 + 0);
                 for (size_t col = A; col < bodySize; col += A)
                 {
-                    a[0] = _mm_loadu_si128((__m128i*)(s2 + col - step));
-                    a[1] = _mm_loadu_si128((__m128i*)(s2 + col));
-                    a[2] = _mm_loadu_si128((__m128i*)(s2 + col + step));
-                    BlurCol(a, src2 + col);
+                    size_t pos = col + A + step > size ? size - A - step : col;
+                    a[0] = _mm_loadu_si128((__m128i*)(s2 + pos - step));
+                    a[1] = _mm_loadu_si128((__m128i*)(s2 + pos));
+                    a[2] = _mm_loadu_si128((__m128i*)(s2 + pos + step));
+                    BlurCol(a, src2 + pos);
                 }
                 a[0] = _mm_loadu_si128((__m128i*)(s2 + size - A - step));
                 a[1] = _mm_loadu_si128((__m128i*)(s2 + size - A));
@@ -115,7 +117,10 @@ namespace Simd
                 BlurCol(a, src2 + size - A);
 
                 for (size_t col = 0; col < bodySize; col += A)
-                    _mm_storeu_si128((__m128i*)(dst + col), BlurRow(src0, src1, src2, col));
+                {
+                    size_t pos = col > step && size > A + step && col + A + step > size ? size - A - step : col;
+                    _mm_storeu_si128((__m128i*)(dst + pos), BlurRow(src0, src1, src2, pos));
+                }
                 _mm_storeu_si128((__m128i*)(dst + size - A), BlurRow(src0, src1, src2, size - A));
 
                 Swap(src0, src2);
