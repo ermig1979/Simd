@@ -48,6 +48,9 @@
 </ul>
 <h5>Improving</h5>
 <ul>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for short reductions with 3 to 7 AMX steps.</li>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for spatial sizes and output channel counts not divisible by 32.</li>
+ <li>AMX-BF16 optimization of 1x1 convolutions and larger kernels with strides 1 and 2 by class SynetConvolution16bNhwcGemmV3 using input tiles in L1 cache and weights in L2 cache.</li>
  <li>AMX-BF16 optimization of bias and activation processing in class SynetConvolution16bNhwcSpecV4 for full and partial output channel blocks.</li>
  <li>Improved AMX-BF16 selection of SynetConvolution16bNhwcSpecV4 for shorter reductions at output widths of 32 and 64.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcSpecV4 using precomputed source offsets and double buffering to overlap convolution with bias and activation processing.</li>
@@ -82,6 +85,7 @@
 </ul>
 <h5>Bug fixing</h5>
 <ul>
+ <li>Fixed out-of-bounds access for overlapping padded borders in AMX-BF16 implementations of classes SynetConvolution16bNhwcGemmV2 and SynetConvolution16bNhwcGemmV3.</li>
  <li>Incorrect output at the bottom and right borders of padded convolutions in AMX-BF16 class SynetConvolution16bNhwcSpecV3.</li>
 </ul>
 <h5>Removing</h5>

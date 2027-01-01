@@ -241,6 +241,15 @@ namespace Simd
             GemmPtr _gemm[2];
         };
 
+        class SynetConvolution16bNhwcGemmV3 : public SynetConvolution16bNhwcGemmV2
+        {
+        public:
+            SynetConvolution16bNhwcGemmV3(const ConvParam& p);
+            virtual String Desc() const;
+
+            static bool Preferable(const ConvParam& p);
+        };
+
         //-------------------------------------------------------------------------------------------------
 
         class SynetConvolution16bNhwcSpecV0 : public SynetConvolution16b
@@ -646,6 +655,13 @@ namespace Simd
         public:
             SynetConvolution16bNhwcGemmV2(const ConvParam& p);
 
+            virtual String Ext() const { return "AmxBf16"; }
+        };
+
+        class SynetConvolution16bNhwcGemmV3 : public Base::SynetConvolution16bNhwcGemmV3
+        {
+        public:
+            SynetConvolution16bNhwcGemmV3(const ConvParam& p);
             virtual String Ext() const { return "AmxBf16"; }
         };
 

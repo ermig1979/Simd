@@ -96,7 +96,9 @@ namespace Simd
             assert(p.IsDilation(1) && p.srcC <= 8 && p.srcC * p.kernelX <= 32);
             const float* src = (float*)src8;
             size_t K = a.bufK, C = p.srcC, C32 = AlignLo(C, 32), kY = p.kernelY, kX = p.kernelX, kcX = kX * C, sX = p.strideX, cW = p.srcW * C, scX = sX * C;
-            size_t dyB = DivHi(p.padY, p.strideY), dyE = p.dstH - DivHi(p.padH, p.strideY), dxB = DivHi(p.padX, p.strideX), dxE = p.dstW - DivHi(p.padW, p.strideX);
+            // The padded borders can overlap on small outputs.
+            const size_t dyB = Min(p.dstH, DivHi(p.padY, p.strideY)), dxB = Min(p.dstW, DivHi(p.padX, p.strideX));
+            const size_t dyE = p.dstH - Min(p.dstH, DivHi(p.padH, p.strideY)), dxE = p.dstW - Min(p.dstW, DivHi(p.padW, p.strideX));
             __mmask32 gM = TailMask32(K - a.K), kcM = TailMask32(kcX);
             __mmask16 skcM0 = TailMask16(kcX - F * 0), skcM1 = TailMask16(kcX - F * 1);
             __mmask8 cM = TailMask8(C);
@@ -128,7 +130,7 @@ namespace Simd
                     }
                     _mm512_mask_storeu_epi16(pd, gM, _mm512_setzero_si512());
                 }
-                if (dy >= dyB && dy < dyE)
+                if (dy >= dyB && dy < dyE && dx < dxE)
                 {
                     const float* ps = src + (dy * p.strideY - p.padY) * cW + (dx * sX - p.padX) * C;
                     for (; dx < dxE; ++dx, dst += K, ps += scX)
@@ -322,7 +324,9 @@ namespace Simd
             assert(p.IsDilation(1) && p.srcC <= 8 && p.srcC * p.kernelX <= 32);
             const uint16_t* src = (uint16_t*)src8;
             size_t K = a.bufK, C = p.srcC, C32 = AlignLo(C, 32), kY = p.kernelY, kX = p.kernelX, kcX = kX * C, sX = p.strideX, cW = p.srcW * C, scX = sX * C;
-            size_t dyB = DivHi(p.padY, p.strideY), dyE = p.dstH - DivHi(p.padH, p.strideY), dxB = DivHi(p.padX, p.strideX), dxE = p.dstW - DivHi(p.padW, p.strideX);
+            // The padded borders can overlap on small outputs.
+            const size_t dyB = Min(p.dstH, DivHi(p.padY, p.strideY)), dxB = Min(p.dstW, DivHi(p.padX, p.strideX));
+            const size_t dyE = p.dstH - Min(p.dstH, DivHi(p.padH, p.strideY)), dxE = p.dstW - Min(p.dstW, DivHi(p.padW, p.strideX));
             __mmask32 gM = TailMask32(K - a.K), kcM = TailMask32(kcX);
             __mmask8 cM = TailMask8(C);
             for (size_t dy = yBeg, dr = 0; dy < yEnd; ++dy)
@@ -353,7 +357,7 @@ namespace Simd
                     }
                     _mm512_mask_storeu_epi16(pd, gM, _mm512_setzero_si512());
                 }
-                if (dy >= dyB && dy < dyE)
+                if (dy >= dyB && dy < dyE && dx < dxE)
                 {
                     const uint16_t* ps = src + (dy * p.strideY - p.padY) * cW + (dx * sX - p.padX) * C;
                     for (; dx < dxE; ++dx, dst += K, ps += scX)
