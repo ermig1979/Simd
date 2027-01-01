@@ -24,6 +24,20 @@ endif()
 file(GLOB_RECURSE SIMD_BASE_SRC ${SIMD_ROOT}/src/Simd/SimdBase*.cpp)
 set_source_files_properties(${SIMD_BASE_SRC} PROPERTIES COMPILE_FLAGS "${COMMON_CXX_FLAGS}")
 
+# GCC 14.2 can emit a rounding RADDHN2 instead of ADDHN2 in Base::AlphaBlending.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    set(SIMD_ARM_GCC_VERSION "${CMAKE_CXX_COMPILER_VERSION}")
+    if(SIMD_TOOLCHAIN)
+        # The toolchain's -dumpversion may return only the major version.
+        execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -dumpfullversion
+            OUTPUT_VARIABLE SIMD_ARM_GCC_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE)
+    endif()
+    if(SIMD_ARM_GCC_VERSION VERSION_GREATER_EQUAL "14.2" AND SIMD_ARM_GCC_VERSION VERSION_LESS "14.3")
+        set_property(SOURCE "${SIMD_ROOT}/src/Simd/SimdBaseAlphaBlending.cpp"
+            APPEND_STRING PROPERTY COMPILE_FLAGS " -fno-tree-loop-vectorize")
+    endif()
+endif()
+
 file(GLOB_RECURSE SIMD_NEON_SRC ${SIMD_ROOT}/src/Simd/SimdNeon*.cpp)
 set_source_files_properties(${SIMD_NEON_SRC} PROPERTIES COMPILE_FLAGS "${COMMON_CXX_FLAGS} ${CXX_NEON_FLAG}")
 

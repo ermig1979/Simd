@@ -117,6 +117,7 @@
 </ul>
 <h5>Bug fixing</h5>
 <ul>
+ <li>CMake workaround for incorrect auto-vectorization of Base::AlphaBlending with GCC 14.2 on ARM64.</li>
  <li>Error in Debug AMX build inside a 16GB runner.</li>
  <li>Error in fast path of SynetDeconvolution32fGemmNN::RowToImg (non-overlapping copy requires the kernel to be equal to both strides).</li>
 </ul>
