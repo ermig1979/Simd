@@ -203,6 +203,8 @@ namespace Simd
             const AlgParam& a = _alg;
             const float* bias = _bias.data, * params = _params.data;
             size_t M = batch * p.dstH * p.dstW;
+            // Later output channel blocks need all converted input rows.
+            const bool reuse = a.macroD >= p.dstC && a.macroK == a.bufK && a.tmpBuf;
             for (size_t dc = 0; dc < p.dstC; dc += a.macroD)
             {
                 size_t macroD = Simd::Min(p.dstC, dc + a.macroD) - dc;
@@ -213,7 +215,7 @@ namespace Simd
                     for (size_t i = 0; i < M; i += a.macroM)
                     {
                         size_t macroM = Simd::Min(M, i + a.macroM) - i;
-                        size_t tmpOffs = (a.macroK == a.bufK && a.tmpBuf) ? 0 : i * a.bufK + (a.reorderType ? mak * a.F : mak);
+                        size_t tmpOffs = reuse ? 0 : i * a.bufK + (a.reorderType ? mak * a.F : mak);
                         size_t sumOffs = a.macroK < a.bufK ? i * a.dB : 0;
                         size_t dstOffs = i * p.dstC * _elemD;
                         if (dc == 0 && mak == 0 && a.tmpBuf)
@@ -243,6 +245,8 @@ namespace Simd
             const AlgParam& a = _alg;
             const float* bias = _bias.data, * params = _params.data;
             size_t dstH = p.dstH * batch;
+            // Later output channel blocks need all converted input rows.
+            const bool reuse = a.macroD >= p.dstC && a.macroK == a.bufK && a.isAlMaH;
             for (size_t dc = 0; dc < p.dstC; dc += a.macroD)
             {
                 size_t macroD = Simd::Min(p.dstC, dc + a.macroD) - dc;
@@ -253,7 +257,7 @@ namespace Simd
                     for (size_t yBeg = 0, i = 0; yBeg < dstH;)
                     {
                         size_t yEnd = Simd::Min(yBeg + a.macroH, dstH);
-                        size_t tmpOffs = (a.macroK == a.bufK && a.isAlMaH) ? 0 : i * a.bufK + (a.reorderType ? mak * a.F : mak);
+                        size_t tmpOffs = reuse ? 0 : i * a.bufK + (a.reorderType ? mak * a.F : mak);
                         size_t sumOffs = a.macroK < a.bufK ? i * a.dB : 0;
                         size_t dstOffs = i * p.dstC * _elemD;
                         if (dc == 0 && mak == 0 && a.tmpBuf)
@@ -267,8 +271,8 @@ namespace Simd
                             }
                             else
                             {
-                                size_t tmpOffs = (a.macroK == a.bufK && a.isAlMaH) ? 0 : yBeg * p.dstW * a.bufK + (a.reorderType ? mak * a.F : mak);
-                                _convAny(src, p, a, yBeg, yEnd, tmp + tmpOffs);
+                                size_t rowOffs = reuse ? 0 : yBeg * p.dstW * a.bufK;
+                                _convAny(src, p, a, yBeg, yEnd, tmp + rowOffs);
                             }
                         }
                         size_t macroM = yEnd * p.dstW - i;

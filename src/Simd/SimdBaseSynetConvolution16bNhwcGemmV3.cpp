@@ -35,7 +35,16 @@ namespace Simd
             SetAlgParam();
             // V3 completes each output tile in one pass, even when the input tile exceeds L1.
             _alg.macroK = _alg.bufK;
-            _alg.macroD = p.dstC;
+            // Balance 32-channel panels so each block of packed weights fits in half of L2.
+            const size_t maxD = Max(_alg.microD, AlignLo(AlgCacheL2() / 2 / sizeof(uint16_t) / _alg.bufK, _alg.microD));
+            const size_t blocks = DivHi(p.dstC, maxD);
+            _alg.macroD = blocks == 1 ? p.dstC : AlignHi(DivHi(p.dstC, blocks), _alg.microD);
+            if (blocks > 1)
+            {
+                // Pack the input once and traverse all positions for each weight block.
+                _alg.macroM = _alg.batch * _alg.M;
+                _alg.macroH = _alg.batch * p.dstH;
+            }
             _alg.sumBuf = 0;
             _alg.dB = p.dstC;
         }
@@ -51,10 +60,19 @@ namespace Simd
                 return false;
             if (!p.IsDilation(1))
                 return false;
-            // Keep the packed weights in half of L2.
             const size_t K = AlignHi(p.srcC * p.kernelY * p.kernelX, 32), M = p.batch * p.dstH * p.dstW;
-            if (K < 96 || K > 1152 || K * AlignHi(p.dstC, 32) * 2 > AlgCacheL2() / 2)
+            if (K < 96 || K > 1152)
                 return false;
+            const size_t weights = K * AlignHi(p.dstC, 32) * sizeof(uint16_t), L2 = AlgCacheL2();
+            if (weights > L2 / 2)
+            {
+                // Xeon Gold 5412U: balanced channel blocks gain 40% over dispatch for large weight sets.
+                if (weights < L2 * 3 / 4 || M < 196)
+                    return false;
+                if (p.Is1x1() || (p.IsKernel(3) && p.IsStride(2)))
+                    return K <= 576 || K > 768;
+                return p.IsStride(1) && ((p.IsKernel(5) && K <= 768) || (p.IsKernel(7) && K <= 992));
+            }
             if (K > 576)
             {
                 if (p.dstC < 256)

@@ -48,6 +48,7 @@
 </ul>
 <h5>Improving</h5>
 <ul>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for large weight tensors by blocking output channels to fit L2 cache.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for reductions with 19 to 36 AMX steps.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for short reductions with 3 to 7 AMX steps.</li>
  <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for spatial sizes and output channel counts not divisible by 32.</li>
@@ -86,6 +87,7 @@
 </ul>
 <h5>Bug fixing</h5>
 <ul>
+ <li>Incorrect results for multiple output channel blocks in AMX-BF16 class SynetConvolution16bNhwcGemmV2 due to overwritten input rows.</li>
  <li>Fixed out-of-bounds access for overlapping padded borders in AMX-BF16 implementations of classes SynetConvolution16bNhwcGemmV2 and SynetConvolution16bNhwcGemmV3.</li>
  <li>Inaccurate results for large negative inputs in NEON implementations of SimdSynetMish32f and fused Mish activation.</li>
  <li>Incorrect output at the bottom and right borders of padded convolutions in AMX-BF16 class SynetConvolution16bNhwcSpecV3.</li>

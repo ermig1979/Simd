@@ -255,6 +255,13 @@ namespace Test
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 24, 8, 8, 256, _5, _1, _1, _2, _2, 1, aRe, tT, f32, f32), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 20, 7, 9, 257, _7, _1, _1, _3, _3, 1, aPr, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 800, 32, 32, 256, _1, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
+        // Multiple output channel blocks must reuse the entire converted input in GemmV2 and GemmV3.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 768, 22, 32, 1313, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 80, 47, 63, 1408, _3, _1, _2, _1, _1, 1, aId, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 512, 14, 14, 1536, _1, _1, _1, _0, _0, 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 96, 27, 27, 929, _3, _1, _2, _1, _1, 1, aPr, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(4, 24, 7, 7, 1313, _5, _1, _1, _2, _2, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 16, 14, 15, 1345, _7, _1, _1, _3, _3, 1, aRe, tT, b16, f32), c, f1, f2);
         // Overlapping padded borders in GemmV2 and GemmV3.
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4, 1, 1, 128, _7, _1, _2, _3, _3, 1, aPr, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4, 1, 1, 128, _7, _1, _2, _3, _3, 1, aPr, tT, f32, f32), c, f1, f2);
