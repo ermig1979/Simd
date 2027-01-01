@@ -431,6 +431,14 @@ namespace Test
         Tensor32f dst2(ToShape(size));
 
         FillRandom(src, -10.0, 10.0);
+        // Large negative convolution sums amplify reciprocal errors in Mish.
+        if (size >= 4)
+        {
+            src.Data()[0] = -264.0f;
+            src.Data()[1] = -300.0f;
+            src.Data()[2] = -384.0f;
+            src.Data()[3] = -512.0f;
+        }
         float threshold = 20.0f;
 
         TEST_ALIGN(SIMD_ALIGN);

@@ -180,7 +180,7 @@ namespace Simd
         template<bool align> SIMD_INLINE void SynetMish32f(const float* src, float32x4_t threshold, float* dst, size_t offset)
         {
             float32x4_t _src = Load<align>(src + offset);
-            Store<align>(dst + offset, Mish<1>(_src, threshold));
+            Store<align>(dst + offset, Mish<2>(_src, threshold));
         }
 
         template<bool align> void SynetMish32f(const float* src, size_t size, const float* threshold, float* dst)
