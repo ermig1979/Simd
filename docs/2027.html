@@ -85,6 +85,11 @@
  <li>Base optimization of ImageJpegLoader to skip clearing component buffers for complete sequential JPEG scans.</li>
  <li>Base optimization of ImageJpegLoader to reuse component buffers between JPEG loads on the same thread.</li>
  <li>AVX2 optimization of ImageJpegLoader to combine the DC store with clearing AC coefficients in sequential JPEG blocks.</li>
+ <li>SSE4.1, AVX2, AVX-512BW, AVX-512VNNI, NEON and SVE2 optimizations of grouped INT8 convolution by class SynetQuantizedConvolutionNhwcGroup.</li>
+ <li>SIMD optimizations of ImageJpegLoader (chroma resampling, DC-only IDCT and YUV-to-RGBA conversion).</li>
+ <li>NEON optimization of ImageJpegLoader inverse DCT using sequential JPEG coefficient hints and a fast path for the first ten zigzag positions.</li>
+ <li>SVE2 support for 128-bit vectors in ImageJpegLoader.</li>
+ <li>Vectorized tail processing and hardware FP16 conversion in class SynetFloatBinaryOperationUniversal.</li>
 </ul>
 <h5>Bug fixing</h5>
 <ul>
@@ -92,6 +97,30 @@
  <li>Fixed out-of-bounds access for overlapping padded borders in AMX-BF16 implementations of classes SynetConvolution16bNhwcGemmV2 and SynetConvolution16bNhwcGemmV3.</li>
  <li>Inaccurate results for large negative inputs in NEON implementations of SimdSynetMish32f and fused Mish activation.</li>
  <li>Incorrect output at the bottom and right borders of padded convolutions in AMX-BF16 class SynetConvolution16bNhwcSpecV3.</li>
+ <li>Validation of supported pixel formats in ImageSaverParam.</li>
+ <li>Incorrect handling of single-row images in AbsGradientSaturatedSum, LbpEstimate and texture functions.</li>
+ <li>Validation of shift magnitudes in CommonShiftAction and image regions in ShiftDetector::Estimate.</li>
+ <li>Validation of permutation order in PermuteParam.</li>
+ <li>Out-of-bounds writes in NCHW fast paths of SynetPoolingMax32f (SSE4.1, AVX2, AVX-512BW and NEON).</li>
+ <li>Incorrect handling of descriptor tails in Neon::Encode32f8 and Neon::Encode16f8.</li>
+ <li>Incorrect V plane stride in SIMD implementations of ImageJpegLoader.</li>
+ <li>Missing tail elements in SVE2 SynetInnerProductLayerForward.</li>
+ <li>SVE2 ConditionalSquareGradientSum for images narrower than a vector.</li>
+ <li>Incorrect output offset in class SynetQuantizedMergedConvolutionCd.</li>
+ <li>Overwritten input data in classes SynetConvolution16bNhwcGemmV0 and SynetQuantizedConvolutionNhwcGemmV0.</li>
+ <li>Incorrect external buffer sizes in BF16 convolution, deconvolution, inner product and merged convolution, and quantized convolution, merged convolution and dynamic quantized inner product.</li>
+ <li>Zero cache block sizes in classes SynetConvolution32fNhwcDirect and SynetDeconvolution32fNhwcDirect2x2.</li>
+ <li>Source bounds in SSE4.1, AVX2, AVX-512BW, NEON and SVE2 median filters.</li>
+ <li>Source and output bounds in SSE4.1, AVX2, NEON and SVE2 convolution and merged convolution kernels.</li>
+ <li>Incorrect processing of small images and row boundaries in nearest, bilinear and bicubic resizers.</li>
+ <li>Incorrect output offsets and last block sizes in BF16 convolution and deconvolution split into blocks.</li>
+ <li>Incorrect image border handling in BF16 and quantized convolution and merged BF16 convolution of single-row or single-column images.</li>
+ <li>Incorrect AVX-512 conversion of BF16 to FP32.</li>
+ <li>Incorrect JPEG saving and quantized depthwise convolution with wide SVE2 vectors.</li>
+ <li>Incorrect selection of AVX2 quantized depthwise convolution V0 and V1.</li>
+ <li>Unwanted pairwise INT16 saturation in Base depthwise quantized convolution.</li>
+ <li>Source bounds in SSE4.1, AVX2, AVX-512BW and NEON MaxFilter, MinFilter and MidpointFilter.</li>
+ <li>Source bounds in SSE4.1, AVX2, AVX-512BW and NEON MeanFilter3x3 and GaussianBlur3x3.</li>
 </ul>
 <h5>Removing</h5>
 <ul>
@@ -120,6 +149,8 @@
  <li>CMake workaround for incorrect auto-vectorization of Base::AlphaBlending with GCC 14.2 on ARM64.</li>
  <li>Error in Debug AMX build inside a 16GB runner.</li>
  <li>Error in fast path of SynetDeconvolution32fGemmNN::RowToImg (non-overlapping copy requires the kernel to be equal to both strides).</li>
+ <li>Dynamic initialization of x86 SIMD constants with MSVC 14.52 (Visual Studio 2026).</li>
+ <li>SVE2 detection in the ARM64 CMake build and missing SVE2 measurements in GitHub Actions performance reports.</li>
 </ul>
 <h5>Removing</h5>
 <ul>
@@ -146,10 +177,19 @@
  <li>Test of ImageLoadFromMemory for JPEG images with a missing restart marker or no scan.</li>
  <li>Test of ImageLoadFromMemory for consecutive JPEG loads with matching and different padded dimensions.</li>
  <li>Test of ImageLoadFromMemory for JPEG blocks with negative DC and sparse AC coefficients.</li>
+ <li>Tests of unsupported pixel formats in ImageSaveToMemory.</li>
+ <li>Tests of single-row images in filter and texture functions.</li>
+ <li>Bounds tests for ShiftBilinear, ShiftDetector, SynetPermute, SynetPoolingMax32f and descriptor encoding.</li>
+ <li>Regression tests for SVE2 SynetInnerProductLayerForward, ConditionalSquareGradientSum and resizers.</li>
+ <li>Tests of external buffer sizes, blocked tensors and image borders in BF16 and quantized Synet layers.</li>
+ <li>Tests of NHWC convolution and deconvolution with small cache blocks.</li>
+ <li>Tests of grouped and depthwise INT8 convolutions, including Identity and Swish activations.</li>
+ <li>Compile-time check of x86 SIMD constant initialization.</li>
 </ul>
 <h5>Bug fixing</h5>
 <ul>
  <li>Help message of the test application: parameter -de.</li>
+ <li>JPEG format selection in ImageLoadFromMemoryAutoTest.</li>
 </ul>
 <h5>Removing</h5>
 <ul>
@@ -169,6 +209,7 @@
 <ul>
  <li>Rules and best practices in AGENTS.md.</li>
  <li>Overview in README.md and Doxygen description.</li>
+ <li>Updated list of contributors for 2026.</li>
 </ul>
 
 <a href="#HOME">Home</a> 
