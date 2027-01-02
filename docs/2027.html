@@ -80,6 +80,7 @@
  <li>Source bounds in SSE4.1, AVX2, AVX-512BW, NEON and SVE2 median filters.</li>
  <li>Source and output bounds in SSE4.1, AVX2, NEON and SVE2 convolution and merged convolution kernels.</li>
  <li>Incorrect processing of small images and row boundaries in nearest, bilinear and bicubic resizers.</li>
+ <li>Validation of group counts in SynetDeconvolution32fInit and SynetDeconvolution16bInit, including unsupported grouped NHWC in the latter.</li>
  <li>Incorrect output offsets and last block sizes in BF16 convolution and deconvolution split into blocks.</li>
  <li>Incorrect image border handling in BF16 and quantized convolution and merged BF16 convolution of single-row or single-column images.</li>
  <li>Incorrect AVX-512 conversion of BF16 to FP32.</li>

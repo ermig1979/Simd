@@ -290,6 +290,22 @@ namespace Test
 
     bool SynetDeconvolution32fForwardAutoTest(const Options & options)
     {
+        for (SimdBool trans : { SimdFalse, SimdTrue })
+        {
+            Param p(trans, 1, 8, 3, 4, 12, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, SimdConvolutionActivationIdentity);
+            for (size_t group : { 0, 3, 8 })
+            {
+                p.conv.group = group;
+                void* context = SimdSynetDeconvolution32fInit(p.batch, &p.conv, SimdSynetCompatibilityDefault);
+                if (context)
+                {
+                    SimdRelease(context);
+                    TEST_LOG_SS(Error, "SynetDeconvolution32fInit accepted invalid group " << group << ", trans = " << trans);
+                    return false;
+                }
+            }
+        }
+
         bool result = true;
 
         result = result && SynetDeconvolution32fNhwcGroupTest();

@@ -235,6 +235,8 @@ namespace Simd
         bool Valid(SimdTensorDataType type0, SimdTensorDataType type1 = SimdTensorData32f) const
         {
             return
+                group > 0 && srcC > 0 && dstC > 0 && srcC % group == 0 && dstC % group == 0 &&
+                (!trans || group == 1 || (type0 == SimdTensorData32f && type1 == SimdTensorData32f)) &&
                 dstH == strideY * (srcH - 1) + dilationY * (kernelY - 1) + 1 - padY - padH && dstH > 0 &&
                 dstW == strideX * (srcW - 1) + dilationX * (kernelX - 1) + 1 - padX - padW && dstW > 0 &&
                 srcF == dstF && (srcF == SimdTensorFormatNchw || srcF == SimdTensorFormatNhwc) &&
