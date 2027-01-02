@@ -44,52 +44,19 @@
 <ul>
  <li>API of SynetFloatBinaryOperation framework.</li>
  <li>Base implementation, SSE4.1, AVX2, AVX-512BW, AVX-512FP16, NEON, SVE2 optimizations of class SynetFloatBinaryOperationUniversal.</li>
+ <li>Base implementation, AMX-BF16 optimizations of class SynetConvolution16bNhwcGemmV3.</li>
+ <li>Base implementation, AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV5.</li>
  <li>C++ wrapper Simd::SynetFloatBinaryOperation.</li>
 </ul>
 <h5>Improving</h5>
 <ul>
- <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for 8 to 16 output positions by splitting long reductions into blocks.</li>
- <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for large weight tensors by blocking output channels to fit L2 cache.</li>
- <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for reductions with 19 to 36 AMX steps.</li>
- <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for short reductions with 3 to 7 AMX steps.</li>
- <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3 for spatial sizes and output channel counts not divisible by 32.</li>
- <li>AMX-BF16 optimization of 1x1 convolutions and larger kernels with strides 1 and 2 by class SynetConvolution16bNhwcGemmV3 using input tiles in L1 cache and weights in L2 cache.</li>
- <li>AMX-BF16 optimization of bias and activation processing in class SynetConvolution16bNhwcSpecV4 for full and partial output channel blocks.</li>
- <li>Improved AMX-BF16 selection of SynetConvolution16bNhwcSpecV4 for shorter reductions at output widths of 32 and 64.</li>
- <li>AMX-BF16 optimization of class SynetConvolution16bNhwcSpecV4 using precomputed source offsets and double buffering to overlap convolution with bias and activation processing.</li>
- <li>Improved AMX-BF16 selection between SynetConvolution16bNhwcSpecV4 and SpecV5 for single images with output widths of 16 and 32.</li>
- <li>Improved AMX-BF16 selection of SynetConvolution16bNhwcSpecV5 for small channel counts, packed BF16 batches and partially filled spatial tiles.</li>
- <li>AMX-BF16 optimization of class SynetConvolution16bNhwcSpecV5 for small kernels with 2 to 8 reduction steps in the last input channel block.</li>
- <li>Improved AMX-BF16 selection between SynetConvolution16bNhwcSpecV3, SpecV4 and SpecV5 for small outputs, batched convolutions with small kernels, and 5x5 and 7x7 kernels.</li>
- <li>AMX-BF16 optimization of class SynetConvolution16bNhwcSpecV5 for dilated and rectangular kernels, asymmetric padding and small output tensors.</li>
- <li>AMX-BF16 optimization of SynetConvolution16b by class SynetConvolution16bNhwcSpecV5 (reuse of input tiles in L1 cache and pipelined bias and activation processing).</li>
- <li>AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV4 (preprocessing zeroes only padding and supports source channel count not multiple of 32).</li>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3.</li>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV4.</li>
  <li>NHWC format support in class SynetDeconvolution32fGemmNN for group not equal to 1.</li>
  <li>FP16 input and output tensor support in SynetFloatScale (Base, SSE4.1, AVX2, AVX-512BW, NEON, SVE2).</li>
- <li>SSE4.1, AVX2, AVX-512BW, NEON, SVE2 optimizations of class ImagePngLoader.</li>
- <li>SSE4.1, AVX2 and AVX-512BW optimizations of the Sub filter in ImagePngLoader, including RGB to RGBA expansion.</li>
- <li>Direct RGB8 to RGBA32 decoding in ImagePngLoader and SSE4.1 Paeth selection for RGB8 and RGBA8 on Intel Xeon.</li>
- <li>Base, SSE4.1 and AVX2 optimizations of Average and Paeth filters in ImagePngLoader.</li>
- <li>Base optimization of ImagePngLoader for Huffman decoding with cached fixed tables, paired literals and precomputed match parameters.</li>
- <li>Base optimization of ImagePngLoader for overlapping DEFLATE matches and direct Gray8, RGB24 and RGBA32 output.</li>
- <li>Fixed the decompression buffer size and RGB to Gray8 rounding in Base implementation of ImagePngLoader.</li>
+ <li>Base implementation, SSE4.1, AVX2, AVX-512BW, NEON, SVE2 optimizations of class ImagePngLoader.</li>
  <li>Base implementation, SSE4.1, AVX2, AVX-512BW, NEON, SVE2 optimizations of class ImageJpegLoader.</li>
- <li>Base implementation of class ImageJpegLoader (IDCT handlers for 2 and 4 blocks 8x8).</li>
- <li>SSE4.1, AVX2, AVX-512BW, NEON optimizations of class ImageJpegLoader (IDCT of 2 and 4 blocks 8x8).</li>
- <li>ImageJpegLoader IDCT dispatch calls idctBlock, idctBlock2 and idctBlock4 only when the handler is set.</li>
- <li>Fast EOB decoding and adaptive AC Huffman tables in Base, SSE4.1, AVX2 and AVX-512BW optimizations of DC-only block detection in ImageJpegLoader.</li>
- <li>Base optimization of ImageJpegLoader using a 64-bit entropy buffer for sequential and progressive JPEG scans.</li>
- <li>Base optimization of ImageJpegLoader decoding two AC coefficients per Huffman lookup for large sequential JPEG images.</li>
- <li>SSE4.1 optimization of ImageJpegLoader inverse DCT for single blocks with coefficients confined to the upper-left 4x4 square.</li>
- <li>AVX2 (BMI2) optimization of ImageJpegLoader entropy decoding for sequential JPEG images.</li>
- <li>Base optimization of ImageJpegLoader to skip clearing component buffers for complete sequential JPEG scans.</li>
- <li>Base optimization of ImageJpegLoader to reuse component buffers between JPEG loads on the same thread.</li>
- <li>AVX2 optimization of ImageJpegLoader to combine the DC store with clearing AC coefficients in sequential JPEG blocks.</li>
  <li>SSE4.1, AVX2, AVX-512BW, AVX-512VNNI, NEON and SVE2 optimizations of grouped INT8 convolution by class SynetQuantizedConvolutionNhwcGroup.</li>
- <li>SIMD optimizations of ImageJpegLoader (chroma resampling, DC-only IDCT and YUV-to-RGBA conversion).</li>
- <li>NEON optimization of ImageJpegLoader inverse DCT using sequential JPEG coefficient hints and a fast path for the first ten zigzag positions.</li>
- <li>SVE2 support for 128-bit vectors in ImageJpegLoader.</li>
- <li>Vectorized tail processing and hardware FP16 conversion in class SynetFloatBinaryOperationUniversal.</li>
 </ul>
 <h5>Bug fixing</h5>
 <ul>
