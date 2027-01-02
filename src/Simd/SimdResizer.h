@@ -328,7 +328,7 @@ namespace Simd
                 uint8_t shuffle[A];
             };
             Array<IndexShuffle16x1> _ix16x1;
-            Array128i _tail16x1;
+            Array<size_t> _tail16x1;
 
             size_t BlockCountMax(size_t align);
             void EstimateParams();
