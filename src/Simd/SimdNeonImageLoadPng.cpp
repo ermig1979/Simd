@@ -30,6 +30,7 @@
 #include "Simd/SimdMemory.h"
 #include "Simd/SimdLoad.h"
 #include "Simd/SimdStore.h"
+#include "Simd/SimdShuffle.h"
 
 namespace Simd
 {
@@ -518,7 +519,11 @@ namespace Simd
             uint8x8_t lo = vld1_u8(p);
             uint32x2_t hi = vdup_n_u32(0);
             hi = vld1_lane_u32((const uint32_t*)(p + 8), hi, 0);
+#if defined(SIMD_ARM64_ENABLE)
             return vqtbl1q_u8(vcombine_u8(lo, vreinterpret_u8_u32(hi)), K8_SHUF_RGB_TO_RGBA);
+#else
+            return Shuffle(vcombine_u8(lo, vreinterpret_u8_u32(hi)), K8_SHUF_RGB_TO_RGBA);
+#endif
         }
 
         template<> SIMD_INLINE uint8x16_t ExpandSrc<2>(const uint8_t* p)
