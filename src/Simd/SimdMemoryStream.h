@@ -205,7 +205,16 @@ namespace Simd
             while (_pos < _size && !IsGap(_data[_pos]))
             {
                 if (_data[_pos] >= '0' && _data[_pos] <= '9')
-                    value = value * 10 + Unsigned(_data[_pos] - '0');
+                {
+                    Unsigned digit = Unsigned(_data[_pos] - '0');
+                    // Reject values that do not fit in Unsigned instead of
+                    // wrapping: a PGM/PPM text pixel of 256 used to load as
+                    // 0, and a header width of 4294967297 as 1, bypassing
+                    // the dimension caps in the PXM loader.
+                    if (value > (std::numeric_limits<Unsigned>::max() - digit) / 10)
+                        return false;
+                    value = value * 10 + digit;
+                }
                 else
                     return false;
                 _pos++;

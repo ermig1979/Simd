@@ -742,9 +742,46 @@ namespace Test
         return result;
     }
 
+    bool ImageLoadFromMemoryPxmOverflowTest()
+    {
+        // PXM numbers must not wrap into range: a text pixel of 256 used
+        // to load as 0, a header width of 4294967297 as 1 (also for the
+        // binary P5 header, which shares ReadHeader), and a max field of
+        // 4294967551 as 255, passing the max == 255 check.
+        const char* malformed[] = {
+            "P2\n2 1\n255\n256 0\n",
+            "P2\n2 1\n255\n0 999\n",
+            "P3\n1 1\n255\n0 300 0\n",
+            "P2\n4294967297 1\n255\n7\n",
+            "P2\n1 4294967297\n255\n7\n",
+            "P2\n1 1\n4294967551\n7\n",
+            "P5\n4294967297 1\n255\n\x07",
+            "P5\n1 1\n4294967551\n\x07",
+        };
+        for (size_t i = 0; i < sizeof(malformed) / sizeof(malformed[0]); ++i)
+        {
+            size_t stride = 0, width = 0, height = 0;
+            SimdPixelFormatType format = SimdPixelFormatNone;
+            uint8_t* data = SimdImageLoadFromMemory((const uint8_t*)malformed[i], strlen(malformed[i]), &stride, &width, &height, &format);
+            if (data)
+            {
+                SimdFree(data);
+                return false;
+            }
+        }
+        const char* valid = "P2\n2 1\n255\n0 255\n";
+        size_t stride = 0, width = 0, height = 0;
+        SimdPixelFormatType format = SimdPixelFormatNone;
+        uint8_t* data = SimdImageLoadFromMemory((const uint8_t*)valid, strlen(valid), &stride, &width, &height, &format);
+        bool result = data && width == 2 && height == 1 && data[0] == 0 && data[1] == 255;
+        if (data)
+            SimdFree(data);
+        return result;
+    }
+
     bool ImageLoadFromMemoryAutoTest(const Options & options)
     {
-        bool result = true;
+        bool result = ImageLoadFromMemoryPxmOverflowTest();
 
         if (TestBase(options))
             result = result && ImageLoadFromMemoryAutoTest(FUNC_LM(Simd::Base::ImageLoadFromMemory), FUNC_LM(SimdImageLoadFromMemory), options);
