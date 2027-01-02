@@ -673,10 +673,10 @@ namespace Simd
             __m512i bg1 = UnpackU8<1>(b, g);
             __m512i ra0 = UnpackU8<0>(r, a);
             __m512i ra1 = UnpackU8<1>(r, a);
-            Store<align, mask>(bgra + 0 * A, UnpackU16<0>(bg0, ra0), tails[0]);
-            Store<align, mask>(bgra + 1 * A, UnpackU16<1>(bg0, ra0), tails[1]);
-            Store<align, mask>(bgra + 2 * A, UnpackU16<0>(bg1, ra1), tails[2]);
-            Store<align, mask>(bgra + 3 * A, UnpackU16<1>(bg1, ra1), tails[3]);
+            Store<align, mask>(bgra + 0 * A, UnpackU16<0>(bg0, ra0), mask ? tails[0] : __mmask64(-1));
+            Store<align, mask>(bgra + 1 * A, UnpackU16<1>(bg0, ra0), mask ? tails[1] : __mmask64(-1));
+            Store<align, mask>(bgra + 2 * A, UnpackU16<0>(bg1, ra1), mask ? tails[2] : __mmask64(-1));
+            Store<align, mask>(bgra + 3 * A, UnpackU16<1>(bg1, ra1), mask ? tails[3] : __mmask64(-1));
         }
 
         //-------------------------------------------------------------------------------------------------

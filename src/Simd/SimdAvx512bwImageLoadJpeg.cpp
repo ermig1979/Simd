@@ -506,10 +506,10 @@ namespace Simd
             __m512i rg1 = UnpackU8<1>(r, g);
             __m512i ba0 = UnpackU8<0>(b, a);
             __m512i ba1 = UnpackU8<1>(b, a);
-            Store<align, mask>(rgba + 0 * A, UnpackU16<0>(rg0, ba0), tails[0]);
-            Store<align, mask>(rgba + 1 * A, UnpackU16<1>(rg0, ba0), tails[1]);
-            Store<align, mask>(rgba + 2 * A, UnpackU16<0>(rg1, ba1), tails[2]);
-            Store<align, mask>(rgba + 3 * A, UnpackU16<1>(rg1, ba1), tails[3]);
+            Store<align, mask>(rgba + 0 * A, UnpackU16<0>(rg0, ba0), mask ? tails[0] : __mmask64(-1));
+            Store<align, mask>(rgba + 1 * A, UnpackU16<1>(rg0, ba0), mask ? tails[1] : __mmask64(-1));
+            Store<align, mask>(rgba + 2 * A, UnpackU16<0>(rg1, ba1), mask ? tails[2] : __mmask64(-1));
+            Store<align, mask>(rgba + 3 * A, UnpackU16<1>(rg1, ba1), mask ? tails[3] : __mmask64(-1));
         }
 
         SIMD_INLINE void YuvToRgba(const uint8_t* y, const uint8_t* u, const uint8_t* v, const __m512i& a, uint8_t* rgba)
