@@ -153,8 +153,8 @@ namespace Simd
                     return false;
                 // FP32 channel tails and two short rows need more K steps to amortize preprocessing.
                 const bool tail32f = p.srcT == SimdTensorData32f && p.srcC != srcC;
-                const bool small = p.dstW == 32 && p.dstH == 2;
-                const size_t minK = tail32f || small ? 576 : (p.dstW == 32 ? 480 : 384);
+                const bool shortRows = p.dstW == 32 && p.dstH == 2;
+                const size_t minK = tail32f || shortRows ? 576 : (p.dstW == 32 ? 480 : 384);
                 if (K < minK)
                     return false;
             }
