@@ -76,7 +76,7 @@ namespace Simd
                         _ix16x1[block].dst = dstIndex * (int)pixelSize;
                         if (_ix16x1[block].dst > int(dstRowSize - A))
                         {
-                            _tail16x1[_tails] = LeftNotZero8i(dstRowSize - _ix16x1[block].dst);
+                            _tail16x1[_tails] = dstRowSize - _ix16x1[block].dst;
                             _tails++;
                         }
                         dst = 0;
@@ -108,7 +108,7 @@ namespace Simd
                     const IndexShuffle16x1& index = _ix16x1[i];
                     __m128i _src = _mm_loadu_si128((__m128i*)(srcRow + index.src));
                     __m128i _shuffle = _mm_loadu_si128((__m128i*) & index.shuffle);
-                    StoreMasked<false>((__m128i*)(dst + index.dst), _mm_shuffle_epi8(_src, _shuffle), _tail16x1[t]);
+                    Store(dst + index.dst, _mm_shuffle_epi8(_src, _shuffle), _tail16x1[t]);
                 }
                 dst += dstStride;
             }
