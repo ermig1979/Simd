@@ -42,10 +42,12 @@ namespace Simd
                 return NULL;
             else if (SynetQuantizedConvolutionNhwcDepthwiseV2::Preferable(param, F))
                 return new SynetQuantizedConvolutionNhwcDepthwiseV2(param);
-            else if (SynetQuantizedConvolutionNhwcDepthwiseV0::Preferable(param, F))
+            else if (SynetQuantizedConvolutionNhwcDepthwiseV1::Preferable(param, F))
                 return new SynetQuantizedConvolutionNhwcDepthwiseV1(param);
             else if (SynetQuantizedConvolutionNhwcDepthwiseV0::Preferable(param, F))
                 return new SynetQuantizedConvolutionNhwcDepthwiseV0(param);
+            else if (Base::SynetQuantizedConvolutionNhwcGroup::Preferable(param))
+                return Base::SynetQuantizedConvolutionNhwcGroup::Create<SynetQuantizedConvolutionNhwcSpecV0, SynetQuantizedConvolutionNhwcGemmV0>(param, F);
             else if (SynetQuantizedConvolutionNhwcSpecV0::Preferable(param))
                 return new SynetQuantizedConvolutionNhwcSpecV0(param);
             else if(SynetQuantizedConvolutionNhwcGemmV0::Preferable(param))

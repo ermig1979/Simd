@@ -47,8 +47,10 @@
     <ClInclude Include="..\..\src\Simd\SimdShuffle.h" />
     <ClInclude Include="..\..\src\Simd\SimdStore.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynet.h" />
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h" />
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatBinaryOperation.h" />
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h" />
+    <ClInclude Include="..\..\src\Simd\SimdSynetConvertFloat.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetActivation.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetApply16b.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetConvolution16b.h" />
@@ -76,7 +78,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16Deinterleave.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetAdd16b.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetFloatBinaryOperation.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetFloatScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16bNchwGemm.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16Cpu.cpp" />
@@ -87,9 +90,11 @@
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16bNhwcGemmV1.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16bNhwcGemmV1d1x4.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16bNhwcGemmV2.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16bNhwcGemmV3.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16bNhwcSpecV0.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16bNhwcSpecV3.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16bNhwcSpecV4.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetConvolution16bNhwcSpecV5.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetDeconvolution16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetDeconvolution16bNhwcGemm.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdAmxBf16SynetDynamicQuantizedInnerProduct16b.cpp" />

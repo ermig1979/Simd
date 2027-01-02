@@ -172,6 +172,17 @@ Enumerations</h2></td></tr>
 <br />
  }</td></tr>
 <tr class="separator:ga574a91c16cee779be86b5a2100eb1992"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:gad93978deac401b709d7e4b5813a3f01d"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__synet__types.html#gad93978deac401b709d7e4b5813a3f01d">SimdSynetFloatBinaryOperationType</a> { <br />
+&#160;&#160;<a class="el" href="group__synet__types.html#ggad93978deac401b709d7e4b5813a3f01dadd0136a7e4356d485cf446b2941e4c24">SimdSynetFloatBinaryOperationAdd</a>
+, <br />
+&#160;&#160;<a class="el" href="group__synet__types.html#ggad93978deac401b709d7e4b5813a3f01da60a319d78b46fb5b1e1add888121893c">SimdSynetFloatBinaryOperationMul</a>
+, <br />
+&#160;&#160;<a class="el" href="group__synet__types.html#ggad93978deac401b709d7e4b5813a3f01da793147b146e0c23cc67893831af2b3e0">SimdSynetFloatBinaryOperationSub</a>
+, <br />
+&#160;&#160;<a class="el" href="group__synet__types.html#ggad93978deac401b709d7e4b5813a3f01da4c28e6fe9922023f48f1fa9085a62d6f">SimdSynetFloatBinaryOperationDiv</a>
+<br />
+ }</td></tr>
+<tr class="separator:gad93978deac401b709d7e4b5813a3f01d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ga9d571aa9489cf536d4df8eef93aebc6f"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__synet__types.html#ga9d571aa9489cf536d4df8eef93aebc6f">SimdTensorFormatType</a> { <br />
 &#160;&#160;<a class="el" href="group__synet__types.html#gga9d571aa9489cf536d4df8eef93aebc6fa5d9e615dcba79b138f48aa087d3cd544">SimdTensorFormatUnknown</a> = -1
 , <br />
@@ -282,7 +293,7 @@ dstW = strideX*(srcW - 1) + dilationX*(kernelX - 1) + 1 - padX - padW
 </div><div class="memdoc">
 <p >Describes Synet calculation compatibility flags.</p>
 <p >Values are grouped into independent bit fields and can be combined with bitwise OR. The FMA field controls use of fused multiply-add instructions, the 8-bit integer field controls quantized multiplication/range policy, and the BF16/FP16 fields request use of reduced-precision formats. Masks are provided to extract each field.</p>
-<p >This type is used in functions such as <a class="el" href="group__synet__scale.html#gabc8343dd3ac8df5b53706258b062b1af" title="Performs forward propagation of FP32 ScaleLayer.">SimdSynetScaleLayerForward</a>, <a class="el" href="group__synet__conversion.html#gadf0f8eea2dfcad07e1cac06c4a0a1b76" title="Converts an FP32 tensor to a UINT8 tensor using per-channel scale and shift.">SimdSynetConvert32fTo8u</a>, <a class="el" href="group__synet__conversion.html#ga8399df0823f04dcc4aa4850af07c39af" title="Converts a UINT8 tensor to an FP32 tensor using per-channel scale and shift.">SimdSynetConvert8uTo32f</a>, <a class="el" href="group__synet__convolution__bf16.html#ga659aadbe5941aef63424e08e0466d50e" title="Initializes a BF16/FP32 convolution context.">SimdSynetConvolution16bInit</a> and <a class="el" href="group__synet__merged__convolution__bf16.html#ga823d8453c012ec9197a32c31e8533716" title="Initializes a merged convolution context that uses BF16 for internal convolution data.">SimdSynetMergedConvolution16bInit</a>. </p>
+<p >This type is used in functions such as <a class="el" href="group__synet__conversion.html#gadf0f8eea2dfcad07e1cac06c4a0a1b76" title="Converts an FP32 tensor to a UINT8 tensor using per-channel scale and shift.">SimdSynetConvert32fTo8u</a>, <a class="el" href="group__synet__conversion.html#ga8399df0823f04dcc4aa4850af07c39af" title="Converts a UINT8 tensor to an FP32 tensor using per-channel scale and shift.">SimdSynetConvert8uTo32f</a>, <a class="el" href="group__synet__convolution__bf16.html#ga659aadbe5941aef63424e08e0466d50e" title="Initializes a BF16/FP32 convolution context.">SimdSynetConvolution16bInit</a> and <a class="el" href="group__synet__merged__convolution__bf16.html#ga823d8453c012ec9197a32c31e8533716" title="Initializes a merged convolution context that uses BF16 for internal convolution data.">SimdSynetMergedConvolution16bInit</a>. </p>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="gga3c885cc5d2f09e6d18834f67d91f168da8fbf0e1be67d59c29bb4126cd5aefdf0" name="gga3c885cc5d2f09e6d18834f67d91f168da8fbf0e1be67d59c29bb4126cd5aefdf0"></a>SimdSynetCompatibilityDefault&#160;</td><td class="fielddoc"><p >Default compatibility value: use the fastest supported policy for each field. </p>
 </td></tr>
@@ -395,6 +406,32 @@ dstW = strideX*(srcW - 1) + dilationX*(kernelX - 1) + 1 - padX - padW
 <tr><td class="fieldname"><a id="gga574a91c16cee779be86b5a2100eb1992a340d02a3d876c008cc86c485ba4296dc" name="gga574a91c16cee779be86b5a2100eb1992a340d02a3d876c008cc86c485ba4296dc"></a>SimdSynetUnaryOperation32fTanh&#160;</td><td class="fielddoc"><p >Hyperbolic tangent: <code>dst = Tanh(src)</code>. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="gga574a91c16cee779be86b5a2100eb1992a4c68207ed6e0467a8910c35d9c0b1a14" name="gga574a91c16cee779be86b5a2100eb1992a4c68207ed6e0467a8910c35d9c0b1a14"></a>SimdSynetUnaryOperation32fZero&#160;</td><td class="fielddoc"><p >Zeroing: <code>dst = 0</code>. </p>
+</td></tr>
+</table>
+
+</div>
+</div>
+<a id="gad93978deac401b709d7e4b5813a3f01d" name="gad93978deac401b709d7e4b5813a3f01d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gad93978deac401b709d7e4b5813a3f01d">&#9670;&#160;</a></span>SimdSynetFloatBinaryOperationType</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="group__synet__types.html#gad93978deac401b709d7e4b5813a3f01d">SimdSynetFloatBinaryOperationType</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p >Describes an element-wise binary operation used by <a class="el" href="group__synet__float__binary.html#ga0150cb645da87f85b96623b245718ca2" title="Initializes an element-wise binary operation of two tensors in FP32, BF16 or FP16 format.">SimdSynetFloatBinaryOperationInit</a>.</p>
+<p >The operation is applied to a pair of FP32 values obtained from FP32, BF16 or FP16 inputs. BF16 and FP16 values are converted to FP32 before the operation. The result is converted to the output tensor type afterwards. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="ggad93978deac401b709d7e4b5813a3f01dadd0136a7e4356d485cf446b2941e4c24" name="ggad93978deac401b709d7e4b5813a3f01dadd0136a7e4356d485cf446b2941e4c24"></a>SimdSynetFloatBinaryOperationAdd&#160;</td><td class="fielddoc"><p >Addition: <code>dst = a + b</code>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ggad93978deac401b709d7e4b5813a3f01da60a319d78b46fb5b1e1add888121893c" name="ggad93978deac401b709d7e4b5813a3f01da60a319d78b46fb5b1e1add888121893c"></a>SimdSynetFloatBinaryOperationMul&#160;</td><td class="fielddoc"><p >Multiplication: <code>dst = a * b</code>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ggad93978deac401b709d7e4b5813a3f01da793147b146e0c23cc67893831af2b3e0" name="ggad93978deac401b709d7e4b5813a3f01da793147b146e0c23cc67893831af2b3e0"></a>SimdSynetFloatBinaryOperationSub&#160;</td><td class="fielddoc"><p >Subtraction: <code>dst = a - b</code>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ggad93978deac401b709d7e4b5813a3f01da4c28e6fe9922023f48f1fa9085a62d6f" name="ggad93978deac401b709d7e4b5813a3f01da4c28e6fe9922023f48f1fa9085a62d6f"></a>SimdSynetFloatBinaryOperationDiv&#160;</td><td class="fielddoc"><p >Division: <code>dst = a / b</code>. </p>
 </td></tr>
 </table>
 

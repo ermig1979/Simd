@@ -73,7 +73,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReasonForCall, LPVOID lpReserved)
 #include "Simd/SimdRecursiveBilateralFilter.h"
 #include "Simd/SimdResizer.h"
 #include "Simd/SimdShiftDetector.h"
-#include "Simd/SimdSynetAdd16b.h"
+#include "Simd/SimdSynetFloatBinaryOperation.h"
 #include "Simd/SimdSynetConvolution32f.h"
 #include "Simd/SimdSynetConvolution16b.h"
 #include "Simd/SimdSynetDeconvolution32f.h"
@@ -92,7 +92,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReasonForCall, LPVOID lpReserved)
 #include "Simd/SimdSynetQuantizedInnerProduct.h"
 #include "Simd/SimdSynetQuantizedMergedConvolution.h"
 #include "Simd/SimdSynetQuantizedMul.h"
-#include "Simd/SimdSynetScale16b.h"
+#include "Simd/SimdSynetFloatScale.h"
 #include "Simd/SimdWarpAffine.h"
 
 #include "Simd/SimdBase.h"
@@ -5065,39 +5065,26 @@ SIMD_API void SimdStretchGray2x2(const uint8_t *src, size_t srcWidth, size_t src
         Base::StretchGray2x2(src, srcWidth, srcHeight, srcStride, dst, dstWidth, dstHeight, dstStride);
 }
 
-SIMD_API void* SimdSynetAdd16bInit(const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format)
+SIMD_API void* SimdSynetFloatBinaryOperationInit(SimdSynetFloatBinaryOperationType operation, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType)
 {
     SIMD_EMPTY();
 #if defined(SIMD_SYNET_ENABLE)
-    typedef void* (*SimdSynetAdd16bInitPtr) (const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format);
-    const static SimdSynetAdd16bInitPtr simdSynetAdd16bInit = SIMD_FUNC6(SynetAdd16bInit, SIMD_AMXBF16_FUNC, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
+    typedef void* (*SimdSynetFloatBinaryOperationInitPtr) (SimdSynetFloatBinaryOperationType operation, const size_t* aShape, size_t aCount, SimdTensorDataType aType, const size_t* bShape, size_t bCount, SimdTensorDataType bType, SimdTensorDataType dstType);
+    const static SimdSynetFloatBinaryOperationInitPtr simdSynetFloatBinaryOperationInit = SIMD_FUNC6(SynetFloatBinaryOperationInit, SIMD_AMXBF16_FUNC, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
 
-    return simdSynetAdd16bInit(aShape, aCount, aType, bShape, bCount, bType, dstType, format);
+    return simdSynetFloatBinaryOperationInit(operation, aShape, aCount, aType, bShape, bCount, bType, dstType);
 #else
     assert(0);
     return 0;
 #endif
 }
 
-SIMD_API void SimdSynetAdd16bForward(void* context, const uint8_t* a, const uint8_t* b, uint8_t* dst)
+SIMD_API void SimdSynetFloatBinaryOperationForward(void* context, const uint8_t* a, const uint8_t* b, uint8_t* dst)
 {
     SIMD_EMPTY();
 #if defined(SIMD_SYNET_ENABLE)
-    Base::SynetAdd16b* c = (Base::SynetAdd16b*)context;
+    Base::SynetFloatBinaryOperation* c = (Base::SynetFloatBinaryOperation*)context;
     c->Forward(a, b, dst);
-#else
-    assert(0);
-#endif
-}
-
-SIMD_API void SimdSynetAddBias(const float * bias, size_t channels, size_t spatial, float * dst, SimdTensorFormatType format)
-{
-    SIMD_EMPTY();
-#if defined(SIMD_SYNET_ENABLE)
-    typedef void(*SimdSynetAddBiasPtr) (const float * bias, size_t channels, size_t spatial, float * dst, SimdTensorFormatType format);
-    const static SimdSynetAddBiasPtr simdSynetAddBias = SIMD_FUNC5(SynetAddBias, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
-
-    simdSynetAddBias(bias, channels, spatial, dst, format);
 #else
     assert(0);
 #endif
@@ -6635,38 +6622,25 @@ SIMD_API void SimdSynetRestrictRange32f(const float * src, size_t size, const fl
 #endif
 }
 
-SIMD_API void SimdSynetScaleLayerForward(const float* src, const float* scale, const float* bias, size_t channels, size_t height, size_t width, float* dst, SimdTensorFormatType format, SimdSynetCompatibilityType compatibility)
+SIMD_API void* SimdSynetFloatScaleInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias)
 {
     SIMD_EMPTY();
 #if defined(SIMD_SYNET_ENABLE)
-    typedef void(*SimdSynetScaleLayerForwardPtr) (const float* src, const float* scale, const float* bias, size_t channels, size_t height, size_t width, float* dst, SimdTensorFormatType format, SimdSynetCompatibilityType compatibility);
-    const static SimdSynetScaleLayerForwardPtr simdSynetScaleLayerForward = SIMD_FUNC5(SynetScaleLayerForward, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
+    typedef void* (*SimdSynetFloatScaleInitPtr) (size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
+    const static SimdSynetFloatScaleInitPtr simdSynetFloatScaleInit = SIMD_FUNC6(SynetFloatScaleInit, SIMD_AMXBF16_FUNC, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
 
-    simdSynetScaleLayerForward(src, scale, bias, channels, height, width, dst, format, compatibility);
-#else
-    assert(0);
-#endif
-}
-
-SIMD_API void* SimdSynetScale16bInit(size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias)
-{
-    SIMD_EMPTY();
-#if defined(SIMD_SYNET_ENABLE)
-    typedef void* (*SimdSynetScale16bInitPtr) (size_t channels, size_t spatial, SimdTensorDataType srcType, SimdTensorDataType dstType, SimdTensorFormatType format, SimdBool norm, SimdBool bias);
-    const static SimdSynetScale16bInitPtr simdSynetScale16bInit = SIMD_FUNC5(SynetScale16bInit, SIMD_AVX512BW_FUNC, SIMD_AVX2_FUNC, SIMD_SSE41_FUNC, SIMD_SVE2_FUNC, SIMD_NEON_FUNC);
-
-    return simdSynetScale16bInit(channels, spatial, srcType, dstType, format, norm, bias);
+    return simdSynetFloatScaleInit(channels, spatial, srcType, dstType, format, norm, bias);
 #else
     assert(0);
     return 0;
 #endif
 }
 
-SIMD_API void SimdSynetScale16bForward(void* context, const uint8_t* src, const float* norm, const float* bias, uint8_t* dst)
+SIMD_API void SimdSynetFloatScaleForward(void* context, const uint8_t* src, const float* norm, const float* bias, uint8_t* dst)
 {
     SIMD_EMPTY();
 #if defined(SIMD_SYNET_ENABLE)
-    Base::SynetScale16b* c = (Base::SynetScale16b*)context;
+    Base::SynetFloatScale* c = (Base::SynetFloatScale*)context;
     c->Forward(src, norm, bias, dst);
 #else
     assert(0);

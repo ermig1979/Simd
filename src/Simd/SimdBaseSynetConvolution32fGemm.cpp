@@ -32,12 +32,61 @@ namespace Simd
 #if defined(SIMD_SYNET_ENABLE)
     namespace Base
     {
+        static void AddBiasNchw(const float * bias, size_t channels, size_t spatial, float * dst)
+        {
+            size_t aligned = Simd::AlignLo(spatial, 4);
+            for (size_t c = 0; c < channels; ++c)
+            {
+                float value = bias[c];
+                size_t s = 0;
+                for (; s < aligned; s += 4)
+                {
+                    dst[s + 0] += value;
+                    dst[s + 1] += value;
+                    dst[s + 2] += value;
+                    dst[s + 3] += value;
+                }
+                for (; s < spatial; ++s)
+                    dst[s] += value;
+                dst += spatial;
+            }
+        }
+
+        static void AddBiasNhwc(const float * bias, size_t channels, size_t spatial, float * dst)
+        {
+            size_t aligned = Simd::AlignLo(channels, 4);
+            for (size_t s = 0; s < spatial; ++s)
+            {
+                size_t c = 0;
+                for (; c < aligned; c += 4)
+                {
+                    dst[c + 0] += bias[c + 0];
+                    dst[c + 1] += bias[c + 1];
+                    dst[c + 2] += bias[c + 2];
+                    dst[c + 3] += bias[c + 3];
+                }
+                for (; c < channels; ++c)
+                    dst[c] += bias[c];
+                dst += channels;
+            }
+        }
+
+        static void AddBias(const float * bias, size_t channels, size_t spatial, float * dst, SimdTensorFormatType format)
+        {
+            if (NchwCompatible(channels, spatial, format))
+                AddBiasNchw(bias, channels, spatial, dst);
+            else if (NhwcCompatible(channels, spatial, format))
+                AddBiasNhwc(bias, channels, spatial, dst);
+            else
+                assert(0);
+        }
+
         void ConvolutionBiasAndActivation(const float * bias, size_t count, size_t size, ::SimdConvolutionActivationType activation, const float * params, SimdBool trans, float * dst)
         {
             if (activation == ::SimdConvolutionActivationIdentity)
             {
                 if(bias)
-                    SynetAddBias(bias, count, size, dst, (SimdTensorFormatType)trans);
+                    AddBias(bias, count, size, dst, (SimdTensorFormatType)trans);
             }
             else if (activation == ::SimdConvolutionActivationRelu)
             {

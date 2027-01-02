@@ -157,13 +157,10 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetActivation.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetAdd.cpp">
-      <Filter>Avx512bw\Synet\Other</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetMath.cpp">
       <Filter>Avx512bw\Synet\Math</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetAdd16b.cpp">
+    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetFloatBinaryOperation.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetConversion.cpp">
@@ -172,10 +169,7 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetPermute.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetScale.cpp">
-      <Filter>Avx512bw\Synet\Other</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetScale16b.cpp">
+    <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetFloatScale.cpp">
       <Filter>Avx512bw\Synet\Other</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwSynetUnaryOperation.cpp">
@@ -290,6 +284,12 @@
       <Filter>Avx512bw\Math</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwImageLoad.cpp">
+      <Filter>Avx512bw\Image</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Simd\SimdAvx512bwImageLoadJpeg.cpp">
+      <Filter>Avx512bw\Image</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Simd\SimdAvx512bwImageLoadPng.cpp">
       <Filter>Avx512bw\Image</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx512bwImageSave.cpp">
@@ -707,6 +707,12 @@
     <ClInclude Include="..\..\src\Simd\SimdImageLoad.h">
       <Filter>Inc</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Simd\SimdImageLoadPng.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Simd\SimdImageLoadJpeg.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdImageSaveJpeg.h">
       <Filter>Inc</Filter>
     </ClInclude>
@@ -818,10 +824,10 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetActivation.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetConvertFloat.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetDeconvolution16b.h">
@@ -830,7 +836,7 @@
     <ClInclude Include="..\..\src\Simd\SimdBgrToLab.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedConvolution.h">

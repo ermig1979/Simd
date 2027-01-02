@@ -217,6 +217,18 @@ namespace Test
 
     bool SynetDeconvolution16bForwardAutoTest(const Options & options)
     {
+        for (SimdTensorDataType type : { SimdTensorData32f, SimdTensorData16b })
+        {
+            Param p(SimdTrue, 1, 8, 3, 4, 12, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 4, SimdConvolutionActivationIdentity, type, type);
+            void* context = SimdSynetDeconvolution16bInit(p.batch, &p.conv, SimdSynetCompatibilityDefault);
+            if (context)
+            {
+                SimdRelease(context);
+                TEST_LOG_SS(Error, "SynetDeconvolution16bInit accepted grouped NHWC, type = " << type);
+                return false;
+            }
+        }
+
         bool result = true;
 
         if (TestBase(options))

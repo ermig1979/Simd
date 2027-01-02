@@ -69,6 +69,8 @@
     <ClCompile Include="..\..\src\Simd\SimdSve2InterleaveUv.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2Histogram.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2ImageLoad.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdSve2ImageLoadJpeg.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdSve2ImageLoadPng.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2ImageSave.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2ImageSaveJpeg.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2ImageSavePng.cpp" />
@@ -102,13 +104,12 @@
     <ClCompile Include="..\..\src\Simd\SimdSve2StretchGray2x2.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2Synet.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetSoftmax16b.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdSve2SynetAdd.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetDynamicQuantizedInnerProduct16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetDynamicQuantizedInnerProduct16bGemmV0.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetDynamicQuantizedInnerProduct32f.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetDynamicQuantizedInnerProduct32fGemmV0.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetMath.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdSve2SynetAdd16b.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdSve2SynetFloatBinaryOperation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetActivation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetConvolution16b.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetConvolution16bNchwGemm.cpp" />
@@ -170,8 +171,7 @@
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetQuantizedScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetQuantizedShuffle.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetQuantizeLinear.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdSve2SynetScale.cpp" />
-    <ClCompile Include="..\..\src\Simd\SimdSve2SynetScale16b.cpp" />
+    <ClCompile Include="..\..\src\Simd\SimdSve2SynetFloatScale.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2SynetUnaryOperation.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2Texture.cpp" />
     <ClCompile Include="..\..\src\Simd\SimdSve2Transform.cpp" />
@@ -218,6 +218,7 @@
     <ClInclude Include="..\..\src\Simd\SimdGemm.h" />
     <ClInclude Include="..\..\src\Simd\SimdGrayToY.h" />
     <ClInclude Include="..\..\src\Simd\SimdImageLoad.h" />
+    <ClInclude Include="..\..\src\Simd\SimdImageLoadJpeg.h" />
     <ClInclude Include="..\..\src\Simd\SimdImageSave.h" />
     <ClInclude Include="..\..\src\Simd\SimdImageSaveJpeg.h" />
     <ClInclude Include="..\..\src\Simd\SimdImageSavePng.h" />
@@ -249,8 +250,8 @@
     <ClInclude Include="..\..\src\Simd\SimdSve2.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynet.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetActivation.h" />
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h" />
+    <ClInclude Include="..\..\src\Simd\SimdSynetConvertFloat.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetConvolution16b.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetConvolution16bCommon.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetConvolution32f.h" />
@@ -277,7 +278,7 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedMergedConvolution.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedMul.h" />
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizeLinear.h" />
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h" />
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h" />
     <ClInclude Include="..\..\src\Simd\SimdTime.h" />
     <ClInclude Include="..\..\src\Simd\SimdTransform.h" />
     <ClInclude Include="..\..\src\Simd\SimdUnpack.h" />

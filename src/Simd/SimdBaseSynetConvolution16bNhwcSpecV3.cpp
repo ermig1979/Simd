@@ -102,22 +102,13 @@ namespace Simd
                     for (size_t offsX = offsY, endX = offsY + p.kernelX * dX; offsX < endX; offsX += dX, i++)
                         _srcOffs[i] = (int)offsX;
 
-            _dstMask.Resize(AlignHi((a.srcH * a.batch - a.gapV) * a.srcW - a.padH, a.microS));
-            size_t i = 0;
-            for (size_t b = 0; b < a.batch; b++)
-            {
-                for (size_t y = 0; y < p.dstH; y++)
-                {
-                    for (size_t x = 0; x < p.dstW; x++, i++)
-                        _dstMask[i] = -1;
-                    for (size_t x = 0; x < a.gapH; x++, i++)
-                        _dstMask[i] = 0;
-                }
-                for (size_t y = 0, gapI = a.gapV * a.srcW; y < gapI && i < _dstMask.size; y++, i++)
-                    _dstMask[i] = 0;
-            }
-            for (; i < _dstMask.size; i++)
-                _dstMask[i] = 0;
+            // Stop at the last output pixel. The gap between rows can differ from the input padding.
+            const size_t dstS = (a.srcH * a.batch - a.gapV - 1) * a.srcW + p.dstW;
+            _dstMask.Resize(AlignHi(dstS, a.microS), true);
+            for (size_t b = 0; b < a.batch; ++b)
+                for (size_t y = 0; y < p.dstH; ++y)
+                    for (size_t x = 0; x < p.dstW; ++x)
+                        _dstMask[(b * a.srcH + y) * a.srcW + x] = -1;
 
             _nK.Resize(DivHi(a.srcC, a.macroC));
             for (size_t o = 0, c = 0; o < _nK.size; o++, c += a.macroC)
@@ -135,7 +126,7 @@ namespace Simd
             for (size_t i = 0; i <= n; ++i)
             {
                 if (i == n)
-                    _maSumOffs[i] = int((a.srcH * a.batch - a.gapV) * a.srcW - a.padH);
+                    _maSumOffs[i] = int(dstS);
                 else
                 {
                     size_t dy = i * a.macroH;
@@ -243,8 +234,12 @@ namespace Simd
                         size_t dyEnd = Simd::Min(dyBeg + a.macroH, p.dstH);
                         size_t dstS = _maSumOffs[dyN + 1] - _maSumOffs[dyN];
                         size_t miIdx = _maSumOffs[dyN] / a.microS;
-                        if (mad == 0 && zero)
-                            _preprocess(src, p, a, dyBeg, dyEnd, dyEnd == p.dstH ? 1 : 0, tmp);
+                        if (mad == 0 && zero && (dyBeg == 0 || dyBeg + p.padH < p.dstH))
+                        {
+                            // The last input row can be needed before the final output block.
+                            bool end = dyEnd + p.padH >= p.dstH;
+                            _preprocess(src, p, a, dyBeg, end ? p.dstH : dyEnd, end, tmp);
+                        }
                         if (nk == _nK.size - 1)
                             _lastConv(tmp + tmpOffs + _maBufOffs[dyN] * dS, p, a, srcOffs, macroD, dstS, nK, zero, weight,
                                 sum + _maSumOffs[dyN] * dB, buf, bias, params, _dstMask.data + _maSumOffs[dyN], _miDstOffs.data + miIdx, dst + _miDstOffs[miIdx] * dD);
@@ -302,10 +297,9 @@ namespace Simd
 
         bool SynetConvolution16bNhwcSpecV3::Preferable(const ConvParam& p)
         {
-            const size_t M = p.batch * p.dstH * p.dstW; 
-            static int choise = 0;
-            return 1 && p.trans != 0 && p.group == 1 && p.IsDilation(1) && p.IsStride(1) && !p.IsKernel(1) && p.dstC >= 4
-                && p.srcC >= 9 && /*p.srcC <= 128 &&*/ M >= 16 && 1;// && (choise++) & 0;
+            return p.trans != 0 && p.group == 1 && p.IsDilation(1) && p.IsStride(1) && !p.IsKernel(1) &&
+                p.padY < p.kernelY && p.padH < p.kernelY && p.padX < p.kernelX && p.padW < p.kernelX &&
+                p.srcC >= 9 && p.dstC >= 4 && p.batch * p.dstH * p.dstW >= 16;
         }
     }
 #endif

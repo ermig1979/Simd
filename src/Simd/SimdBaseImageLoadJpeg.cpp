@@ -91,28 +91,63 @@ namespace Simd
             return 1;
         }
 
-        void JpegHuffman::BuildFastAc()
+        template<class T> void JpegAcHuffman::BuildFastAc(T* table, bool progressive)
         {
-            for (int i = 0; i < (1 << JpegFastBits); ++i)
+            memset(table, 0, sizeof(T) << bits);
+            for (int i = 0; size[i] && size[i] <= bits; ++i)
             {
-                uint8_t f = fast[i];
-                fast_ac[i] = 0;
-                if (f < 255)
+                int rs = values[i], len = size[i], mag = rs & 15;
+                int start = code[i] << (bits - len);
+                int count = 1 << (bits - len);
+                // A nonzero coefficient always occupies the high byte. Reserve 1..15 for EOB.
+                // Progressive scans use EOB runs and must decode them through the regular path.
+                if (rs == 0 && !progressive)
                 {
-                    int rs = values[f];
-                    int run = (rs >> 4) & 15;
-                    int magbits = rs & 15;
-                    int len = size[f];
-                    if (magbits && len + magbits <= JpegFastBits)
+                    for (int j = 0; j < count; ++j)
+                        table[start + j] = T(len);
+                }
+                else if (mag && len + mag <= bits)
+                {
+                    for (int j = 0; j < count; ++j)
                     {
-                        int k = ((i << len) & ((1 << JpegFastBits) - 1)) >> (JpegFastBits - magbits);
-                        int m = 1 << (magbits - 1);
-                        if (k < m)
-                            k += (~0U << magbits) + 1;
-                        if (k >= -128 && k <= 127)
-                            fast_ac[i] = (int16_t)((k * 256) + (run * 16) + (len + magbits));
+                        int value = j >> (bits - len - mag);
+                        if (value < (1 << (mag - 1)))
+                            value -= (1 << mag) - 1;
+                        if (value >= -128 && value <= 127)
+                            table[start + j] = T(uint16_t(value * 256 + (rs & 0xF0) + len + mag));
                     }
                 }
+            }
+        }
+
+        //-------------------------------------------------------------------------------------------------
+
+        void JpegAcHuffman::BuildFastAc(int width, bool progressive)
+        {
+            bits = width;
+            if (bits != JpegPairAcBits)
+            {
+                BuildFastAc(fast_ac, progressive);
+                return;
+            }
+
+            BuildFastAc(pairs, false);
+            // Preserve the low half for suffix lookups. Each half packs a signed value,
+            // a zigzag offset from the same origin and the cumulative bit count.
+            const int count = 1 << bits;
+            for (int i = 0; i < count; ++i)
+            {
+                uint32_t first = pairs[i], last = first;
+                if (first >= 256)
+                {
+                    int len = first & 15;
+                    uint32_t second = uint16_t(pairs[(i << len) & (count - 1)]);
+                    int offset = (first & 0xF0) + 16;
+                    if (second >= 256 && len + (second & 15) <= unsigned(bits) && offset + (second & 0xF0) < 256)
+                        last = second + offset + len;
+                }
+                // A single coefficient repeats the same store without a data-dependent branch.
+                pairs[i] = first | (last << 16);
             }
         }
 
@@ -122,6 +157,10 @@ namespace Simd
             : stream(s)
             , img_n(0)
         {
+            getDecodeBlock = JpegGetDecodeBlock<JpegAmplitude>;
+            idctBlock = NULL;
+            idctBlock2 = NULL;
+            idctBlock4 = NULL;
         }
 
         void JpegContext::Reset()
@@ -129,7 +168,7 @@ namespace Simd
             code_bits = 0;
             code_buffer = 0;
             nomore = 0;
-            for(int i = 0; i < 4; ++i)
+            for (int i = 0; i < 4; ++i)
                 img_comp[i].dc_pred = 0;
             marker = JpegMarkerNone;
             todo = restart_interval ? restart_interval : 0x7fffffff;
@@ -138,90 +177,14 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        SIMD_INLINE static void JpegGrowBufferUnsafe(JpegContext* j)
-        {
-            do 
-            {
-                unsigned int b = j->nomore ? 0 : j->stream->Get8u();
-                if (b == 0xff) 
-                {
-                    int c = j->stream->Get8u();
-                    while (c == 0xff) 
-                        c = j->stream->Get8u();
-                    if (c != 0) 
-                    {
-                        j->marker = (unsigned char)c;
-                        j->nomore = 1;
-                        return;
-                    }
-                }
-                j->code_buffer |= b << (24 - j->code_bits);
-                j->code_bits += 8;
-            } while (j->code_bits <= 24);
-        }
-
-        static const uint32_t JpegBmask[17] = { 0,1,3,7,15,31,63,127,255,511,1023,2047,4095,8191,16383,32767,65535 }; // (1 << n) - 1
-
-        SIMD_INLINE static int JpegHuffmanDecode(JpegContext* j, const JpegHuffman* h)
-        {
-            if (j->code_bits < 16) 
-                JpegGrowBufferUnsafe(j);
-            int c = (j->code_buffer >> (32 - JpegFastBits)) & ((1 << JpegFastBits) - 1);
-            int k = h->fast[c];
-            if (k < 255) 
-            {
-                int s = h->size[k];
-                if (s > j->code_bits)
-                    return -1;
-                j->code_buffer <<= s;
-                j->code_bits -= s;
-                return h->values[k];
-            }
-            unsigned int temp = j->code_buffer >> 16;
-            for (k = JpegFastBits + 1; ; ++k)
-                if (temp < h->maxcode[k])
-                    break;
-            if (k == 17) 
-            {
-                j->code_bits -= 16;
-                return -1;
-            }
-            if (k > j->code_bits)
-                return -1;
-            c = ((j->code_buffer >> (32 - k)) & JpegBmask[k]) + h->delta[k];
-            assert((((j->code_buffer) >> (32 - h->size[c])) & JpegBmask[h->size[c]]) == h->code[c]);
-            j->code_bits -= k;
-            j->code_buffer <<= k;
-            return h->values[c];
-        }
-
-        SIMD_INLINE uint32_t JpegLrot(uint32_t value, int shift)
-        {
-            return (value << shift) | (value >> (32 - shift));
-        }
-
-        SIMD_INLINE int JpegExtendReceive(JpegContext* j, int n)
-        {
-            static const int _jbias[16] = { 0,-1,-3,-7,-15,-31,-63,-127,-255,-511,-1023,-2047,-4095,-8191,-16383,-32767 };// bias[n] = (-1<<n) + 1
-            if (j->code_bits < n) 
-                JpegGrowBufferUnsafe(j);
-            int sgn = (int32_t)j->code_buffer >> 31;
-            unsigned int k = JpegLrot(j->code_buffer, n);
-            if (n < 0 || n >= (int)(sizeof(_jbias) / sizeof(*_jbias))) 
-                return 0;
-            j->code_buffer = k & ~JpegBmask[n];
-            k &= JpegBmask[n];
-            j->code_bits -= n;
-            return k + (_jbias[n] & ~sgn);
-        }
-
         SIMD_INLINE int JpegGetBits(JpegContext* j, int n)
         {
             if (j->code_bits < n) 
                 JpegGrowBufferUnsafe(j);
-            unsigned int k = JpegLrot(j->code_buffer, n);
-            j->code_buffer = k & ~JpegBmask[n];
-            k &= JpegBmask[n];
+            if (n <= 0 || n > j->code_bits)
+                return 0;
+            int k = int(j->code_buffer >> (64 - n));
+            j->code_buffer <<= n;
             j->code_bits -= n;
             return k;
         }
@@ -230,64 +193,30 @@ namespace Simd
         {
             if (j->code_bits < 1) 
                 JpegGrowBufferUnsafe(j);
-            unsigned int k = j->code_buffer;
+            if (!j->code_bits)
+                return 0;
+            int k = int(j->code_buffer >> 63);
             j->code_buffer <<= 1;
             --j->code_bits;
-            return k & 0x80000000;
+            return k;
         }
 
-        static int JpegDecodeBlock(JpegContext* j, short data[64], JpegHuffman* hdc, JpegHuffman* hac, int16_t* fac, int b, uint16_t* dequant)
+        static SIMD_INLINE bool JpegDecodeBatch(JpegContext* z, int n, short* data, int batch, int& acMask)
         {
-            if (j->code_bits < 16) 
-                JpegGrowBufferUnsafe(j);
-            int t = JpegHuffmanDecode(j, hdc);
-            if (t < 0) 
-                return JpegLoadError("bad huffman code", "Corrupt JPEG");
-            memset(data, 0, 64 * sizeof(data[0]));
-            int diff = t ? JpegExtendReceive(j, t) : 0;
-            int dc = j->img_comp[b].dc_pred + diff;
-            j->img_comp[b].dc_pred = dc;
-            data[0] = (short)(dc * dequant[0]);
-            int k = 1;
-            do 
+            const JpegImgComp& comp = z->img_comp[n];
+            const JpegAcHuffman* hac = z->huff_ac + comp.ha;
+            acMask = 0;
+            for (int b = 0; b < batch; ++b)
             {
-                unsigned int zig;
-                int c, r, s;
-                if (j->code_bits < 16) 
-                    JpegGrowBufferUnsafe(j);
-                c = (j->code_buffer >> (32 - JpegFastBits)) & ((1 << JpegFastBits) - 1);
-                r = fac[c];
-                if (r)
-                {
-                    k += (r >> 4) & 15;
-                    s = r & 15;
-                    j->code_buffer <<= s;
-                    j->code_bits -= s;
-                    zig = Base::JpegDeZigZag[k++];
-                    data[zig] = (short)((r >> 8) * dequant[zig]);
-                }
-                else 
-                {
-                    int rs = JpegHuffmanDecode(j, hac);
-                    if (rs < 0) 
-                        return JpegLoadError("bad huffman code", "Corrupt JPEG");
-                    s = rs & 15;
-                    r = rs >> 4;
-                    if (s == 0) 
-                    {
-                        if (rs != 0xf0) 
-                            break;
-                        k += 16;
-                    }
-                    else 
-                    {
-                        k += r;
-                        zig = Base::JpegDeZigZag[k++];
-                        data[zig] = (short)(JpegExtendReceive(j, s) * dequant[zig]);
-                    }
-                }
-            } while (k < 64);
-            return 1;
+                int end = hac->decode(z, data + b * 64, z->huff_dc + comp.hd, hac, n, z->dequant[comp.tq]);
+                if (!end)
+                    return false;
+                if (batch == 1)
+                    acMask = end - 1;
+                else
+                    acMask |= int(end > 1) << b;
+            }
+            return true;
         }
 
         static int JpegDecodeBlockProgDc(JpegContext* j, short data[64], JpegHuffman* hdc, int b)
@@ -302,7 +231,7 @@ namespace Simd
                 int t = JpegHuffmanDecode(j, hdc);
                 if (t == -1) 
                     return JpegLoadError("can't merge dc and ac", "Corrupt JPEG");
-                int diff = t ? JpegExtendReceive(j, t) : 0;
+                int diff = t ? JpegExtendReceive<JpegAmplitude>(j, t) : 0;
                 int dc = j->img_comp[b].dc_pred + diff;
                 j->img_comp[b].dc_pred = dc;
                 data[0] = (short)(dc << j->succ_low);
@@ -334,12 +263,14 @@ namespace Simd
                     int c, r, s;
                     if (j->code_bits < 16) 
                         JpegGrowBufferUnsafe(j);
-                    c = (j->code_buffer >> (32 - JpegFastBits)) & ((1 << JpegFastBits) - 1);
+                    c = int(j->code_buffer >> (64 - JpegFastBits));
                     r = fac[c];
                     if (r) 
                     { 
                         k += (r >> 4) & 15;
                         s = r & 15;
+                        if (s > j->code_bits)
+                            return JpegLoadError("bad AC code", "Corrupt JPEG");
                         j->code_buffer <<= s;
                         j->code_bits -= s;
                         zig = Base::JpegDeZigZag[k++];
@@ -368,7 +299,7 @@ namespace Simd
                         {
                             k += r;
                             zig = Base::JpegDeZigZag[k++];
-                            data[zig] = (short)(JpegExtendReceive(j, s) << shift);
+                            data[zig] = (short)(JpegExtendReceive<JpegAmplitude>(j, s) << shift);
                         }
                     }
                 } while (k <= j->spec_end);
@@ -520,13 +451,43 @@ namespace Simd
             }
         }
 
-        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride)
+        static void JpegIdctBlock(const int16_t* src, uint8_t* dst, int stride, int)
         {
             int buf[64];
             for (int i = 0; i < 8; ++i)
                 JpegIdct<short, int, 8>(src + i, buf + i);
             for (int i = 0; i < 8; ++i, dst += stride) 
                 JpegIdct<int, uint8_t, 1>(buf + 8 * i, dst);
+        }
+
+        static SIMD_INLINE int JpegIdctBatch(int remain, int limit)
+        {
+            if (remain >= 4 && limit >= 4)
+                return 4;
+            if (remain >= 2 && limit >= 2)
+                return 2;
+            return 1;
+        }
+
+        // Single blocks carry the last zigzag index, batches carry one AC bit per block.
+        // Progressive scans defer the check to IDCT.
+        static SIMD_INLINE void JpegIdctApply(JpegContext* z, const int16_t* src, uint8_t* dst, int stride, int count, int acMask = -1)
+        {
+            if (count == 1)
+                z->idctBlock(src, dst, stride, acMask);
+            else if (count == 4 && z->idctBlock4)
+                z->idctBlock4(src, dst, stride, acMask);
+            else if (count >= 2 && z->idctBlock2)
+            {
+                z->idctBlock2(src, dst, stride, acMask < 0 ? -1 : acMask & 3);
+                if (count == 4)
+                    z->idctBlock2(src + 2 * 64, dst + 2 * 8, stride, acMask < 0 ? -1 : acMask >> 2);
+            }
+            else
+            {
+                for (int i = 0; i < count; ++i)
+                    z->idctBlock(src + i * 64, dst + i * 8, stride, acMask < 0 ? -1 : ((acMask >> i) & 1) * 63);
+            }
         }
 
         static uint8_t JpegGetMarker(JpegContext* j)
@@ -551,7 +512,7 @@ namespace Simd
             z->Reset();
             if (!z->progressive)
             {
-                SIMD_ALIGNED(16) short data[64];
+                SIMD_ALIGNED(16) short data[4 * 64];
                 if (z->scan_n == 1) 
                 {
                     int n = z->order[0];
@@ -559,13 +520,15 @@ namespace Simd
                     int h = (z->img_comp[n].y + 7) >> 3;
                     for (int j = 0; j < h; ++j) 
                     {
-                        for (int i = 0; i < w; ++i) 
+                        for (int i = 0; i < w; ) 
                         {
-                            int ha = z->img_comp[n].ha;
-                            if (!JpegDecodeBlock(z, data, z->huff_dc + z->img_comp[n].hd, z->huff_ac + ha, z->huff_ac[ha].fast_ac, n, z->dequant[z->img_comp[n].tq])) 
+                            int acMask, batch = JpegIdctBatch(w - i, z->todo);
+                            if (!JpegDecodeBatch(z, n, data, batch, acMask))
                                 return 0;
-                            z->idctBlock(data, z->img_comp[n].data + z->img_comp[n].w2 * j * 8 + i * 8, z->img_comp[n].w2);
-                            if (--z->todo <= 0) 
+                            JpegIdctApply(z, data, z->img_comp[n].data + z->img_comp[n].w2 * j * 8 + i * 8, z->img_comp[n].w2, batch, acMask);
+                            i += batch;
+                            z->todo -= batch;
+                            if (z->todo <= 0) 
                             {
                                 if (z->code_bits < 24) 
                                     JpegGrowBufferUnsafe(z);
@@ -588,14 +551,15 @@ namespace Simd
                                 int n = z->order[k];
                                 for (int y = 0; y < z->img_comp[n].v; ++y)
                                 {
-                                    for (int x = 0; x < z->img_comp[n].h; ++x)
+                                    for (int x = 0; x < z->img_comp[n].h; )
                                     {
+                                        int acMask, batch = JpegIdctBatch(z->img_comp[n].h - x, 4);
+                                        if (!JpegDecodeBatch(z, n, data, batch, acMask))
+                                            return 0;
                                         int x2 = (i * z->img_comp[n].h + x) * 8;
                                         int y2 = (j * z->img_comp[n].v + y) * 8;
-                                        int ha = z->img_comp[n].ha;
-                                        if (!JpegDecodeBlock(z, data, z->huff_dc + z->img_comp[n].hd, z->huff_ac + ha, z->huff_ac[ha].fast_ac, n, z->dequant[z->img_comp[n].tq])) 
-                                            return 0;
-                                        z->idctBlock(data, z->img_comp[n].data + z->img_comp[n].w2 * y2 + x2, z->img_comp[n].w2);
+                                        JpegIdctApply(z, data, z->img_comp[n].data + z->img_comp[n].w2 * y2 + x2, z->img_comp[n].w2, batch, acMask);
+                                        x += batch;
                                     }
                                 }
                             }
@@ -691,13 +655,19 @@ namespace Simd
                 int h = (z->img_comp[n].y + 7) >> 3;
                 for (int j = 0; j < h; ++j) 
                 {
-                    for (int i = 0; i < w; ++i) 
+                    for (int i = 0; i < w; ) 
                     {
-                        short* data = z->img_comp[n].coeff + 64 * (i + j * z->img_comp[n].coeffW);
+                        int batch = JpegIdctBatch(w - i, 4);
                         const uint16_t* dequant = z->dequant[z->img_comp[n].tq];
-                        for (int k = 0; k < 64; ++k)
-                            data[k] *= dequant[k];
-                        z->idctBlock(data, z->img_comp[n].data + z->img_comp[n].w2 * j * 8 + i * 8, z->img_comp[n].w2);
+                        for (int b = 0; b < batch; ++b)
+                        {
+                            short* data = z->img_comp[n].coeff + 64 * (i + b + j * z->img_comp[n].coeffW);
+                            for (int k = 0; k < 64; ++k)
+                                data[k] *= dequant[k];
+                        }
+                        short* data = z->img_comp[n].coeff + 64 * (i + j * z->img_comp[n].coeffW);
+                        JpegIdctApply(z, data, z->img_comp[n].data + z->img_comp[n].w2 * j * 8 + i * 8, z->img_comp[n].w2, batch);
+                        i += batch;
                     }
                 }
             }
@@ -766,7 +736,7 @@ namespace Simd
                     for (i = 0; i < n; ++i)
                         v[i] = z->stream->Get8u();
                     if (tc != 0)
-                        z->huff_ac[th].BuildFastAc();
+                        z->huff_ac[th].bits = 0;
                     L -= n;
                 }
                 return L == 0;
@@ -784,7 +754,7 @@ namespace Simd
                 L -= 2;
                 if (m == 0xE0 && L >= 5) 
                 { 
-                    static const unsigned char tag[5] = { 'J','F','I','F','\0' };
+                    static const uint8_t tag[5] = { 'J','F','I','F','\0' };
                     int ok = 1;
                     for (int i = 0; i < 5; ++i)
                         if (z->stream->Get8u() != tag[i])
@@ -795,7 +765,7 @@ namespace Simd
                 }
                 else if (m == 0xEE && L >= 12) 
                 {
-                    static const unsigned char tag[6] = { 'A','d','o','b','e','\0' };
+                    static const uint8_t tag[6] = { 'A','d','o','b','e','\0' };
                     int ok = 1;
                     for (int i = 0; i < 6; ++i)
                         if (z->stream->Get8u() != tag[i])
@@ -876,6 +846,20 @@ namespace Simd
                     return JpegLoadError("undefined DC huffman table", "Corrupt JPEG");
                 if (useAc && !z->huffAcDefined[comp.ha])
                     return JpegLoadError("undefined AC huffman table", "Corrupt JPEG");
+                if (useAc && !z->huff_ac[comp.ha].bits)
+                {
+                    // On Ryzen 5900X the wider table costs ~2 us to build and gains 4% at 384x384 Q95.
+                    uint32_t pixels = z->img_x * z->img_y;
+                    int bits = z->progressive || pixels < 384 * 384 ? JpegFastBits : JpegFastAcBits;
+                    // Pair table setup costs more than it saves below one megapixel on Ryzen 5900X.
+                    if (!z->progressive && pixels >= 1024 * 1024 && comp.ha < 2)
+                    {
+                        z->huff_ac[comp.ha].pairs = z->pairStorage[comp.ha];
+                        bits = JpegPairAcBits;
+                    }
+                    z->huff_ac[comp.ha].BuildFastAc(bits, z->progressive);
+                    z->huff_ac[comp.ha].decode = z->getDecodeBlock(bits);
+                }
                 // dequant is not initialised either: a component whose SOF table selector (tq)
                 // names a table no DQT defined would be dequantised with stale heap bytes that
                 // end up in the output pixels. libjpeg rejects this case at scan start as well.
@@ -884,6 +868,10 @@ namespace Simd
             }
             return 1;
         }
+
+        // Keep at most four padded Full HD planes (8 MiB total) per decoding thread.
+        static const size_t JpegPlaneCacheLimit = 2 * 1024 * 1024;
+        static thread_local Array8u jpegPlaneCache[4];
 
         static int JpegProcessFrameHeader(JpegContext* z, int scan)
         {
@@ -912,7 +900,7 @@ namespace Simd
             z->rgb = 0;
             for (int i = 0; i < z->img_n; ++i) 
             {
-                static const unsigned char rgb[3] = { 'R', 'G', 'B' };
+                static const uint8_t rgb[3] = { 'R', 'G', 'B' };
                 z->img_comp[i].id = z->stream->Get8u();
                 if (z->img_n == 3 && z->img_comp[i].id == rgb[i])
                     ++z->rgb;
@@ -953,12 +941,11 @@ namespace Simd
                 z->img_comp[i].w2 = z->img_mcu_x * z->img_comp[i].h * 8;
                 z->img_comp[i].h2 = z->img_mcu_y * z->img_comp[i].v * 8;
                 z->img_comp[i].coeff = 0;
-                z->img_comp[i].bufD.Resize(z->img_comp[i].w2 * z->img_comp[i].h2);
+                // Take ownership while decoding. Resize releases a mismatched cached plane.
+                z->img_comp[i].bufD.Swap(jpegPlaneCache[i]);
+                z->img_comp[i].bufD.Resize(size_t(z->img_comp[i].w2) * z->img_comp[i].h2);
                 if (z->img_comp[i].bufD.Empty())
                     return JpegLoadError("outofmem", "Out of memory");
-                // Scans are not guaranteed to write every block (no SOS before EOI, a component
-                // missing from all scans, a restart interval without RST markers), so start from zero.
-                z->img_comp[i].bufD.Clear();
                 z->img_comp[i].data = z->img_comp[i].bufD.data;
                 if (z->progressive) 
                 {
@@ -1005,18 +992,44 @@ namespace Simd
             return 1;
         }
 
+        static void JpegClearComponents(JpegContext* j)
+        {
+            for (int i = 0; i < j->img_n; ++i)
+                j->img_comp[i].bufD.Clear();
+        }
+
+        static bool JpegScanCoversFrame(const JpegContext* j)
+        {
+            // A missing restart marker can terminate a scan before the last block.
+            if (j->progressive || j->restart_interval)
+                return false;
+            // Repeated component selectors do not cover the missing components.
+            int mask = 0;
+            for (int i = 0; i < j->scan_n; ++i)
+                mask |= 1 << j->order[i];
+            return mask == (1 << j->img_n) - 1;
+        }
+
         static int JpegDecode(JpegContext* j)
         {
             j->restart_interval = 0;
             if (!DecodeJpegHeader(j, 0)) 
                 return 0;
             int m = JpegGetMarker(j);
+            bool firstScan = true;
             while (m != JpegMarkerEoi)
             {
                 if (m == JpegMarkerSos)
                 {
                     if (!JpegProcessScanHeader(j)) 
                         return 0;
+                    // A complete sequential scan overwrites every output pixel.
+                    if (firstScan)
+                    {
+                        if (!JpegScanCoversFrame(j))
+                            JpegClearComponents(j);
+                        firstScan = false;
+                    }
                     if (!JpegParseEntropyCodedData(j))
                         return 0;
                     if (j->marker == JpegMarkerNone) 
@@ -1048,6 +1061,8 @@ namespace Simd
                 }
                 m = JpegGetMarker(j);
             }
+            if (firstScan) // EOI without SOS.
+                JpegClearComponents(j);
             if (j->progressive)
                 JpegFinish(j);
             return 1;
@@ -1055,75 +1070,81 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-#define jpeg__div4(x) ((uint8_t) ((x) >> 2))
-#define jpeg__div16(x) ((uint8_t) ((x) >> 4))
-
-        static uint8_t* JpegResampleRow1(uint8_t* , const uint8_t* in_near, const uint8_t* , int , int )
+        SIMD_INLINE uint8_t JpegDiv4(int value)
         {
-            return (uint8_t*)in_near;
+            return (uint8_t)(value >> 2);
         }
 
-        static uint8_t* JpegResampleRowV2(uint8_t* out, const uint8_t* in_near, const uint8_t* in_far, int w, int)
+        SIMD_INLINE uint8_t JpegDiv16(int value)
+        {
+            return (uint8_t)(value >> 4);
+        }
+
+        static uint8_t* JpegResampleRow1(uint8_t*, const uint8_t* inNear, const uint8_t*, int, int)
+        {
+            return (uint8_t*)inNear;
+        }
+
+        static uint8_t* JpegResampleRowV2(uint8_t* out, const uint8_t* inNear, const uint8_t* inFar, int w, int)
         {
             for (int i = 0; i < w; ++i)
-                out[i] = jpeg__div4(3 * in_near[i] + in_far[i] + 2);
+                out[i] = JpegDiv4(3 * inNear[i] + inFar[i] + 2);
             return out;
         }
 
-        static uint8_t* JpegResampleRowH2(uint8_t* out, const uint8_t* in_near, const uint8_t* , int w, int )
+        static uint8_t* JpegResampleRowH2(uint8_t* out, const uint8_t* inNear, const uint8_t*, int w, int)
         {
-            int i;
-            const uint8_t* input = in_near;
-            if (w == 1) 
+            const uint8_t* input = inNear;
+            if (w == 1)
             {
                 out[0] = out[1] = input[0];
                 return out;
             }
             out[0] = input[0];
-            out[1] = jpeg__div4(input[0] * 3 + input[1] + 2);
-            for (i = 1; i < w - 1; ++i) 
+            out[1] = JpegDiv4(input[0] * 3 + input[1] + 2);
+            int i = 1;
+            for (; i < w - 1; ++i)
             {
                 int n = 3 * input[i] + 2;
-                out[i * 2 + 0] = jpeg__div4(n + input[i - 1]);
-                out[i * 2 + 1] = jpeg__div4(n + input[i + 1]);
+                out[i * 2 + 0] = JpegDiv4(n + input[i - 1]);
+                out[i * 2 + 1] = JpegDiv4(n + input[i + 1]);
             }
-            out[i * 2 + 0] = jpeg__div4(input[w - 2] * 3 + input[w - 1] + 2);
+            out[i * 2 + 0] = JpegDiv4(input[w - 2] * 3 + input[w - 1] + 2);
             out[i * 2 + 1] = input[w - 1];
             return out;
         }
 
-        static uint8_t* JpegResampleRowHv2(uint8_t* out, const uint8_t* in_near, const uint8_t* in_far, int w, int)
+        static uint8_t* JpegResampleRowHv2(uint8_t* out, const uint8_t* inNear, const uint8_t* inFar, int w, int)
         {
-            int i, t0, t1;
-            if (w == 1) 
+            if (w == 1)
             {
-                out[0] = out[1] = jpeg__div4(3 * in_near[0] + in_far[0] + 2);
+                out[0] = out[1] = JpegDiv4(3 * inNear[0] + inFar[0] + 2);
                 return out;
             }
-            t1 = 3 * in_near[0] + in_far[0];
-            out[0] = jpeg__div4(t1 + 2);
-            for (i = 1; i < w; ++i) 
+            int t1 = 3 * inNear[0] + inFar[0];
+            out[0] = JpegDiv4(t1 + 2);
+            for (int i = 1; i < w; ++i)
             {
-                t0 = t1;
-                t1 = 3 * in_near[i] + in_far[i];
-                out[i * 2 - 1] = jpeg__div16(3 * t0 + t1 + 8);
-                out[i * 2] = jpeg__div16(3 * t1 + t0 + 8);
+                int t0 = t1;
+                t1 = 3 * inNear[i] + inFar[i];
+                out[i * 2 - 1] = JpegDiv16(3 * t0 + t1 + 8);
+                out[i * 2] = JpegDiv16(3 * t1 + t0 + 8);
             }
-            out[w * 2 - 1] = jpeg__div4(t1 + 2);
+            out[w * 2 - 1] = JpegDiv4(t1 + 2);
             return out;
         }
 
-        static uint8_t* JpegResampleRowGeneric(uint8_t* out, const uint8_t* in_near, const uint8_t* , int w, int hs)
+        static uint8_t* JpegResampleRowGeneric(uint8_t* out, const uint8_t* inNear, const uint8_t*, int w, int hs)
         {
             for (int i = 0; i < w; ++i)
                 for (int j = 0; j < hs; ++j)
-                    out[i * hs + j] = in_near[i];
+                    out[i * hs + j] = inNear[i];
             return out;
         }
 
         static void JpegYuvToRgbRow(uint8_t* out, const uint8_t* y, const uint8_t* pcb, const uint8_t* pcr, int count, int step)
         {
-            for (int i = 0; i < count; ++i) 
+            for (int i = 0; i < count; ++i)
             {
                 YuvToRgb<Trect871>(y[i], pcb[i], pcr[i], out);
                 out[3] = 255;
@@ -1134,123 +1155,123 @@ namespace Simd
         struct JpegResample
         {
             ResampleRowPtr resample;
-            uint8_t* line0, * line1;
-            int hs, vs, w_lores, ystep, ypos;
+            uint8_t* line0;
+            uint8_t* line1;
+            int hs, vs, wLores, yStep, yPos;
         };
 
         SIMD_INLINE uint8_t JpegBlinn(uint8_t x, uint8_t y)
         {
-            unsigned int t = x * y + 128;
+            uint32_t t = x * y + 128;
             return (uint8_t)((t + (t >> 8)) >> 8);
         }
 
         static int JpegToRgba(JpegContext* z)
         {
             const int n = 4;
-            int is_rgb = z->img_n == 3 && (z->rgb == 3 || (z->app14_color_transform == 0 && !z->jfif));
-            unsigned int i;
-            uint8_t* coutput[4] = { NULL, NULL, NULL, NULL };
-            JpegResample res_comp[4];
+            bool isRgb = z->img_n == 3 && (z->rgb == 3 || (z->app14_color_transform == 0 && !z->jfif));
+            uint8_t* cOutput[4] = { NULL, NULL, NULL, NULL };
+            JpegResample resComp[4];
             for (int k = 0; k < z->img_n; ++k)
             {
-                JpegResample* r = &res_comp[k];
+                JpegResample* r = &resComp[k];
 
                 z->img_comp[k].bufL.Resize(z->img_x + 3);
-                if (z->img_comp[k].bufL.Empty()) 
+                if (z->img_comp[k].bufL.Empty())
                     return JpegLoadError("outofmem", "Out of memory");
 
                 r->hs = z->img_h_max / z->img_comp[k].h;
                 r->vs = z->img_v_max / z->img_comp[k].v;
-                r->ystep = r->vs >> 1;
-                r->w_lores = (z->img_x + r->hs - 1) / r->hs;
-                r->ypos = 0;
+                r->yStep = r->vs >> 1;
+                r->wLores = (z->img_x + r->hs - 1) / r->hs;
+                r->yPos = 0;
                 r->line0 = r->line1 = z->img_comp[k].data;
 
-                if (r->hs == 1 && r->vs == 1) 
+                if (r->hs == 1 && r->vs == 1)
                     r->resample = JpegResampleRow1;
-                else if (r->hs == 1 && r->vs == 2) 
+                else if (r->hs == 1 && r->vs == 2)
                     r->resample = JpegResampleRowV2;
-                else if (r->hs == 2 && r->vs == 1) 
+                else if (r->hs == 2 && r->vs == 1)
                     r->resample = JpegResampleRowH2;
-                else if (r->hs == 2 && r->vs == 2) 
+                else if (r->hs == 2 && r->vs == 2)
                     r->resample = z->resampleRowHv2;
-                else                               
+                else
                     r->resample = JpegResampleRowGeneric;
             }
             uint64_t outSize = (uint64_t)n * z->img_x * z->img_y + 1;
             if (outSize > INT_MAX)
                 return JpegLoadError("too large", "Image too large to decode");
             z->out.Resize((size_t)outSize);
-            if (z->out.Empty()) 
+            if (z->out.Empty())
                 return JpegLoadError("outofmem", "Out of memory");
-            for (unsigned int j = 0; j < z->img_y; ++j) 
+            for (uint32_t j = 0; j < z->img_y; ++j)
             {
                 uint8_t* out = z->out.data + n * z->img_x * j;
                 for (int k = 0; k < z->img_n; ++k)
                 {
-                    JpegResample* r = &res_comp[k];
-                    int y_bot = r->ystep >= (r->vs >> 1);
-                    coutput[k] = r->resample(z->img_comp[k].bufL.data,
-                        y_bot ? r->line1 : r->line0,
-                        y_bot ? r->line0 : r->line1,
-                        r->w_lores, r->hs);
-                    if (++r->ystep >= r->vs)
+                    JpegResample* r = &resComp[k];
+                    int yBot = r->yStep >= (r->vs >> 1);
+                    cOutput[k] = r->resample(z->img_comp[k].bufL.data,
+                        yBot ? r->line1 : r->line0,
+                        yBot ? r->line0 : r->line1,
+                        r->wLores, r->hs);
+                    if (++r->yStep >= r->vs)
                     {
-                        r->ystep = 0;
+                        r->yStep = 0;
                         r->line0 = r->line1;
-                        if (++r->ypos < z->img_comp[k].y)
+                        if (++r->yPos < z->img_comp[k].y)
                             r->line1 += z->img_comp[k].w2;
                     }
                 }
-                uint8_t* y = coutput[0];
-                if (z->img_n == 3) 
+                uint8_t* y = cOutput[0];
+                if (z->img_n == 3)
                 {
-                    if (is_rgb) 
+                    if (isRgb)
                     {
-                        for (i = 0; i < z->img_x; ++i) 
+                        for (uint32_t i = 0; i < z->img_x; ++i)
                         {
                             out[0] = y[i];
-                            out[1] = coutput[1][i];
-                            out[2] = coutput[2][i];
+                            out[1] = cOutput[1][i];
+                            out[2] = cOutput[2][i];
                             out[3] = 255;
                             out += n;
                         }
                     }
-                    else 
-                        z->yuvToRgbRow(out, y, coutput[1], coutput[2], z->img_x, n);
+                    else
+                        z->yuvToRgbRow(out, y, cOutput[1], cOutput[2], z->img_x, n);
                 }
-                else if (z->img_n == 4) 
+                else if (z->img_n == 4)
                 {
-                    if (z->app14_color_transform == 0) 
+                    if (z->app14_color_transform == 0)
                     {
-                        for (i = 0; i < z->img_x; ++i) 
+                        for (uint32_t i = 0; i < z->img_x; ++i)
                         {
-                            uint8_t m = coutput[3][i];
-                            out[0] = JpegBlinn(coutput[0][i], m);
-                            out[1] = JpegBlinn(coutput[1][i], m);
-                            out[2] = JpegBlinn(coutput[2][i], m);
+                            uint8_t m = cOutput[3][i];
+                            out[0] = JpegBlinn(cOutput[0][i], m);
+                            out[1] = JpegBlinn(cOutput[1][i], m);
+                            out[2] = JpegBlinn(cOutput[2][i], m);
                             out[3] = 255;
                             out += n;
                         }
                     }
-                    else if (z->app14_color_transform == 2) 
+                    else if (z->app14_color_transform == 2)
                     {
-                        z->yuvToRgbRow(out, y, coutput[1], coutput[2], z->img_x, n);
-                        for (i = 0; i < z->img_x; ++i) 
+                        z->yuvToRgbRow(out, y, cOutput[1], cOutput[2], z->img_x, n);
+                        for (uint32_t i = 0; i < z->img_x; ++i)
                         {
-                            uint8_t m = coutput[3][i];
+                            uint8_t m = cOutput[3][i];
                             out[0] = JpegBlinn(255 - out[0], m);
                             out[1] = JpegBlinn(255 - out[1], m);
                             out[2] = JpegBlinn(255 - out[2], m);
                             out += n;
                         }
                     }
-                    else 
-                        z->yuvToRgbRow(out, y, coutput[1], coutput[2], z->img_x, n);
+                    else
+                        z->yuvToRgbRow(out, y, cOutput[1], cOutput[2], z->img_x, n);
                 }
                 else
                 {
-                    for (i = 0; i < z->img_x; ++i)
+                    for (uint32_t i = 0; i < z->img_x; ++i)
                     {
                         out[0] = out[1] = out[2] = y[i];
                         out[3] = 255;
@@ -1259,7 +1280,6 @@ namespace Simd
                 }
             }
             return 1;
-           
         }
 
         //-------------------------------------------------------------------------------------------------
@@ -1269,12 +1289,12 @@ namespace Simd
             size_t hL = height - 1, w2 = (width + 1) / 2;
             Array8u buf(width * 2 + 6);
             uint8_t* bu = buf.data, * bv = buf.data + width + 3;
-            for (size_t row = 0; row < height; row += 1)
+            for (size_t row = 0; row < height; ++row)
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
                 JpegResampleRowHv2(bv, v, odd ? (row == hL ? v : v + uStride) : (row == 0 ? v : v - uStride), (int)w2, 0);
-                for(size_t col = 0; col < width; ++col)
+                for (size_t col = 0; col < width; ++col)
                     YuvToBgr<Trect871>(y[col], bu[col], bv[col], bgr + col * 3);
                 y += yStride;
                 bgr += bgrStride;
@@ -1291,7 +1311,7 @@ namespace Simd
             size_t hL = height - 1, w2 = (width + 1) / 2;
             Array8u buf(width * 2 + 6);
             uint8_t* bu = buf.data, * bv = buf.data + width + 3;
-            for (size_t row = 0; row < height; row += 1)
+            for (size_t row = 0; row < height; ++row)
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
@@ -1313,7 +1333,7 @@ namespace Simd
             size_t hL = height - 1, w2 = (width + 1) / 2;
             Array8u buf(width * 2 + 6);
             uint8_t* bu = buf.data, * bv = buf.data + width + 3;
-            for (size_t row = 0; row < height; row += 1)
+            for (size_t row = 0; row < height; ++row)
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
@@ -1335,7 +1355,7 @@ namespace Simd
             size_t hL = height - 1, w2 = (width + 1) / 2;
             Array8u buf(width * 2 + 6);
             uint8_t* bu = buf.data, * bv = buf.data + width + 3;
-            for (size_t row = 0; row < height; row += 1)
+            for (size_t row = 0; row < height; ++row)
             {
                 int odd = row & 1;
                 JpegResampleRowHv2(bu, u, odd ? (row == hL ? u : u + uStride) : (row == 0 ? u : u - uStride), (int)w2, 0);
@@ -1363,7 +1383,7 @@ namespace Simd
                 jc.img_comp[0].w2 >= jc.img_x && jc.img_comp[0].h2 >= jc.img_y;
         }
 
-        SIMD_INLINE bool IsYuv444(const JpegContext & jc)
+        SIMD_INLINE bool IsYuv444(const JpegContext& jc)
         {
             return jc.img_n == 3 && jc.rgb != 3 && 
                 jc.img_comp[0].h2 == jc.img_comp[1].h2 && jc.img_comp[0].w2 == jc.img_comp[1].w2 &&
@@ -1373,7 +1393,7 @@ namespace Simd
         SIMD_INLINE bool IsYuv420(const JpegContext& jc)
         {
             return jc.img_n == 3 && jc.rgb != 3 &&
-                (jc.img_comp[0].h2 + 1) / 2 == jc.img_comp[1].h2 && (jc.img_comp[0].w2 + 1)/ 2 == jc.img_comp[1].w2 &&
+                (jc.img_comp[0].h2 + 1) / 2 == jc.img_comp[1].h2 && (jc.img_comp[0].w2 + 1) / 2 == jc.img_comp[1].w2 &&
                 (jc.img_comp[0].h2 + 1) / 2 == jc.img_comp[2].h2 && (jc.img_comp[0].w2 + 1) / 2 == jc.img_comp[2].w2;
         }
 
@@ -1418,7 +1438,15 @@ namespace Simd
         ImageJpegLoader::~ImageJpegLoader()
         {
             if (_context)
+            {
+                for (int i = 0; i < _context->img_n; ++i)
+                {
+                    Array8u& plane = _context->img_comp[i].bufD;
+                    if (!plane.Empty() && plane.size <= JpegPlaneCacheLimit)
+                        plane.Swap(jpegPlaneCache[i]);
+                }
                 delete _context;
+            }
         }
 
         bool ImageJpegLoader::FromStream()
@@ -1445,9 +1473,9 @@ namespace Simd
                     _context->yuv420pToBgra(_context->img_comp[0].data, _context->img_comp[0].w2, _context->img_comp[1].data, _context->img_comp[1].w2,
                         _context->img_comp[2].data, _context->img_comp[2].w2, _context->img_x, _context->img_y, _image.data, _image.stride, 0xFF, SimdYuvTrect871);
                     return true;
-				default:
-					assert(false && "Unsupported pixel format for YUV 420 conversion.");
-					return false;
+                default:
+                    assert(false && "Unsupported pixel format for YUV 420 conversion.");
+                    return false;
                 }
             }
             if (IsYuv444(*_context))
@@ -1464,30 +1492,29 @@ namespace Simd
                     _context->yuv444pToBgra(_context->img_comp[0].data, _context->img_comp[0].w2, _context->img_comp[1].data, _context->img_comp[1].w2,
                         _context->img_comp[2].data, _context->img_comp[2].w2, _context->img_x, _context->img_y, _image.data, _image.stride, 0xFF, SimdYuvTrect871);
                     return true;
-				default:
-					assert(false && "Unsupported pixel format for YUV 444 conversion.");
-					return false;
+                default:
+                    assert(false && "Unsupported pixel format for YUV 444 conversion.");
+                    return false;
                 }
             }
             if (JpegToRgba(_context))
             {
                 size_t stride = 4 * _context->img_x;
-				switch (_param.format)
-				{
-				case SimdPixelFormatRgba32:
+                switch (_param.format)
+                {
+                case SimdPixelFormatRgba32:
                     Base::Copy(_context->out.data, stride, _context->img_x, _context->img_y, 4, _image.data, _image.stride);
-					return true;
-				case SimdPixelFormatGray8:
-				case SimdPixelFormatBgr24:
-				case SimdPixelFormatBgra32:
-				case SimdPixelFormatRgb24:
+                    return true;
+                case SimdPixelFormatGray8:
+                case SimdPixelFormatBgr24:
+                case SimdPixelFormatBgra32:
+                case SimdPixelFormatRgb24:
                     _context->rgbaToAny(_context->out.data, _context->img_x, _context->img_y, stride, _image.data, _image.stride);
-					return true;
-				default:
-					assert(false && "Unsupported pixel format for JPEG conversion.");
-					return false;
-				}
-                return true;
+                    return true;
+                default:
+                    assert(false && "Unsupported pixel format for JPEG conversion.");
+                    return false;
+                }
             }
             return false;
         }

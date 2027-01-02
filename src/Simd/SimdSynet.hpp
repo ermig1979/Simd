@@ -39,25 +39,26 @@ namespace Simd
 
     /*! @ingroup cpp_synet
 
-        \short The SynetAdd16b class is a C++ wrapper of FP32/BF16/FP16 element-wise addition.
+        \short The SynetFloatBinaryOperation class is a C++ wrapper of FP32/BF16/FP16 element-wise binary operations.
 
-        The class wraps C API functions ::SimdSynetAdd16bInit and ::SimdSynetAdd16bForward.
-        It adds two tensors with equal shapes. BF16 and FP16 values are converted to FP32 before addition
-        and converted back after addition when the corresponding tensor type is ::SimdTensorData16b or ::SimdTensorData16f:
+        The class wraps C API functions ::SimdSynetFloatBinaryOperationInit and ::SimdSynetFloatBinaryOperationForward.
+        It applies Add, Mul, Sub or Div to two tensors of arbitrary rank. Shapes are broadcast from the right.
+        A missing dimension and a dimension of size 1 take the size of the other tensor. An empty shape is a scalar
+        with one element. BF16 and FP16 values are converted to FP32 before the operation and converted back when
+        the corresponding tensor type is ::SimdTensorData16b or ::SimdTensorData16f:
         \verbatim
-        for(i = 0; i < shapeSize; ++i)
+        for each output coordinate c:
         {
-            A = aType == SimdTensorData16b ? BFloat16ToFloat32(a[i]) : aType == SimdTensorData16f ? Float16ToFloat32(a[i]) : a[i];
-            B = bType == SimdTensorData16b ? BFloat16ToFloat32(b[i]) : bType == SimdTensorData16f ? Float16ToFloat32(b[i]) : b[i];
-            D = A + B;
-            dst[i] = dstType == SimdTensorData16b ? Float32ToBFloat16(D) : dstType == SimdTensorData16f ? Float32ToFloat16(D) : D;
+            A = Load(a, c, aShape, aType);
+            B = Load(b, c, bShape, bType);
+            D = Operation(op, A, B);
+            dst[c] = Store(D, dstType);
         }
         \endverbatim
 
-        The current implementation creates a context only for equal input shapes, FP32/BF16/FP16 input
-        and output tensor types, and ::SimdTensorFormatUnknown, ::SimdTensorFormatNchw or
-        ::SimdTensorFormatNhwc tensor format. Call Init() before Forward(). Use Enable() to check
-        that a context was created. The context is released by Clear() or by the destructor.
+        The current implementation creates a context for compatible shapes and FP32/BF16/FP16 input and output tensor
+        types. Call Init() before Forward(). Use Enable() to check that a context was created. The context is released
+        by Clear() or by the destructor.
 
         Using example:
         \verbatim
@@ -65,67 +66,77 @@ namespace Simd
 
         int main()
         {
-            const size_t n = 64;
-            std::vector<float> a(n, 1.0f), b(n, 2.0f), dst(n, 0.0f);
-            Simd::Shape dims = Simd::Shape({ n });
+            std::vector<float> a(3), b(2), dst(6, 0.0f);
+            a[0] = 1.0f; a[1] = 2.0f; a[2] = 3.0f;
+            b[0] = 10.0f; b[1] = 20.0f;
+            Simd::Shape aShape = Simd::Shape({ 3 });
+            Simd::Shape bShape = Simd::Shape({ 2, 1 });
 
-            Simd::SynetAdd16b add;
-            add.Init(dims, SimdTensorData32f, dims, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc);
-            if (add.Enable())
-                add.Forward((const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst.data());
+            Simd::SynetFloatBinaryOperation binary;
+            binary.Init(SimdSynetFloatBinaryOperationAdd, aShape, SimdTensorData32f, bShape, SimdTensorData32f, SimdTensorData32f);
+            if (binary.Enable())
+                binary.Forward((const uint8_t*)a.data(), (const uint8_t*)b.data(), (uint8_t*)dst.data());
 
             return 0;
         }
         \endverbatim
     */
-    class SynetAdd16b
+    class SynetFloatBinaryOperation
     {
     public:
         /*!
-            Creates a new empty SynetAdd16b class.
+            Creates a new empty SynetFloatBinaryOperation class.
         */
-        SynetAdd16b()
+        SynetFloatBinaryOperation()
             : _context(NULL)
+            , _operation(SimdSynetFloatBinaryOperationAdd)
+            , _aType(SimdTensorDataUnknown)
+            , _bType(SimdTensorDataUnknown)
+            , _dstType(SimdTensorDataUnknown)
         {
         }
 
         /*!
-            SynetAdd16b class destructor. Releases internal context.
+            SynetFloatBinaryOperation class destructor. Releases internal context.
         */
-        virtual ~SynetAdd16b()
+        virtual ~SynetFloatBinaryOperation()
         {
             Clear();
         }
 
         /*!
-            Initializes (or re-initializes) element-wise addition of two FP32, BF16 or FP16 tensors.
+            Initializes (or re-initializes) an element-wise binary operation of two FP32, BF16 or FP16 tensors.
 
-            Creates an internal context with using of function ::SimdSynetAdd16bInit.
-            The context is recreated only if input tensor shapes were changed.
+            Creates an internal context with using of function ::SimdSynetFloatBinaryOperationInit.
+            The context is recreated when the operation, tensor shapes or tensor types were changed.
 
-            \note This function is a C++ wrapper for function ::SimdSynetAdd16bInit.
+            \note This function is a C++ wrapper for function ::SimdSynetFloatBinaryOperationInit.
 
-            \param [in] aShape - a shape of input A tensor.
-            \param [in] aType - a type of input A tensor. Can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
-            \param [in] bShape - a shape of input B tensor.
-            \param [in] bType - a type of input B tensor. Can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
-            \param [in] dstType - a type of output tensor. Can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
-            \param [in] format - a format of input / output tensors.
+            \param [in] operation - a binary operation type. It can be ::SimdSynetFloatBinaryOperationAdd, ::SimdSynetFloatBinaryOperationMul, ::SimdSynetFloatBinaryOperationSub or ::SimdSynetFloatBinaryOperationDiv.
+            \param [in] aShape - a shape of input A. An empty shape is a scalar.
+            \param [in] aType - a type of input A. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
+            \param [in] bShape - a shape of input B. An empty shape is a scalar.
+            \param [in] bType - a type of input B. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
+            \param [in] dstType - a type of the output tensor. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
         */
-        SIMD_INLINE void Init(const Shape & aShape, SimdTensorDataType aType, const Shape & bShape, SimdTensorDataType bType, SimdTensorDataType dstType, SimdTensorFormatType format)
+        SIMD_INLINE void Init(SimdSynetFloatBinaryOperationType operation, const Shape& aShape, SimdTensorDataType aType, const Shape& bShape, SimdTensorDataType bType, SimdTensorDataType dstType)
         {
-            if (_aShape != aShape || _bShape != bShape)
-            {
-                Clear();
-                _aShape = aShape;
-                _bShape = bShape;
-                _context = SimdSynetAdd16bInit(_aShape.data(), _aShape.size(), aType,
-                    _bShape.data(), _bShape.size(), bType, dstType, format);
-            }
+            if (_operation == operation && _aShape == aShape && _bShape == bShape && _aType == aType && _bType == bType && _dstType == dstType)
+                return;
+            if (_context)
+                SimdRelease(_context), _context = NULL;
+            _operation = operation;
+            _aShape = aShape;
+            _bShape = bShape;
+            _aType = aType;
+            _bType = bType;
+            _dstType = dstType;
+            _context = SimdSynetFloatBinaryOperationInit(_operation, _aShape.data(), _aShape.size(), _aType,
+                _bShape.data(), _bShape.size(), _bType, _dstType);
         }
 
         /*!
-            Checks that the internal addition context was created.
+            Checks that the internal binary operation context was created.
 
             \return true if the context exists and Forward() can be called.
         */
@@ -135,25 +146,24 @@ namespace Simd
         }
 
         /*!
-            Performs element-wise addition of two FP32, BF16 or FP16 tensors.
+            Performs an element-wise binary operation of two FP32, BF16 or FP16 tensors.
 
-            The function adds corresponding elements of input tensors A and B.
-            The actual data types, tensor shape and output type are stored in the context created by Init().
+            The operation, data types and broadcast shapes are stored in the context created by Init().
 
-            \note This function is a C++ wrapper for function ::SimdSynetAdd16bForward.
+            \note This function is a C++ wrapper for function ::SimdSynetFloatBinaryOperationForward.
 
-            \param [in] a - a pointer to input A tensor.
-            \param [in] b - a pointer to input B tensor.
-            \param [out] dst - a pointer to output tensor.
+            \param [in] a - a pointer to input A.
+            \param [in] b - a pointer to input B.
+            \param [out] dst - a pointer to the output tensor.
         */
-        SIMD_INLINE void Forward(const uint8_t * a, const uint8_t * b, uint8_t * dst)
+        SIMD_INLINE void Forward(const uint8_t* a, const uint8_t* b, uint8_t* dst)
         {
             if (_context)
-                SimdSynetAdd16bForward(_context, a, b, dst);
+                SimdSynetFloatBinaryOperationForward(_context, a, b, dst);
         }
 
         /*!
-            Releases internal context and clears stored tensor shapes.
+            Releases internal context and clears stored parameters.
         */
         SIMD_INLINE void Clear()
         {
@@ -164,8 +174,10 @@ namespace Simd
         }
 
     private:
-        void * _context;
+        void* _context;
+        SimdSynetFloatBinaryOperationType _operation;
         Shape _aShape, _bShape;
+        SimdTensorDataType _aType, _bType, _dstType;
     };
 
     //-------------------------------------------------------------------------------------------------
@@ -2783,7 +2795,7 @@ namespace Simd
         \endverbatim
 
         The exact offsets depend on tensor format, padding, dilation, stride and group. The current implementation
-        supports FP32 source and destination tensors with matching NCHW format, or matching NHWC format when group is 1.
+        supports FP32 source and destination tensors with matching NCHW or NHWC format.
         The destination spatial size must match deconvolution parameters:
         \verbatim
         dstH = strideY*(srcH - 1) + dilationY*(kernelY - 1) + 1 - padY - padH
@@ -4202,12 +4214,12 @@ namespace Simd
 
     /*! @ingroup cpp_synet
 
-        \short The SynetScale16b class is a C++ wrapper of FP32/BF16 scale and bias.
+        \short The SynetFloatScale class is a C++ wrapper of FP32/BF16/FP16 scale and bias.
 
-        The class wraps C API functions ::SimdSynetScale16bInit and ::SimdSynetScale16bForward.
-        It applies a per-channel affine transformation of FP32 or BF16 tensors. BF16 values are
+        The class wraps C API functions ::SimdSynetFloatScaleInit and ::SimdSynetFloatScaleForward.
+        It applies a per-channel affine transformation of FP32, BF16 or FP16 tensors. BF16 and FP16 values are
         converted to FP32 before the operation and converted back after it when the corresponding
-        tensor type is ::SimdTensorData16b. The context applies dst = src*norm + bias, dst = src*norm
+        tensor type is ::SimdTensorData16b or ::SimdTensorData16f. The context applies dst = src*norm + bias, dst = src*norm
         or dst = src + bias depending on the norm and bias flags:
         \verbatim
         value = ConvertToFloat(src);
@@ -4227,7 +4239,7 @@ namespace Simd
             }
         \endverbatim
 
-        The current implementation creates a context for FP32 or BF16 input and output tensor types
+        The current implementation creates a context for FP32, BF16 or FP16 input and output tensor types
         and ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc tensor format. At least one of the
         norm and bias flags must be enabled. Call Init() before Forward(). Use Enable() to check
         that a context was created. The context is released by Clear() or by the destructor.
@@ -4242,22 +4254,22 @@ namespace Simd
             std::vector<float> src(channels * spatial, 1.0f), dst(channels * spatial, 0.0f);
             std::vector<float> norm(channels, 0.5f), bias(channels, 0.1f);
 
-            Simd::SynetScale16b scale16b;
-            scale16b.Init(channels, spatial, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc, SimdTrue, SimdTrue);
-            if (scale16b.Enable())
-                scale16b.Forward((const uint8_t*)src.data(), norm.data(), bias.data(), (uint8_t*)dst.data());
+            Simd::SynetFloatScale floatScale;
+            floatScale.Init(channels, spatial, SimdTensorData32f, SimdTensorData32f, SimdTensorFormatNhwc, SimdTrue, SimdTrue);
+            if (floatScale.Enable())
+                floatScale.Forward((const uint8_t*)src.data(), norm.data(), bias.data(), (uint8_t*)dst.data());
 
             return 0;
         }
         \endverbatim
     */
-    class SynetScale16b
+    class SynetFloatScale
     {
     public:
         /*!
-            Creates a new empty SynetScale16b class.
+            Creates a new empty SynetFloatScale class.
         */
-        SynetScale16b()
+        SynetFloatScale()
             : _context(NULL)
             , _channels(0)
             , _spatial(0)
@@ -4270,26 +4282,26 @@ namespace Simd
         }
 
         /*!
-            SynetScale16b class destructor. Releases internal context.
+            SynetFloatScale class destructor. Releases internal context.
         */
-        virtual ~SynetScale16b()
+        virtual ~SynetFloatScale()
         {
             Clear();
         }
 
         /*!
-            Initializes (or re-initializes) an FP32/BF16 scale and bias context.
+            Initializes (or re-initializes) an FP32/BF16/FP16 scale and bias context.
 
-            Creates an internal context with using of function ::SimdSynetScale16bInit.
+            Creates an internal context with using of function ::SimdSynetFloatScaleInit.
             The context is recreated only if channel count, spatial size, tensor types,
             tensor format or norm/bias flags were changed.
 
-            \note This function is a C++ wrapper for function ::SimdSynetScale16bInit.
+            \note This function is a C++ wrapper for function ::SimdSynetFloatScaleInit.
 
             \param [in] channels - a number of channels in input and output tensors.
             \param [in] spatial - a spatial size (height*width) of input and output tensors.
-            \param [in] srcType - an input data type. It can be ::SimdTensorData32f or ::SimdTensorData16b.
-            \param [in] dstType - an output data type. It can be ::SimdTensorData32f or ::SimdTensorData16b.
+            \param [in] srcType - an input data type. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
+            \param [in] dstType - an output data type. It can be ::SimdTensorData32f, ::SimdTensorData16b or ::SimdTensorData16f.
             \param [in] format - a format of input and output tensors. It can be ::SimdTensorFormatNchw or ::SimdTensorFormatNhwc.
             \param [in] norm - a flag of presence of per-channel multiplication by norm.
             \param [in] bias - a flag of presence of per-channel addition of bias.
@@ -4308,7 +4320,7 @@ namespace Simd
                 _format = format;
                 _norm = norm;
                 _bias = bias;
-                _context = SimdSynetScale16bInit(_channels, _spatial, _srcType, _dstType, _format, _norm, _bias);
+                _context = SimdSynetFloatScaleInit(_channels, _spatial, _srcType, _dstType, _format, _norm, _bias);
             }
         }
 
@@ -4323,13 +4335,13 @@ namespace Simd
         }
 
         /*!
-            Performs forward propagation of FP32/BF16 scale and bias algorithm.
+            Performs forward propagation of FP32/BF16/FP16 scale and bias algorithm.
 
             The function applies per-channel scale and/or bias according to the flags stored
-            in the context created by Init() and converts between FP32 and BF16 according
+            in the context created by Init() and converts between FP32, BF16 and FP16 according
             to the types stored in that context.
 
-            \note This function is a C++ wrapper for function ::SimdSynetScale16bForward.
+            \note This function is a C++ wrapper for function ::SimdSynetFloatScaleForward.
 
             \param [in] src - a pointer to input tensor data. Its type is defined by parameter srcType of Init().
             \param [in] norm - a pointer to FP32 array with per-channel scale coefficients. Can be NULL if norm flag is ::SimdFalse.
@@ -4339,7 +4351,7 @@ namespace Simd
         SIMD_INLINE void Forward(const uint8_t * src, const float * norm, const float * bias, uint8_t * dst)
         {
             if (_context)
-                SimdSynetScale16bForward(_context, src, norm, bias, dst);
+                SimdSynetFloatScaleForward(_context, src, norm, bias, dst);
         }
 
         /*!

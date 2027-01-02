@@ -150,94 +150,71 @@ namespace Simd
 
         //-------------------------------------------------------------------------------------------------
 
-        template<Term16bType term, SimdConvolutionActivationType type> static SIMD_INLINE void StoreActivation(
-            const float* acc, int rows, int oc0, const float* bias, const float* params, uint8_t* dst, int dstC)
+        template<Term16bType term, SimdConvolutionActivationType type> struct PostprocessV4
         {
-            const int elem = term == Term16bLast16b ? 2 : 4;
-            __mmask32 tail = TailMask32(dstC - oc0);
-            __m512 _bias[2], _params[2];
-            _bias[0] = _mm512_loadu_ps(bias + oc0);
-            _bias[1] = _mm512_loadu_ps(bias + oc0 + F);
-            if (type == SimdConvolutionActivationPrelu)
+            __m512 bias[2], params[2];
+            size_t stride;
+            __mmask32 mask;
+
+            SIMD_INLINE PostprocessV4(const float* b, const float* p, int oc0, int oc)
             {
-                _params[0] = _mm512_loadu_ps(params + oc0);
-                _params[1] = _mm512_loadu_ps(params + oc0 + F);
-            }
-            else
-            {
-                _params[0] = _mm512_set1_ps(params[0]);
-                _params[1] = _mm512_set1_ps(params[1]);
-            }
-            for (int r = 0; r < rows; ++r)
-            {
-                const float* row = acc + r * 32;
-                uint8_t* out = dst + (r * dstC + oc0) * elem;
-                __m512 v0 = Activate<type>(_mm512_add_ps(_mm512_loadu_ps(row + 0), _bias[0]), _params, 0);
-                __m512 v1 = Activate<type>(_mm512_add_ps(_mm512_loadu_ps(row + F), _bias[1]), _params, 1);
-                if (term == Term16bLast16b)
-                    _mm512_mask_storeu_epi16((uint16_t*)out, tail, (__m512i)_mm512_cvtne2ps_pbh(v1, v0));
+                bias[0] = _mm512_loadu_ps(b + oc0);
+                bias[1] = _mm512_loadu_ps(b + oc0 + F);
+                if (type == SimdConvolutionActivationPrelu)
+                {
+                    params[0] = _mm512_loadu_ps(p + oc0);
+                    params[1] = _mm512_loadu_ps(p + oc0 + F);
+                }
                 else
                 {
-                    _mm512_mask_storeu_ps((float*)out + 0, (__mmask16)tail, v0);
-                    _mm512_mask_storeu_ps((float*)out + F, (__mmask16)(tail >> 16), v1);
+                    params[0] = _mm512_set1_ps(p[0]);
+                    params[1] = _mm512_set1_ps(p[1]);
+                }
+                stride = size_t(oc) * (term == Term16bLast16b ? 2 : 4);
+                mask = TailMask32(oc - oc0);
+            }
+
+            template<bool tail> SIMD_INLINE void Store(const float* acc, uint8_t* dst) const
+            {
+                __m512 v0 = Activate<type>(_mm512_add_ps(_mm512_loadu_ps(acc + 0), bias[0]), params, 0);
+                __m512 v1 = Activate<type>(_mm512_add_ps(_mm512_loadu_ps(acc + F), bias[1]), params, 1);
+                if (term == Term16bLast16b)
+                {
+                    __m512i value = (__m512i)_mm512_cvtne2ps_pbh(v1, v0);
+                    if (tail)
+                        _mm512_mask_storeu_epi16(dst, mask, value);
+                    else
+                        _mm512_storeu_si512(dst, value);
+                }
+                else if (tail)
+                {
+                    _mm512_mask_storeu_ps((float*)dst, (__mmask16)mask, v0);
+                    if (mask >> 16)
+                        _mm512_mask_storeu_ps((float*)dst + F, (__mmask16)(mask >> 16), v1);
+                }
+                else
+                {
+                    _mm512_storeu_ps((float*)dst, v0);
+                    _mm512_storeu_ps((float*)dst + F, v1);
                 }
             }
-        }
+
+            template<bool tail> SIMD_INLINE void StoreRows(const float* acc, int rows, uint8_t* dst) const
+            {
+                for (int r = 0; r < rows; ++r)
+                    Store<tail>(acc + r * DF, dst + r * stride);
+            }
+
+            SIMD_INLINE void StoreRows(const float* acc, int rows, uint8_t* dst) const
+            {
+                if (mask == __mmask32(-1))
+                    StoreRows<false>(acc, rows, dst);
+                else
+                    StoreRows<true>(acc, rows, dst);
+            }
+        };
 
         //-------------------------------------------------------------------------------------------------
-
-        static void GemmRows(const uint16_t* src, int oh0, int oh1, int ow, int wp, int ic, int kh, int kw, const uint16_t* weight, float* acc)
-        {
-            _tile_zero(0);
-            _tile_zero(1);
-            _tile_zero(2);
-            _tile_zero(3);
-            const int strideS = ic * (int)sizeof(uint16_t);
-            const int nK = kh * kw * (ic / 32);
-            const uint16_t* b = weight;
-            const uint16_t* a1 = src + ((size_t)oh1 * wp + ow) * ic;
-            _tile_loadd(4, src + ((size_t)oh0 * wp + ow) * ic, strideS);
-            _tile_stream_loadd(6, b, 64);
-            int step = 0;
-            for (int y = 0; y < kh; ++y)
-            {
-                for (int x = 0; x < kw; ++x)
-                {
-                    const uint16_t* row0 = src + ((size_t)(oh0 + y) * wp + (ow + x)) * ic;
-                    const uint16_t* row1 = src + ((size_t)(oh1 + y) * wp + (ow + x)) * ic;
-                    for (int c = 0; c < ic; c += 32, ++step)
-                    {
-                        if (step == 0)
-                            continue;
-                        const uint16_t* next1 = row1 + c;
-                        const uint16_t* nextB = weight + (size_t)step * 1024;
-                        _tile_loadd(5, a1, strideS);
-                        _tile_stream_loadd(7, b + 512, 64);
-                        _tile_dpbf16ps(0, 4, 6);
-                        _tile_dpbf16ps(1, 4, 7);
-                        _tile_loadd(4, row0 + c, strideS);
-                        _tile_dpbf16ps(2, 5, 6);
-                        _tile_stream_loadd(6, nextB, 64);
-                        _tile_dpbf16ps(3, 5, 7);
-                        a1 = next1;
-                        b = nextB;
-                    }
-                }
-            }
-            if (nK > 0)
-            {
-                _tile_loadd(5, a1, strideS);
-                _tile_stream_loadd(7, b + 512, 64);
-                _tile_dpbf16ps(0, 4, 6);
-                _tile_stored(0, acc, 128);
-                _tile_dpbf16ps(1, 4, 7);
-                _tile_stored(1, acc + 16, 128);
-                _tile_dpbf16ps(2, 5, 6);
-                _tile_stored(2, acc + 16 * 32, 128);
-                _tile_dpbf16ps(3, 5, 7);
-                _tile_stored(3, acc + 16 * 32 + 16, 128);
-            }
-        }
 
         static void Gemm16x32(const uint16_t* src, int oh, int ow, int wp, int ic, int kh, int kw, const uint16_t* weight, float* acc)
         {
@@ -279,56 +256,74 @@ namespace Simd
             }
         }
 
-        static void Gemm32x32(const uint16_t* src, int oh, int ow, int wp, int ic, int kh, int kw, const uint16_t* weight, float* acc)
+        template<Term16bType term, SimdConvolutionActivationType type, bool tail = false> static SIMD_INLINE void GemmStep(
+            const uint16_t* next, const uint16_t*& src1, size_t gap, int stride, const uint16_t*& weight,
+            const PostprocessV4<term, type>* post = NULL, const float* prev = NULL, uint8_t* dst = NULL)
+        {
+            _tile_loadd(5, src1, stride);
+            _tile_stream_loadd(7, weight + 512, 64);
+            _tile_dpbf16ps(0, 4, 6);
+            if (post)
+                post->template Store<tail>(prev, dst);
+            _tile_dpbf16ps(1, 4, 7);
+            _tile_loadd(4, next, stride);
+            _tile_dpbf16ps(2, 5, 6);
+            if (post)
+                post->template Store<tail>(prev + DF, dst + post->stride);
+            weight += 1024;
+            _tile_stream_loadd(6, weight, 64);
+            _tile_dpbf16ps(3, 5, 7);
+            src1 = next + gap;
+        }
+
+        // The two halves cover adjacent rows for narrow outputs or consecutive groups of 16 columns.
+        template<Term16bType term, SimdConvolutionActivationType type, bool tail = false> static void Gemm32x32(
+            const uint16_t* src, const AlgParam& a, size_t gap, const uint16_t* weight, float* acc,
+            const PostprocessV4<term, type>* post = NULL, const float* prev = NULL, uint8_t* dst = NULL, int rows = 16, size_t jump = 16)
         {
             _tile_zero(0);
             _tile_zero(1);
             _tile_zero(2);
             _tile_zero(3);
-            const int strideS = ic * (int)sizeof(uint16_t);
-            const int nK = kh * kw * (ic / 32);
-            const uint16_t* b = weight;
-            const uint16_t* a0 = src + ((size_t)oh * wp + ow) * ic;
-            _tile_loadd(4, a0, strideS);
-            _tile_stream_loadd(6, b, 64);
-            int step = 0;
-            for (int y = 0; y < kh; ++y)
+            const int stride = int(a.srcC * sizeof(uint16_t));
+            const uint16_t* src1 = src + gap;
+            const size_t* offs = a.srcOffs.data;
+            const size_t nK = a.srcOffs.size;
+            _tile_loadd(4, src, stride);
+            _tile_stream_loadd(6, weight, 64);
+            // Alternate halves of the previous block, processing two positions per K step.
+            size_t k = 1;
+            int end = 0;
+            if (post)
             {
-                for (int x = 0; x < kw; ++x)
+                // Keep the vectors local across the interleaved tile loads and output stores.
+                const PostprocessV4<term, type> block = *post;
+                end = Simd::Min(rows / 2, int((nK - 1) / 2)) * 2;
+                for (int r = 0; r < end; r += 2)
                 {
-                    const uint16_t* row = src + ((size_t)(oh + y) * wp + (ow + x)) * ic;
-                    for (int c = 0; c < ic; c += 32, ++step)
-                    {
-                        if (step == 0)
-                            continue;
-                        const uint16_t* nextA = row + c;
-                        const uint16_t* nextB = weight + (size_t)step * 1024;
-                        _tile_loadd(5, a0 + 16 * ic, strideS);
-                        _tile_stream_loadd(7, b + 512, 64);
-                        _tile_dpbf16ps(0, 4, 6);
-                        _tile_dpbf16ps(1, 4, 7);
-                        _tile_loadd(4, nextA, strideS);
-                        _tile_dpbf16ps(2, 5, 6);
-                        _tile_stream_loadd(6, nextB, 64);
-                        _tile_dpbf16ps(3, 5, 7);
-                        a0 = nextA;
-                        b = nextB;
-                    }
+                    GemmStep<term, type, tail>(src + offs[k++], src1, gap, stride, weight, &block,
+                        prev + r * DF, dst + r * block.stride);
+                    GemmStep<term, type, tail>(src + offs[k++], src1, gap, stride, weight, &block,
+                        prev + (16 + r) * DF, dst + (jump + r) * block.stride);
                 }
             }
-            if (nK > 0)
+            for (; k < nK; ++k)
+                GemmStep<term, type>(src + offs[k], src1, gap, stride, weight);
+            if (post && end < rows)
             {
-                _tile_loadd(5, a0 + 16 * ic, strideS);
-                _tile_stream_loadd(7, b + 512, 64);
-                _tile_dpbf16ps(0, 4, 6);
-                _tile_stored(0, acc, 128);
-                _tile_dpbf16ps(1, 4, 7);
-                _tile_stored(1, acc + 16, 128);
-                _tile_dpbf16ps(2, 5, 6);
-                _tile_stored(2, acc + 16 * 32, 128);
-                _tile_dpbf16ps(3, 5, 7);
-                _tile_stored(3, acc + 16 * 32 + 16, 128);
+                post->template StoreRows<tail>(prev + end * DF, rows - end, dst + end * post->stride);
+                post->template StoreRows<tail>(prev + (16 + end) * DF, rows - end, dst + (jump + end) * post->stride);
             }
+            _tile_loadd(5, src1, stride);
+            _tile_stream_loadd(7, weight + 512, 64);
+            _tile_dpbf16ps(0, 4, 6);
+            _tile_stored(0, acc, 128);
+            _tile_dpbf16ps(1, 4, 7);
+            _tile_stored(1, acc + 16, 128);
+            _tile_dpbf16ps(2, 5, 6);
+            _tile_stored(2, acc + 16 * 32, 128);
+            _tile_dpbf16ps(3, 5, 7);
+            _tile_stored(3, acc + 16 * 32 + 16, 128);
         }
 
         //-------------------------------------------------------------------------------------------------
@@ -339,8 +334,9 @@ namespace Simd
             const int ic = (int)a.srcC, oc = (int)p.dstC, kh = (int)p.kernelY, kw = (int)p.kernelX;
             const int wp = (int)a.srcW, hp = (int)a.srcH, dstH = (int)p.dstH, dstW = (int)p.dstW;
             const int elem = term == Term16bLast16b ? 2 : 4;
+            typedef PostprocessV4<term, type> Post;
             const size_t weightBlock = a.weightStep;
-            SIMD_ALIGNED(64) float acc[32 * 32];
+            SIMD_ALIGNED(SIMD_ALIGN) float acc[2 * 32 * 32];
 
             if (dstW < 32)
             {
@@ -365,41 +361,33 @@ namespace Simd
                 for (int pc = 0; pc < pairs; pc += chunkPairs)
                 {
                     int np = Simd::Min(chunkPairs, pairs - pc);
-                    if (full > 0)
+                    for (int part = 0; part < full + (tail != 0); ++part)
                     {
-                        SetTileConfFull();
+                        const int rows = part < full ? 16 : tail;
+                        const int ow = part * 16;
+                        SetTileConfSpecV4(rows, true);
                         for (int oc0 = 0; oc0 < oc; oc0 += 32)
                         {
                             const uint16_t* w = weight + (size_t)(oc0 / 32) * weightBlock;
-                            for (int pi = 0; pi < np; ++pi)
+                            const size_t gap = a.srcW * a.srcC;
+                            const uint16_t* in = src + ((size_t)pc * 2 * wp + ow) * ic;
+                            uint8_t* out = dst + (((size_t)pc * 2 * dstW + ow) * oc + oc0) * elem;
+                            float* prev = acc;
+                            float* next = acc + 1024;
+                            Gemm32x32<term, type>(in, a, gap, w, prev);
+                            const Post post(bias, params, oc0, oc);
+                            for (int pi = 1; pi < np; ++pi)
                             {
-                                int oh0 = (pc + pi) * 2;
-                                int oh1 = oh0 + 1;
-                                for (int b = 0; b < full; ++b)
-                                {
-                                    int ow = b * 16;
-                                    GemmRows(src, oh0, oh1, ow, wp, ic, kh, kw, w, acc);
-                                    StoreActivation<term, type>(acc, 16, oc0, bias, params, dst + ((size_t)oh0 * dstW + ow) * oc * elem, oc);
-                                    StoreActivation<term, type>(acc + 16 * 32, 16, oc0, bias, params, dst + ((size_t)oh1 * dstW + ow) * oc * elem, oc);
-                                }
+                                in += 2 * gap;
+                                if (oc0 + 32 <= oc)
+                                    Gemm32x32<term, type, false>(in, a, gap, w, next, &post, prev, out, rows, dstW);
+                                else
+                                    Gemm32x32<term, type, true>(in, a, gap, w, next, &post, prev, out, rows, dstW);
+                                std::swap(prev, next);
+                                out += (size_t)2 * dstW * oc * elem;
                             }
-                        }
-                    }
-                    if (tail > 0)
-                    {
-                        SetTileConfSpecV4(tail, true);
-                        for (int oc0 = 0; oc0 < oc; oc0 += 32)
-                        {
-                            const uint16_t* w = weight + (size_t)(oc0 / 32) * weightBlock;
-                            for (int pi = 0; pi < np; ++pi)
-                            {
-                                int oh0 = (pc + pi) * 2;
-                                int oh1 = oh0 + 1;
-                                int ow = full * 16;
-                                GemmRows(src, oh0, oh1, ow, wp, ic, kh, kw, w, acc);
-                                StoreActivation<term, type>(acc, tail, oc0, bias, params, dst + ((size_t)oh0 * dstW + ow) * oc * elem, oc);
-                                StoreActivation<term, type>(acc + 16 * 32, tail, oc0, bias, params, dst + ((size_t)oh1 * dstW + ow) * oc * elem, oc);
-                            }
+                            post.StoreRows(prev, rows, out);
+                            post.StoreRows(prev + 512, rows, out + dstW * post.stride);
                         }
                     }
                 }
@@ -414,7 +402,7 @@ namespace Simd
                         {
                             const uint16_t* w = weight + (size_t)(oc0 / 32) * weightBlock;
                             Gemm16x32(src, oh, ow, wp, ic, kh, kw, w, acc);
-                            StoreActivation<term, type>(acc, 16, oc0, bias, params, dst + ((size_t)oh * dstW + ow) * oc * elem, oc);
+                            Post(bias, params, oc0, oc).StoreRows(acc, 16, dst + (((size_t)oh * dstW + ow) * oc + oc0) * elem);
                         }
                     }
                     if (ow < dstW)
@@ -425,7 +413,7 @@ namespace Simd
                         {
                             const uint16_t* w = weight + (size_t)(oc0 / 32) * weightBlock;
                             Gemm16x32(src, oh, ow, wp, ic, kh, kw, w, acc);
-                            StoreActivation<term, type>(acc, rows, oc0, bias, params, dst + ((size_t)oh * dstW + ow) * oc * elem, oc);
+                            Post(bias, params, oc0, oc).StoreRows(acc, rows, dst + (((size_t)oh * dstW + ow) * oc + oc0) * elem);
                         }
                     }
                 }
@@ -438,12 +426,20 @@ namespace Simd
                     int ow = 0;
                     for (; ow + 32 <= dstW; ow += 32)
                     {
-                        for (int oc0 = 0; oc0 < oc; oc0 += 32)
+                        const uint16_t* in = src + ((size_t)oh * wp + ow) * ic;
+                        uint8_t* out = dst + ((size_t)oh * dstW + ow) * oc * elem;
+                        float* prev = acc;
+                        float* next = acc + 1024;
+                        int oc0 = 0;
+                        Gemm32x32<term, type>(in, a, 16 * a.srcC, weight, prev);
+                        for (; oc0 + 32 < oc; oc0 += 32)
                         {
-                            const uint16_t* w = weight + (size_t)(oc0 / 32) * weightBlock;
-                            Gemm32x32(src, oh, ow, wp, ic, kh, kw, w, acc);
-                            StoreActivation<term, type>(acc, 32, oc0, bias, params, dst + ((size_t)oh * dstW + ow) * oc * elem, oc);
+                            const uint16_t* w = weight + (size_t)(oc0 / 32 + 1) * weightBlock;
+                            const Post post(bias, params, oc0, oc);
+                            Gemm32x32<term, type>(in, a, 16 * a.srcC, w, next, &post, prev, out + oc0 * elem);
+                            std::swap(prev, next);
                         }
+                        Post(bias, params, oc0, oc).StoreRows(prev, 32, out + oc0 * elem);
                     }
                     while (ow < dstW)
                     {
@@ -453,7 +449,7 @@ namespace Simd
                         {
                             const uint16_t* w = weight + (size_t)(oc0 / 32) * weightBlock;
                             Gemm16x32(src, oh, ow, wp, ic, kh, kw, w, acc);
-                            StoreActivation<term, type>(acc, rows, oc0, bias, params, dst + ((size_t)oh * dstW + ow) * oc * elem, oc);
+                            Post(bias, params, oc0, oc).StoreRows(acc, rows, dst + (((size_t)oh * dstW + ow) * oc + oc0) * elem);
                         }
                         ow += rows;
                         SetTileConfFull();

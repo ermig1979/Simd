@@ -241,6 +241,15 @@ namespace Simd
             GemmPtr _gemm[2];
         };
 
+        class SynetConvolution16bNhwcGemmV3 : public SynetConvolution16bNhwcGemmV2
+        {
+        public:
+            SynetConvolution16bNhwcGemmV3(const ConvParam& p);
+            virtual String Desc() const;
+
+            static bool Preferable(const ConvParam& p);
+        };
+
         //-------------------------------------------------------------------------------------------------
 
         class SynetConvolution16bNhwcSpecV0 : public SynetConvolution16b
@@ -338,6 +347,7 @@ namespace Simd
             virtual String Ext() const { return "Base"; }
             virtual String Desc() const;
             virtual size_t ExternalBufferSize() const;
+            virtual size_t InternalBufferSize() const;
             virtual void SetParams(const float* weight, const float* bias, const float* params);
             virtual void Forward(const uint8_t* src, uint8_t* buf, uint8_t* dst);
 
@@ -347,6 +357,7 @@ namespace Simd
             {
                 size_t srcH, srcW, srcC;
                 size_t bufS, weightStep, elem;
+                Array<size_t> srcOffs;
             };
 
             typedef void(*PreprocessPtr)(const uint8_t* src, const ConvParam& p, const AlgParam& a, uint16_t* dst);
@@ -360,6 +371,46 @@ namespace Simd
             AlgParam _alg;
             PreprocessPtr _preprocess;
             ConvolutionPtr _convolution;
+        };
+
+        //-------------------------------------------------------------------------------------------------
+
+        class SynetConvolution16bNhwcSpecV5 : public SynetConvolution16b
+        {
+        public:
+            SynetConvolution16bNhwcSpecV5(const ConvParam& p);
+            virtual String Ext() const { return "Base"; }
+            virtual String Desc() const { return Ext() + "::NhwcSpecV5"; }
+            virtual size_t ExternalBufferSize() const;
+            virtual void SetParams(const float* weight, const float* bias, const float* params);
+            virtual void Forward(const uint8_t* src, uint8_t* buf, uint8_t* dst);
+
+            static bool Preferable(const ConvParam& p);
+
+            struct AlgParam
+            {
+                size_t F, microD, microS, microC, macroC;
+                size_t srcC, srcH, srcW, dstC, K, kA;
+                size_t padV, padH, padE, bufS, bufD, elem;
+            };
+
+            typedef void(*PreprocessPtr)(const uint8_t* src, const ConvParam& p, const AlgParam& a, uint16_t* dst);
+
+            typedef void(*BodyConvPtr)(const uint16_t* src, const ConvParam& p, const AlgParam& a, const int* offs, size_t nK,
+                int zero, const uint16_t* weight, float* sum);
+
+            typedef void(*LastConvPtr)(const uint16_t* src, const ConvParam& p, const AlgParam& a, const int* offs, size_t nK,
+                int zero, const uint16_t* weight, float* sum, const float* bias, const float* params, const int* mask, uint8_t* dst);
+
+        protected:
+            void SetAlgParam();
+            virtual void SetWeight(const float* weight);
+
+            AlgParam _alg;
+            Array32i _srcOffs, _dstMask, _nK, _miDstOffs;
+            PreprocessPtr _preprocess;
+            BodyConvPtr _bodyConv;
+            LastConvPtr _lastConv;
         };
 
         //-------------------------------------------------------------------------------------------------
@@ -607,6 +658,13 @@ namespace Simd
             virtual String Ext() const { return "AmxBf16"; }
         };
 
+        class SynetConvolution16bNhwcGemmV3 : public Base::SynetConvolution16bNhwcGemmV3
+        {
+        public:
+            SynetConvolution16bNhwcGemmV3(const ConvParam& p);
+            virtual String Ext() const { return "AmxBf16"; }
+        };
+
         class SynetConvolution16bNhwcSpecV0 : public Avx512bw::SynetConvolution16bNhwcSpecV0
         {
         public:
@@ -627,6 +685,14 @@ namespace Simd
         {
         public:
             SynetConvolution16bNhwcSpecV4(const ConvParam& p);
+
+            virtual String Ext() const { return "AmxBf16"; }
+        };
+
+        class SynetConvolution16bNhwcSpecV5 : public Base::SynetConvolution16bNhwcSpecV5
+        {
+        public:
+            SynetConvolution16bNhwcSpecV5(const ConvParam& p);
 
             virtual String Ext() const { return "AmxBf16"; }
         };

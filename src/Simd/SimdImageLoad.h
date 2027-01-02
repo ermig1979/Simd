@@ -365,8 +365,6 @@ namespace Simd
         {
         public:
             ImageJpegLoader(const ImageLoaderParam& param);
-
-            virtual bool FromStream();
         };
 
         class ImageBmpLoader : public Sse41::ImageBmpLoader
@@ -421,6 +419,21 @@ namespace Simd
 
         protected:
             virtual void SetConverters();
+        };
+
+        class ImagePngLoader : public Avx2::ImagePngLoader
+        {
+        public:
+            ImagePngLoader(const ImageLoaderParam& param);
+
+        protected:
+            virtual void SetHandlers();
+        };
+
+        class ImageJpegLoader : public Avx2::ImageJpegLoader
+        {
+        public:
+            ImageJpegLoader(const ImageLoaderParam& param);
         };
 
         class ImageBmpLoader : public Avx2::ImageBmpLoader
@@ -486,6 +499,21 @@ namespace Simd
             virtual void SetConverters();
         };
 
+        class ImagePngLoader : public Base::ImagePngLoader
+        {
+        public:
+            ImagePngLoader(const ImageLoaderParam& param);
+
+        protected:
+            virtual void SetHandlers();
+        };
+
+        class ImageJpegLoader : public Base::ImageJpegLoader
+        {
+        public:
+            ImageJpegLoader(const ImageLoaderParam& param);
+        };
+
         //-------------------------------------------------------------------------------------------------
 
         uint8_t* ImageLoadFromMemory(const uint8_t* data, size_t size, size_t* stride, size_t* width, size_t* height, SimdPixelFormatType* format);
@@ -538,6 +566,21 @@ namespace Simd
 
         protected:
             virtual void SetConverters();
+        };
+
+        class ImagePngLoader : public Neon::ImagePngLoader
+        {
+        public:
+            ImagePngLoader(const ImageLoaderParam& param);
+
+        protected:
+            virtual void SetHandlers();
+        };
+
+        class ImageJpegLoader : public Neon::ImageJpegLoader
+        {
+        public:
+            ImageJpegLoader(const ImageLoaderParam& param);
         };
 
         //-------------------------------------------------------------------------------------------------

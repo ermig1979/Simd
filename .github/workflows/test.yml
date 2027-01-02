@@ -28,7 +28,7 @@ jobs:
         sudo apt-get install python3-numpy
 
     - name: Configure CMake
-      run: cmake ./prj/cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{matrix.build_type}} -DSIMD_TOOLCHAIN="g++-${{matrix.gcc_version}}" -DSIMD_TARGET="" -DSIMD_TEST_FLAGS="-march=native -march=armv9-a+sve+sve2+i8mm+bf16" -DSIMD_PERF=ON -DSIMD_SVE=ON -DSIMD_SVE2=ON -DSIMD_SHARED=ON
+      run: cmake ./prj/cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{matrix.build_type}} -DSIMD_TOOLCHAIN="g++-${{matrix.gcc_version}}" -DSIMD_TARGET="" -DSIMD_TEST_FLAGS="-march=armv9-a+sve+sve2+i8mm+bf16" -DSIMD_PERF=ON -DSIMD_SVE=ON -DSIMD_SVE2=ON -DSIMD_SHARED=ON
 
     - name: Build
       run: cmake --build ${{github.workspace}}/build --config ${{matrix.build_type}} --parallel$(nproc)
@@ -37,7 +37,11 @@ jobs:
       working-directory: ${{github.workspace}}/build
       run: |
         export LD_LIBRARY_PATH="${{github.workspace}}/build":$LD_LIBRARY_PATH
-        ./Test "-r=.." -m=a -tt=4 -ts=5 -mt=10 -w=640 -h=480 -c=256 -cc=1
+        set -o pipefail
+        ./Test "-r=.." -m=a -tt=4 -ts=5 -mt=10 -w=640 -h=480 -c=256 -cc=1 2>&1 | tee arm64-report.log
+        if grep -q 'SIMD: .*SVE2' arm64-report.log; then
+          grep -Eq 'Function .*Sve2' arm64-report.log || { echo "::error::Missing SVE2 performance measurements"; exit 1; }
+        fi
         
     - name: Test C++ Custom
       working-directory: ${{github.workspace}}/build

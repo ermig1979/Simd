@@ -355,14 +355,8 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetActivation.cpp">
       <Filter>Avx2\Synet\Other</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx2SynetAdd.cpp">
-      <Filter>Avx2\Synet\Other</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetMath.cpp">
       <Filter>Avx2\Synet\Math</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx2SynetAdd16b.cpp">
-      <Filter>Avx2\Synet\Other</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetConversion.cpp">
       <Filter>Avx2\Synet\Other</Filter>
@@ -377,6 +371,9 @@
       <Filter>Avx2\Synet\Other</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetPooling.cpp">
+      <Filter>Avx2\Synet\Other</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Simd\SimdAvx2SynetFloatBinaryOperation.cpp">
       <Filter>Avx2\Synet\Other</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetUnaryOperation.cpp">
@@ -472,10 +469,7 @@
     <ClCompile Include="..\..\src\Simd\SimdAvx2Interleave.cpp">
       <Filter>Avx2\Convert</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx2SynetScale.cpp">
-      <Filter>Avx2\Synet\Scale</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdAvx2SynetScale16b.cpp">
+    <ClCompile Include="..\..\src\Simd\SimdAvx2SynetFloatScale.cpp">
       <Filter>Avx2\Synet\Scale</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdAvx2SynetQuantizedConvolutionNhwcGemmV0.cpp">
@@ -579,6 +573,9 @@
     <ClInclude Include="..\..\src\Simd\SimdImageLoad.h">
       <Filter>Inc</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Simd\SimdImageLoadPng.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdImageLoadJpeg.h">
       <Filter>Inc</Filter>
     </ClInclude>
@@ -678,10 +675,10 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetActivation.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetConvertFloat.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetConvolution8iCommon.h">
@@ -750,7 +747,7 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizeLinear.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdTime.h">

@@ -205,6 +205,74 @@ namespace Test
         const SimdBool tF = SimdFalse, tT = SimdTrue;
         SimdSynetCompatibilityType c = (SimdSynetCompatibilityType)(SimdSynetCompatibilityFmaUse | SimdSynetCompatibility16bfSoft);
 
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 256, 4, 8, 512, _1, _1, _1, _0, _0, 1, aPr, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 253, 4, 8, 256, _1, _1, _1, _0, _0, 1, aRe, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 256, 32, 32, 768, _1, _1, _1, _0, _0, 1, aId, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 384, 4, 8, 768, _1, _1, _1, _0, _0, 1, aPr, tT, f32, f32), c, f1, f2);
+
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 64, 8, 16, 128, _2, _1, _2, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 7, 15, 256, _3, _1, _2, _1, _1, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 64, 64, 512, _4, _1, _2, _1, _1, 1, aRe, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 15, 16, 16, 160, _5, _1, _2, _2, _2, 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 8, 8, 16, 256, _7, _1, _2, _3, _3, 1, aId, tT, b16, b16), c, f1, f2);
+        // 28x28 positions require a tail even though the full batch is a multiple of 32.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 32, 56, 56, 512, _3, _1, _2, _1, _1, 1, aPr, tT, b16, b16), c, f1, f2);
+
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 64, 5, 9, 512, _2, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 4, 8, 512, _3, _1, _1, _1, _1, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 24, 8, 16, 512, _4, _1, _1, _1, _2, 1, aRe, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 12, 16, 16, 256, _5, _1, _1, _2, _2, 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 9, 16, 16, 256, _7, _1, _1, _3, _3, 1, aId, tT, b16, b16), c, f1, f2);
+        // Keep NhwcSpec for wide 3x3 rows. A 5x5 batch can combine two partial images.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 64, 2, 32, 512, _3, _1, _1, _1, _1, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 16, 6, 8, 256, _5, _1, _1, _2, _2, 1, aId, tT, f32, b16), c, f1, f2);
+
+        // Spatial tails below, at and above 16 positions, with and without a preceding full block.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 253, 1, 1, 256, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 384, 3, 5, 512, _1, _1, _1, _0, _0, 1, aId, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 16, 4, 4, 256, _5, _1, _1, _2, _2, 1, aRe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 9, 1, 17, 256, _7, _1, _1, _3, _3, 1, aPr, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 13, 13, 256, _3, _1, _2, _1, _1, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 20, 7, 9, 512, _4, _1, _1, _1, _2, 1, aId, tT, b16, f32), c, f1, f2);
+
+        // Output channel tails on both sides of 16, including partial spatial blocks.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 253, 3, 5, 257, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 384, 8, 8, 527, _1, _1, _1, _0, _0, 1, aId, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 4, 8, 528, _3, _1, _1, _1, _1, 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 64, 13, 13, 273, _3, _1, _2, _1, _1, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 16, 7, 9, 287, _5, _1, _1, _2, _2, 1, aRe, tT, b16, b16), c, f1, f2);
+
+        // Short K with partial and full AMX tiles.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 9, 3, 5, 513, _3, _1, _1, _1, _1, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 9, 5, 5, 513, _3, _1, _1, _1, _1, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 9, 4, 8, 513, _3, _1, _1, _1, _1, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 3, 5, 257, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 192, 8, 8, 256, _1, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
+        // Long K, including input tiles larger than L1 and partial output tiles.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 577, 7, 7, 257, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 4, 4, 287, _3, _1, _1, _1, _1, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 13, 13, 256, _3, _1, _2, _1, _1, 1, aId, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 24, 8, 8, 256, _5, _1, _1, _2, _2, 1, aRe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 20, 7, 9, 257, _7, _1, _1, _3, _3, 1, aPr, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 800, 32, 32, 256, _1, _1, _1, _0, _0, 1, aId, tT, b16, b16), c, f1, f2);
+        // Split K with partial and full AMX tiles, including the half-L2 weight boundary.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 1537, 2, 4, 129, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 2048, 3, 5, 256, _1, _1, _1, _0, _0, 1, aId, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4096, 4, 4, 128, _1, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 193, 5, 9, 177, _3, _1, _2, _1, _1, 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 224, 3, 7, 255, _3, _1, _2, _1, _1, 1, aPr, tT, b16, b16), c, f1, f2);
+        // Multiple output channel blocks must reuse the entire converted input in GemmV2 and GemmV3.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 768, 22, 32, 1313, _1, _1, _1, _0, _0, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 80, 47, 63, 1408, _3, _1, _2, _1, _1, 1, aId, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 512, 14, 14, 1536, _1, _1, _1, _0, _0, 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 96, 27, 27, 929, _3, _1, _2, _1, _1, 1, aPr, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(4, 24, 7, 7, 1313, _5, _1, _1, _2, _2, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 16, 14, 15, 1345, _7, _1, _1, _3, _3, 1, aRe, tT, b16, f32), c, f1, f2);
+        // Overlapping padded borders in GemmV2 and GemmV3.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4, 1, 1, 128, _7, _1, _2, _3, _3, 1, aPr, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4, 1, 1, 128, _7, _1, _2, _3, _3, 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4, 1, 1, 257, _7, _1, _2, _3, _3, 1, aPr, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4, 1, 1, 257, _7, _1, _2, _3, _3, 1, aPr, tT, f32, f32), c, f1, f2);
 #ifdef NDEBUG
 #if 0
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 256, 128, 128, 127, _1, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
@@ -285,6 +353,89 @@ namespace Test
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 256, 16, 16, 256, _1, _1, _1, _0, _0, 1, aRe, tF, f32, f32), c, f1, f2);
 #endif
 #if 1
+        // SpecV3: the last row has no gap for full padding. Keep srcC below the SpecV5 threshold.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 31, 5, 5, 65, _3, _1, _1, _2, _2, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 17, 7, 7, 33, _3, _1, _1, Size(2, 0), _2, 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 16, 15, 1022, 8, _3, _1, _1, _2, _2, 1, aRe, tT, b16, f32), c, f1, f2);
+        // SpecV3 and SpecV5: BF16 tail, full spatial tile and packed batch.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 6, 6, 96, _3, _1, _1, _1, _1, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 2, 15, 96, _3, _1, _1, _1, _1, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(4, 32, 4, 4, 127, _3, _1, _1, _1, _1, 1, aPr, tT, f32, b16), c, f1, f2);
+        // Short kernels: only the first batch saves over 20% of spatial positions with SpecV3.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 32, 4, 5, 97, Size(2, 1), _1, _1, _0, _0, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 32, 4, 7, 97, Size(2, 1), _1, _1, _0, _0, 1, aRe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 6, 7, 96, Size(2, 1), _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
+        // SpecV4 and SpecV5: FP32 exception and the transition from 16 to 17 columns.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 32, 8, 16, 96, _5, _1, _1, _2, _2, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 32, 8, 16, 96, _5, _1, _1, _2, _2, 1, aRe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 32, 8, 16, 96, _7, _1, _1, _3, _3, 1, aRe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 32, 8, 17, 96, _7, _1, _1, _3, _3, 1, aRe, tT, f32, f32), c, f1, f2);
+        // SpecV5: 2 through 9 K steps, multiple input blocks with dilation, and SpecV4 priority.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 1, 33, 97, Size(2, 1), _1, _1, _0, _0, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 32, 17, 2, 96, Size(1, 3), _1, _1, Size(0, 1), Size(0, 1), 1, aRe, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 6, 8, 127, _2, _1, _1, _0, _1, 1, aGe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 7, 9, 128, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aHs, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 63, 8, 11, 65, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aEl, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 11, 7, 96, Size(1, 7), _1, _1, Size(0, 3), Size(0, 3), 1, aSw, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 8, 13, 113, Size(4, 2), _1, _1, _0, _0, 1, aMi, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 95, 4, 8, 95, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aHi, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 129, 1, 232, 79, Size(2, 1), Size(200, 1), _1, _0, _0, 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 256, 8, 16, 128, Size(1, 3), _1, _1, Size(0, 1), Size(0, 1), 1, aRe, tT, b16, b16), c, f1, f2);
+        // SpecV5 skips a quarter of the SpecV4 positions at width 24, but less at width 25.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 256, 8, 24, 96, Size(1, 3), _1, _1, Size(0, 1), Size(0, 1), 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 256, 8, 25, 96, Size(1, 3), _1, _1, Size(0, 1), Size(0, 1), 1, aRe, tT, b16, b16), c, f1, f2);
+        // SpecV5: small channel counts without SpecV4, including channel tails.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 9, 9, 47, _5, _1, _1, _2, _2, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 49, 7, 7, 32, _7, _1, _1, _3, _3, 1, aRe, tT, b16, b16), c, f1, f2);
+        // SpecV3 packs short BF16 convolutions with 32 and 64 input channels.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 32, 8, 7, 192, Size(1, 2), _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(3, 64, 2, 20, 96, Size(2, 1), _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
+        // SpecV4 saves less than 10% of the positions for these 5x5 and 7x7 kernels.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 14, 32, 64, _5, _1, _1, _2, _2, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 14, 30, 96, _7, _1, _1, _3, _3, 1, aRe, tT, f32, f32), c, f1, f2);
+        // SpecV5 stays below the SpecV4 thresholds at K = 448 and K = 320, respectively.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 3, 32, 96, Size(7, 1), _1, _1, Size(3, 0), Size(3, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 3, 64, 96, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        // SpecV4: K = 480 at width 32, except for height 2 and FP32 input channel tails.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 3, 32, 64, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aRe, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 2, 32, 64, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aRe, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 95, 3, 32, 65, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 95, 3, 32, 65, Size(5, 1), _1, _1, Size(2, 0), Size(2, 0), 1, aPr, tT, b16, f32), c, f1, f2);
+        // SpecV4: K = 384 at width 64 requires at least two rows and 64 output channels.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 128, 2, 64, 64, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 128, 1, 64, 64, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 128, 2, 64, 63, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        // SpecV4: K = 576 with an FP32 tail for a single image and for two short rows.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 63, 5, 32, 96, _3, _1, _1, _1, _1, 1, aGe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 191, 2, 32, 96, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aHs, tT, f32, b16), c, f1, f2);
+        // SpecV4: single images with extra SpecV5 positions, equal work, and weights above 1.5 MiB.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 95, 7, 16, 65, _3, _1, _1, _1, _1, 1, aPr, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 6, 32, 97, _5, _1, _1, _2, _2, 1, aGe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 64, 5, 16, 32, _7, _1, _1, _3, _3, 1, aSw, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 96, 8, 14, 96, _3, _1, _1, Size(2, 1), Size(2, 1), 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 128, 4, 32, 128, _7, _1, _1, _3, _3, 1, aRe, tT, b16, f32), c, f1, f2);
+        // SpecV4: PReLU and GELU with full output blocks and tails of 16, 17 and 1 channels.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 64, 7, 15, 48, _5, _1, _1, _2, _2, 1, aPr, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 7, 32, 81, _3, _1, _1, _1, _1, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 7, 32, 96, _3, _1, _1, _1, _1, 1, aGe, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 128, 3, 64, 97, Size(3, 1), _1, _1, Size(1, 0), Size(1, 0), 1, aGe, tT, f32, b16), c, f1, f2);
+        // SpecV4: odd row pairs, partial tiles and a channel tail after two complete blocks.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 63, 7, 15, 47, _5, _1, _1, _2, _2, 1, aMi, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 96, 9, 31, 95, _7, _1, _1, _3, _3, 1, aHs, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 256, 4, 49, 79, Size(1, 3), _1, _1, Size(0, 1), Size(0, 1), 1, aPr, tT, b16, f32), c, f1, f2);
+        // SpecV5: shared padding, dilated and rectangular kernels, and a single spatial tile above L2.
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 32, 5, 5, 96, _3, _1, _1, _2, _2, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 65, 7, 9, 97, _5, _1, _1, _1, _3, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 64, 8, 8, 64, _7, _1, _1, _3, _3, 1, aRe, tT, b16, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 95, 8, 15, 96, _3, Size(2, 3), _1, Size(2, 3), Size(2, 3), 1, aPr, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 64, 1, 32, 64, Size(9, 1), _1, _1, Size(4, 0), Size(4, 0), 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 256, 2, 15, 512, _3, _1, _1, _1, _1, 1, aRe, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 64, 4, 4, 64, _3, _1, _1, _1, _1, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 384, 8, 17, 95, _3, _1, _1, _1, _1, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(2, 128, 8, 16, 128, _3, _1, _1, _1, _1, 1, aRe, tT, b16, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 96, 16, 16, 96, _3, _1, _1, _0, _0, 1, aGe, tT, f32, f32), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 95, 17, 33, 129, _3, _1, _1, _1, _1, 1, aPr, tT, f32, b16), c, f1, f2);
+        result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 257, 13, 19, 257, _3, _1, _1, _1, _1, 1, aPr, tT, b16, f32), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 511, 16, 16, 512, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 255, 16, 16, 256, _3, _1, _1, _0, _0, 1, aRe, tT, b16, b16), c, f1, f2);
         result = result && SynetConvolution16bForwardAutoTest(eps, Param(1, 4200, 9, 15, 300, _1, _1, _1, _0, _0, 1, aId, tF, b16, f32), c, f1, f2);

@@ -241,9 +241,6 @@
     <ClCompile Include="..\..\src\Test\TestSynetActivation.cpp">
       <Filter>Test\Synet\Other</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Test\TestSynetAdd.cpp">
-      <Filter>Test\Synet\Other</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Test\TestSynetMath.cpp">
       <Filter>Test\Synet\Math</Filter>
     </ClCompile>
@@ -288,6 +285,9 @@
     </ClCompile>
     <ClCompile Include="..\..\src\Test\TestSynetDynamicQuantizedInnerProduct32f.cpp">
       <Filter>Test\Synet\Quantized</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Test\TestSynetFloatBinaryOperation.cpp">
+      <Filter>Test\Synet\Math</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

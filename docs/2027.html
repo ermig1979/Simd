@@ -40,25 +40,147 @@
 <hr/>
 <h3 id="R169">January X, 2027 (version 8.1.169)</h3> 
 <h4>Algorithms</h4>
+<h5>New features</h5>
+<ul>
+ <li>API of SynetFloatBinaryOperation framework.</li>
+ <li>Base implementation, SSE4.1, AVX2, AVX-512BW, AVX-512FP16, NEON, SVE2 optimizations of class SynetFloatBinaryOperationUniversal.</li>
+ <li>Base implementation, AMX-BF16 optimizations of class SynetConvolution16bNhwcGemmV3.</li>
+ <li>Base implementation, AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV5.</li>
+ <li>C++ wrapper Simd::SynetFloatBinaryOperation.</li>
+</ul>
 <h5>Improving</h5>
 <ul>
- <li>AMX-BF16 optimizations of class SynetConvolution16bNhwcSpecV4 (preprocessing zeroes only padding and supports source channel count not multiple of 32).</li>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV3.</li>
+ <li>AMX-BF16 optimization of class SynetConvolution16bNhwcGemmV4.</li>
+ <li>NHWC format support in class SynetDeconvolution32fGemmNN for group not equal to 1.</li>
+ <li>FP16 input and output tensor support in SynetFloatScale (Base, SSE4.1, AVX2, AVX-512BW, NEON, SVE2).</li>
+ <li>Base implementation, SSE4.1, AVX2, AVX-512BW, NEON, SVE2 optimizations of class ImagePngLoader.</li>
+ <li>Base implementation, SSE4.1, AVX2, AVX-512BW, NEON, SVE2 optimizations of class ImageJpegLoader.</li>
+ <li>SSE4.1, AVX2, AVX-512BW, AVX-512VNNI, NEON and SVE2 optimizations of grouped INT8 convolution by class SynetQuantizedConvolutionNhwcGroup.</li>
 </ul>
+<h5>Bug fixing</h5>
+<ul>
+ <li>Incorrect results for multiple output channel blocks in AMX-BF16 class SynetConvolution16bNhwcGemmV2 due to overwritten input rows.</li>
+ <li>Fixed out-of-bounds access for overlapping padded borders in AMX-BF16 implementations of classes SynetConvolution16bNhwcGemmV2 and SynetConvolution16bNhwcGemmV3.</li>
+ <li>Inaccurate results for large negative inputs in NEON implementations of SimdSynetMish32f and fused Mish activation.</li>
+ <li>Incorrect output at the bottom and right borders of padded convolutions in AMX-BF16 class SynetConvolution16bNhwcSpecV3.</li>
+ <li>Validation of supported pixel formats in ImageSaverParam.</li>
+ <li>Incorrect handling of single-row images in AbsGradientSaturatedSum, LbpEstimate and texture functions.</li>
+ <li>Validation of shift magnitudes in CommonShiftAction and image regions in ShiftDetector::Estimate.</li>
+ <li>Validation of permutation order in PermuteParam.</li>
+ <li>Out-of-bounds writes in NCHW fast paths of SynetPoolingMax32f (SSE4.1, AVX2, AVX-512BW and NEON).</li>
+ <li>Incorrect handling of descriptor tails in Neon::Encode32f8 and Neon::Encode16f8.</li>
+ <li>Incorrect V plane stride in SIMD implementations of ImageJpegLoader.</li>
+ <li>Missing tail elements in SVE2 SynetInnerProductLayerForward.</li>
+ <li>SVE2 ConditionalSquareGradientSum for images narrower than a vector.</li>
+ <li>Incorrect output offset in class SynetQuantizedMergedConvolutionCd.</li>
+ <li>Overwritten input data in classes SynetConvolution16bNhwcGemmV0 and SynetQuantizedConvolutionNhwcGemmV0.</li>
+ <li>Incorrect external buffer sizes in BF16 convolution, deconvolution, inner product and merged convolution, and quantized convolution, merged convolution and dynamic quantized inner product.</li>
+ <li>Zero cache block sizes in classes SynetConvolution32fNhwcDirect and SynetDeconvolution32fNhwcDirect2x2.</li>
+ <li>Source bounds in SSE4.1, AVX2, AVX-512BW, NEON and SVE2 median filters.</li>
+ <li>Source and output bounds in SSE4.1, AVX2, NEON and SVE2 convolution and merged convolution kernels.</li>
+ <li>Incorrect processing of small images and row boundaries in nearest, bilinear and bicubic resizers.</li>
+ <li>Validation of group counts in SynetDeconvolution32fInit and SynetDeconvolution16bInit, including unsupported grouped NHWC in the latter.</li>
+ <li>Incorrect output offsets and last block sizes in BF16 convolution and deconvolution split into blocks.</li>
+ <li>Incorrect image border handling in BF16 and quantized convolution and merged BF16 convolution of single-row or single-column images.</li>
+ <li>Incorrect AVX-512 conversion of BF16 to FP32.</li>
+ <li>Incorrect JPEG saving and quantized depthwise convolution with wide SVE2 vectors.</li>
+ <li>Incorrect selection of AVX2 quantized depthwise convolution V0 and V1.</li>
+ <li>Unwanted pairwise INT16 saturation in Base depthwise quantized convolution.</li>
+ <li>Source bounds in SSE4.1, AVX2, AVX-512BW and NEON MaxFilter, MinFilter and MidpointFilter.</li>
+ <li>Source bounds in SSE4.1, AVX2, AVX-512BW and NEON MeanFilter3x3 and GaussianBlur3x3.</li>
+ <li>AVX-512BW YUV-to-BGRA and YUV-to-RGBA conversion in ImageJpegLoader in Debug builds.</li>
+</ul>
+<h5>Removing</h5>
+<ul>
+ <li>Function SimdSynetAdd16bInit.</li>
+ <li>Function SimdSynetAdd16bForward.</li>
+ <li>C++ wrapper Simd::SynetAdd16b.</li>
+ <li>Function SimdSynetAddBias.</li>
+ <li>Function SimdSynetScaleLayerForward.</li>
+</ul>
+<h5>Renaming</h5>
+<ul>
+ <li>Rename function SimdSynetScale16bInit to SimdSynetFloatScaleInit.</li>
+ <li>Rename function SimdSynetScale16bForward to SimdSynetFloatScaleForward.</li>
+ <li>Rename class SynetScale16b to SynetFloatScale.</li>
+ <li>Rename C++ wrapper Simd::SynetScale16b to Simd::SynetFloatScale.</li>
+</ul>
+
 <h4>Infrastructure</h4>
 <h5>Improving</h5>
 <ul>
  <li>Macro SIMD_ALIGN is defined as SIMD_SVE2_VECTOR_SIZE_MAX for SVE2 and 64 otherwise.</li>
  <li>Using of macro SIMD_ALIGN instead of variable Simd::ALIGNMENT and function Simd::Alignment().</li>
 </ul>
+<h5>Bug fixing</h5>
+<ul>
+ <li>CMake workaround for incorrect auto-vectorization of Base::AlphaBlending with GCC 14.2 on ARM64.</li>
+ <li>Error in Debug AMX build inside a 16GB runner.</li>
+ <li>Error in fast path of SynetDeconvolution32fGemmNN::RowToImg (non-overlapping copy requires the kernel to be equal to both strides).</li>
+ <li>Dynamic initialization of x86 SIMD constants with MSVC 14.52 (Visual Studio 2026).</li>
+ <li>SVE2 detection in the ARM64 CMake build and missing SVE2 measurements in GitHub Actions performance reports.</li>
+ <li>ARM32 NEON compilation of ImagePngLoader.</li>
+ <li>MSVC compilation of SynetConvolution16bNhwcSpecV4.</li>
+</ul>
 <h5>Removing</h5>
 <ul>
- <li>File SimdAlignment.h.</li>
+ <li>Script TestAll.cmd.</li>
+ <li>Script GetThreadCount.cmd.</li>
+ <li>Script BuildAll.cmd.</li>
+ <li>Script CreateRelease.cmd.</li>
+</ul>
+
+<h4>Test framework</h4>
+<h5>New features</h5>
+<ul>
+ <li>Tests for verifying functionality of SynetFloatBinaryOperation framework.</li>
+ <li>Tests for NHWC grouped case of SynetDeconvolution32f framework.</li>
+ <li>FP16 tests of SynetFloatScale framework.</li>
+ <li>Test of ImageLoadFromMemory for PNG Sub, Up, Average and Paeth filters on RGB rows with and without alpha expansion.</li>
+ <li>Test of ImageLoadFromMemory for transitions between dynamic, stored and fixed DEFLATE blocks in PNG images.</li>
+ <li>Tests of ImageLoadFromMemory for PNG row reconstruction and RGB to Gray8 conversion.</li>
+ <li>Tests of ImageLoadFromMemory for JPEG images with mixed DC-only and AC blocks.</li>
+ <li>Test of ImageLoadFromMemory for JPEG byte stuffing and restart markers.</li>
+ <li>Test of ImageLoadFromMemory for paired JPEG AC decoding at the last coefficient of a block.</li>
+ <li>Test of ImageLoadFromMemory for sparse JPEG blocks at the 4x4 inverse DCT boundary.</li>
+ <li>Test of ImageLoadFromMemory for positive and negative JPEG AC coefficients outside the fast Huffman table.</li>
+ <li>Test of ImageLoadFromMemory for JPEG images with a missing restart marker or no scan.</li>
+ <li>Test of ImageLoadFromMemory for consecutive JPEG loads with matching and different padded dimensions.</li>
+ <li>Test of ImageLoadFromMemory for JPEG blocks with negative DC and sparse AC coefficients.</li>
+ <li>Tests of unsupported pixel formats in ImageSaveToMemory.</li>
+ <li>Tests of single-row images in filter and texture functions.</li>
+ <li>Bounds tests for ShiftBilinear, ShiftDetector, SynetPermute, SynetPoolingMax32f and descriptor encoding.</li>
+ <li>Regression tests for SVE2 SynetInnerProductLayerForward, ConditionalSquareGradientSum and resizers.</li>
+ <li>Tests of external buffer sizes, blocked tensors and image borders in BF16 and quantized Synet layers.</li>
+ <li>Tests of NHWC convolution and deconvolution with small cache blocks.</li>
+ <li>Tests of grouped and depthwise INT8 convolutions, including Identity and Swish activations.</li>
+ <li>Compile-time check of x86 SIMD constant initialization.</li>
+</ul>
+<h5>Bug fixing</h5>
+<ul>
+ <li>Help message of the test application: parameter -de.</li>
+ <li>JPEG format selection in ImageLoadFromMemoryAutoTest.</li>
+</ul>
+<h5>Removing</h5>
+<ul>
+ <li>Tests for verifying functionality of SynetAdd16b framework.</li>
+ <li>Tests for verifying functionality of C++ wrapper Simd::SynetAdd16b.</li>
+ <li>Tests for verifying functionality of function SynetAddBias.</li>
+ <li>Tests for verifying functionality of function SynetScaleLayerForward.</li>
+</ul>
+<h5>Renaming</h5>
+<ul>
+ <li>Rename tests of SynetScale16b framework to SynetFloatScale.</li>
+ <li>Rename tests of C++ wrapper Simd::SynetScale16b to Simd::SynetFloatScale.</li>
 </ul>
 
 <h4>Documentation</h4>
 <h5>Improving</h5>
 <ul>
- <li>Description of function SimdAlignment.</li>
+ <li>Rules and best practices in AGENTS.md.</li>
+ <li>Overview in README.md and Doxygen description.</li>
+ <li>Updated list of contributors for 2026.</li>
 </ul>
 
 <a href="#HOME">Home</a> 

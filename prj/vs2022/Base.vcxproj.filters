@@ -361,14 +361,8 @@
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetActivation.cpp">
       <Filter>Base\Synet\Other</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdBaseSynetAdd.cpp">
-      <Filter>Base\Synet\Other</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetMath.cpp">
       <Filter>Base\Synet\Math</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdBaseSynetAdd16b.cpp">
-      <Filter>Base\Synet\Other</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetConversion.cpp">
       <Filter>Base\Synet\Other</Filter>
@@ -451,16 +445,19 @@
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetConvolution16bNhwcGemmV2.cpp">
       <Filter>Base\Synet\Convolution</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdBaseSynetScale.cpp">
-      <Filter>Base\Synet\Scale</Filter>
+    <ClCompile Include="..\..\src\Simd\SimdBaseSynetConvolution16bNhwcGemmV3.cpp">
+      <Filter>Base\Synet\Convolution</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Simd\SimdBaseSynetScale16b.cpp">
+    <ClCompile Include="..\..\src\Simd\SimdBaseSynetFloatScale.cpp">
       <Filter>Base\Synet\Scale</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetConvolution16bNhwcSpecV3.cpp">
       <Filter>Base\Synet\Convolution</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetConvolution16bNhwcSpecV4.cpp">
+      <Filter>Base\Synet\Convolution</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Simd\SimdBaseSynetConvolution16bNhwcSpecV5.cpp">
       <Filter>Base\Synet\Convolution</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetQuantizedConvolutionNhwcGemmV0.cpp">
@@ -495,6 +492,9 @@
     </ClCompile>
     <ClCompile Include="..\..\src\Simd\SimdBaseSynetDynamicQuantizedInnerProduct16bGemmV0.cpp">
       <Filter>Base\Synet\Quantized</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Simd\SimdBaseSynetFloatBinaryOperation.cpp">
+      <Filter>Base\Synet\Math</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -732,10 +732,10 @@
     <ClInclude Include="..\..\src\Simd\SimdSynetConvolution16bCommon.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16b.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetAdd16bCommon.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetConvertFloat.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetActivation.h">
@@ -747,7 +747,7 @@
     <ClInclude Include="..\..\src\Simd\SimdBgrToLab.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Simd\SimdSynetScale16b.h">
+    <ClInclude Include="..\..\src\Simd\SimdSynetFloatScale.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Simd\SimdSynetQuantizedConvolution.h">
